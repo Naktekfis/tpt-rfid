@@ -10,6 +10,7 @@ import functools
 import csv
 import io
 import atexit
+import platform
 from datetime import datetime
 import openpyxl
 from flask import (
@@ -53,6 +54,7 @@ from routes.nfc_routes import (
 )
 from utils.presence import PresenceMonitor
 from utils.tool_presence import ToolPresenceService
+from utils.experiment_mode import ExperimentMode
 from utils.security import SecurityService
 from utils.loan_reminders import LoanReminderService, log_email
 
@@ -112,6 +114,8 @@ rfid_reader = create_rfid_reader(
     absent_timeout=app.config.get("RFID_ABSENT_TIMEOUT", 2.5),
     port_fallback=app.config.get("RFID_PORT_FALLBACK", True),
 )
+# Admin experiment mode (Perekaman UHF): pauses presence handling and kiosk.
+experiment_mode = ExperimentMode()
 # Tool presence: "is the tagged tool in the reader field" per inventory round.
 presence_service = ToolPresenceService(
     app,
@@ -121,6 +125,7 @@ presence_service = ToolPresenceService(
     alarm_enabled=app.config.get("RFID_ALARM_ENABLED", True),
     alarm_confirm_seconds=app.config.get("RFID_ALARM_CONFIRM_SECONDS", 0.5),
     background=True,
+    experiment=experiment_mode,
 )
 # Camera for tool photographs.
 camera = create_camera(
@@ -134,6 +139,7 @@ kiosk = Kiosk(
     extend_seconds=app.config.get("KIOSK_SESSION_EXTEND", 30),
     max_seconds=app.config.get("KIOSK_SESSION_MAX_SECONDS", 120),
     alarm_grace_seconds=app.config.get("ALARM_GRACE_SECONDS", 30),
+    experiment=experiment_mode,
 )
 presence_service.kiosk = kiosk
 security_service = SecurityService(
@@ -251,6 +257,41 @@ app.register_blueprint(
 )
 app.register_blueprint(
     create_diagnostics_blueprint(rfid_reader, presence_service, admin_required)
+)
+
+from routes.uhf_recording_routes import create_uhf_recording_blueprint  # noqa: E402
+from utils.uhf_recorder import UHFRecorder, app_version  # noqa: E402
+
+_app_version = []  # filled on the first recording: git describe is a subprocess
+
+
+def _recording_meta() -> dict:
+    if not _app_version:
+        _app_version.append(app_version(os.path.dirname(os.path.abspath(__file__))))
+    return {
+        "app_version": _app_version[0],
+        "python": platform.python_version(),
+        "machine": platform.machine(),
+        "config": {k: v for k, v in app.config.items() if k.startswith("RFID_")},
+    }
+
+
+uhf_recorder = UHFRecorder(
+    os.path.join(app.instance_path, "calibration"),
+    getattr(rfid_reader, "readers", [rfid_reader]),
+    database.get_tool_tags,
+    _recording_meta,
+)
+app.register_blueprint(
+    create_uhf_recording_blueprint(
+        uhf_recorder,
+        experiment_mode,
+        kiosk,
+        database,
+        lambda pin: check_password_hash(ADMIN_PIN_HASH, pin),
+        admin_required,
+        limiter,
+    )
 )
 
 from routes.admin_face_routes import create_admin_face_blueprint  # noqa: E402

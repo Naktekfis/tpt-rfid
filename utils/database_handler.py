@@ -814,6 +814,15 @@ class DatabaseHandler:
             for t in self._active_tools(Tool.query).order_by(Tool.name).all()
         ]
 
+    def get_tool_tags(self) -> List[Dict]:
+        """Active units as {tool_id, name, epc}: no status, no photo."""
+        rows = (
+            self._active_tools(db.session.query(Tool.id, Tool.name, Tool.rfid_uid))
+            .order_by(Tool.name)
+            .all()
+        )
+        return [{"tool_id": r.id, "name": r.name, "epc": r.rfid_uid} for r in rows]
+
     def delete_tool_unit(self, tool_id: int) -> str:
         """Soft delete: 'ok', 'missing' (unknown or already deleted) or 'active'
         (open borrow). Frees the tag; transactions keep tool_id and tool_name."""

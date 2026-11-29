@@ -133,6 +133,20 @@ class _ScanState:
         self._uid: Optional[str] = None
         self._scan_time: Optional[float] = None
         self._round_listeners: List[Callable[[List[str]], None]] = []
+        self._raw_round_listeners: List[Callable[[dict], None]] = []
+
+    def add_raw_round_listener(self, callback: Callable[[dict], None]) -> None:
+        """Call `callback(round)` after every inventory attempt, also rejected
+        ones: t0, t1 (monotonic), statuses, no_response, complete, valid and
+        epcs (accepted rounds only, else []). For logging; not presence."""
+        self._raw_round_listeners.append(callback)
+
+    def _emit_raw_round(self, info: dict) -> None:
+        for callback in list(self._raw_round_listeners):
+            try:
+                callback(dict(info))
+            except Exception:  # listener boundary: must not kill the reader
+                logger.exception("RFID raw round listener failed")
 
     def add_round_listener(self, callback: Callable[[List[str]], None]) -> None:
         """Call `callback(epcs)` after every inventory round, also empty ones."""
@@ -220,6 +234,18 @@ class RFIDReaderMock(_ScanState):
         while not self._round_stop.wait(0.2):
             with self._present_lock:
                 epcs = sorted(self._present)
+            now = time.monotonic()
+            self._emit_raw_round(
+                {
+                    "t0": now,
+                    "t1": now,
+                    "statuses": [vx6336.STATUS_INVENTORY_DONE if epcs else vx6336.STATUS_NO_TAG],
+                    "no_response": False,
+                    "complete": True,
+                    "valid": True,
+                    "epcs": epcs,
+                }
+            )
             self._emit_round(epcs)
 
     def stop(self) -> None:
@@ -456,14 +482,17 @@ class VX6336Reader(_ScanState):
         phase_started = started
         phase = "queued_commands"
         self._inventory_timing = {}
+        raw = {"t0": None, "complete": False, "valid": False, "epcs": []}
         try:
             self._send_queued(ser)
             sample[phase] = time.monotonic() - phase_started
             phase_started = time.monotonic()
             phase = "inventory"
+            raw["t0"] = phase_started
             responses = self._transact(
                 ser, vx6336.inventory_command(self.addr), vx6336.CMD_INVENTORY
             )
+            raw["t1"] = time.monotonic()
             sample["response_statuses"] = [r.status for r in responses]
             if responses and responses[-1].status != vx6336.STATUS_INVENTORY_MORE:
                 sample["terminal_status"] = responses[-1].status
@@ -486,6 +515,7 @@ class VX6336Reader(_ScanState):
                 )
                 for response in responses
             )
+            raw["complete"], raw["valid"] = complete, valid
             if not complete or not valid:
                 # Count usable payloads on rejected rounds without publishing
                 # partial sightings or retaining any tag identifiers.
@@ -502,6 +532,7 @@ class VX6336Reader(_ScanState):
             for response in responses:
                 epcs.extend(vx6336.inventory_epcs(response))
             sample["accepted_empty"] = not epcs
+            raw["epcs"] = epcs
             sample[phase] = time.monotonic() - phase_started
             phase_started = time.monotonic()
             phase = "listeners"
@@ -524,6 +555,11 @@ class VX6336Reader(_ScanState):
             sample["total"] = finished - started
             sample.update(self._inventory_timing)
             self._diagnostics.record(sample)
+            if raw["t0"] is not None and self._raw_round_listeners:
+                raw.setdefault("t1", finished)
+                raw["statuses"] = sample.get("response_statuses", [])
+                raw["no_response"] = sample["no_response"]
+                self._emit_raw_round(raw)
 
     def _transact(self, ser, command: bytes, expect_cmd: int) -> List[vx6336.Response]:
         """Send one command; collect its response frames (several for 'more data')."""
