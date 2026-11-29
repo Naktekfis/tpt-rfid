@@ -1337,3 +1337,47 @@ input[type="date"].input {
   html, body { overscroll-behavior: none; }
   body { -webkit-tap-highlight-color: transparent; }
 }
+
+/* ---------- Perekaman UHF (admin_uhf_recording) ---------- */
+.rec-experiment { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-6); }
+.rec-experiment .btn { border-color: #ffffff; }
+.rec-session { border: var(--hairline); padding: var(--sp-6); gap: var(--sp-5); }
+.rec-session__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-4); }
+.rec-session__title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+.rec-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--c-text-subtle); }
+.rec-dot--on { background: var(--c-danger); }
+.rec-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4); }
+@media (max-width: 700px) { .rec-grid { grid-template-columns: 1fr; } }
+.rec-num { width: 8rem; }
+.rack { border: var(--hairline); }
+.rack__inner { min-width: 760px; display: flex; flex-direction: column; }
+.rack__reader { background: var(--c-dark); color: var(--c-on-dark); padding: var(--sp-2) var(--sp-4); font-size: var(--fs-sm); font-weight: 600; }
+.rack__row { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-4); border-bottom: var(--hairline); }
+.rack__label { width: 6.5rem; flex: none; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-xs); color: var(--c-text-muted); }
+.rack__label strong { font-size: var(--fs-base); color: var(--c-ink); }
+.rack__shelf { flex: 1; position: relative; height: 44px; border-bottom: 4px solid var(--c-dark-3); overflow: hidden; }
+/* The red dot sits exactly at x; the label runs right and may be cut at the edge. */
+.rack__chip { position: absolute; bottom: 4px; transform: translateX(-9px); display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 36px; padding: 0 10px 0 3px; border: 0; border-radius: 2px; background: var(--c-ink); color: #ffffff; font: 600 var(--fs-xs) var(--font-sans); white-space: nowrap; cursor: grab; touch-action: none; user-select: none; }
+.rack__chip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.rack__chip::before { content: ""; width: 12px; height: 12px; flex: none; border-radius: 50%; background: var(--c-danger); box-shadow: 0 0 0 2px #ffffff; }
+.rack__chip span { font-weight: 400; opacity: 0.75; }
+.rack__scale { display: flex; gap: var(--sp-4); padding: var(--sp-1) var(--sp-4) var(--sp-2); font-size: var(--fs-xs); color: var(--c-text-muted); }
+.rack__scale > span { width: 6.5rem; flex: none; }
+.rack__scale > div { flex: 1; display: flex; justify-content: space-between; }
+.rows-pick { display: inline-flex; border: var(--hairline); }
+.rows-pick button { min-width: 40px; min-height: 36px; padding: 0 10px; border: 0; border-left: var(--hairline); background: var(--c-surface); color: var(--c-ink); font: 400 var(--fs-sm) var(--font-sans); cursor: pointer; }
+.rows-pick button:first-child { border-left: 0; }
+.rows-pick button[aria-checked="true"] { background: var(--c-brand); color: #ffffff; font-weight: 600; }
+.rows-pick button:disabled { cursor: default; opacity: 0.5; }
+.rec-events { list-style: none; margin: 0; padding: 0; border-top: var(--hairline); }
+.rec-events li { display: flex; gap: var(--sp-4); padding: var(--sp-2) 0; border-bottom: var(--hairline); }
+.rec-events li span:first-child { width: 4.5rem; flex: none; color: var(--c-text-muted); font-variant-numeric: tabular-nums; }
+.rec-details { border-bottom: var(--hairline); margin-top: var(--sp-10); }
+.rec-details details { border-top: var(--hairline); }
+.rec-details details > :not(summary) { margin-bottom: var(--sp-5); }
+.rec-details summary { cursor: pointer; padding: var(--sp-4) 0; font-size: var(--fs-lg); font-weight: 600; }
+.rec-dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: var(--sp-3) var(--sp-6); }
+.rec-dl dt { color: var(--c-text-muted); }
+.rec-dl dd { margin: 0; }
+.rec-tail { padding: var(--sp-4); background: var(--c-dark); color: var(--c-on-dark-soft); font-size: var(--fs-xs); line-height: 1.6; overflow-x: auto; white-space: pre; }
+.rec-wrap { white-space: normal; }

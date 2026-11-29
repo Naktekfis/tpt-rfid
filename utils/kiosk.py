@@ -31,6 +31,7 @@ class Kiosk:
         extend_seconds: float = 30.0,
         max_seconds: float = 120.0,
         alarm_grace_seconds: float = 30.0,
+        experiment=None,
     ):
         self.app = app
         self.database = database
@@ -39,6 +40,7 @@ class Kiosk:
         self.extend_seconds = extend_seconds
         self.max_seconds = max_seconds
         self.alarm_grace_seconds = alarm_grace_seconds
+        self.experiment = experiment  # optional ExperimentMode: no new sessions
         self._lock = threading.RLock()
         self._reset_all()
 
@@ -85,6 +87,10 @@ class Kiosk:
             self._tick_locked()
             if self._state == "session":
                 return "busy"
+            if self._experiment_active():
+                result = self._unknown_card_locked()
+                self._reason = "experiment"
+                return result
             with self.app.app_context():
                 student = self.database.get_student_by_nfc(uid)
             if student is None:
@@ -115,10 +121,18 @@ class Kiosk:
         """Start a session for a known student; False if one is already running."""
         with self._lock:
             self._tick_locked()
-            if self._state == "session":
+            if self._state == "session" or self._experiment_active():
                 return False
             self._start_session_locked(student)
             return True
+
+    def in_session(self) -> bool:
+        with self._lock:
+            self._tick_locked()
+            return self._state == "session"
+
+    def _experiment_active(self) -> bool:
+        return self.experiment is not None and self.experiment.is_active()
 
     def _start_session_locked(self, student: Dict[str, Any]) -> None:
         now = self._clock()
@@ -215,6 +229,7 @@ class Kiosk:
                 "state": self._state,
                 "reason": self._reason,
                 "student": self._student if self._state != "idle" else None,
+                "experiment_mode": self._experiment_active(),
             }
             if self._state == "session":
                 out["expires_in"] = round(max(0.0, self._expires - now), 1)

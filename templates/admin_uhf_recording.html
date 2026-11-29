@@ -1,0 +1,140 @@
+{% extends "app_base.html" %}
+{% set crumbs = [("Admin", url_for('admin_menu')), ("Perekaman UHF", None)] %}
+{% block title %}Perekaman UHF — Admin Lab Fabrikasi{% endblock %}
+{% block page %}
+<div class="bar bar--warn rec-experiment" id="experiment-bar" role="status" hidden>
+    <span><strong>Mode eksperimen aktif.</strong> Alarm dan deteksi alat diambil/kembali dimatikan; kiosk menolak sesi pinjam. Mati otomatis dalam <span class="num" id="experiment-left">--</span>.</span>
+    <button type="button" class="btn btn--secondary btn--sm" id="experiment-off">Keluar mode eksperimen</button>
+</div>
+<div class="page-head">
+    <div><h1>Perekaman UHF</h1><p>Setiap putaran inventory tiap reader dicatat ke file JSONL per sesi.</p></div>
+    <div class="page-head__actions"><button type="button" class="btn btn--secondary" id="experiment-on">Mode eksperimen…</button></div>
+</div>
+<p id="rec-error" class="status status--danger" role="alert" hidden></p>
+
+<section class="section rec-session" aria-labelledby="sesi-h">
+    <div class="rec-session__head">
+        <div class="rec-session__title">
+            <span class="rec-dot" id="rec-dot" aria-hidden="true"></span>
+            <h2 id="sesi-h" class="num">Tidak merekam</h2>
+            <span class="section-head__meta" id="rec-meta"></span>
+        </div>
+        <button type="button" class="btn btn--primary" id="rec-toggle">Mulai rekaman</button>
+    </div>
+    <div class="rec-grid">
+        <div class="field">
+            <label class="field__label" for="rec-label">Label kondisi</label>
+            <input class="input" id="rec-label" maxlength="200" placeholder="mis. rak penuh, tanpa orang">
+        </div>
+        <div class="field">
+            <label class="field__label" for="rec-note">Catatan</label>
+            <input class="input" id="rec-note" maxlength="200">
+        </div>
+    </div>
+</section>
+
+<section class="section" aria-labelledby="rak-h">
+    <div class="section-head">
+        <div><h2 id="rak-h">Tata letak rak</h2><p class="field__hint">Seret titik merah ke posisi alat. 0 = kiri, 1 = kanan, dilihat dari depan.</p></div>
+        <div class="toolbar">
+            <div class="field"><label class="field__label" for="rack-width">Lebar rak (cm)</label><input class="input input--sm rec-num" id="rack-width" type="number" min="1" max="1000" step="1"></div>
+            <div class="field"><label class="field__label" for="row-gap">Jarak antar baris (cm)</label><input class="input input--sm rec-num" id="row-gap" type="number" min="0" max="1000" step="1"></div>
+        </div>
+    </div>
+    <div class="table-scroll rack">
+        <div class="rack__inner">
+            <div class="rack__reader">Reader B · atas</div>
+            <div id="rack-rows"></div>
+            <div class="rack__scale"><span></span><div><span>0</span><span>0,25</span><span>0,5</span><span>0,75</span><span>1</span></div></div>
+            <div class="rack__reader">Reader A · bawah</div>
+        </div>
+    </div>
+</section>
+
+<section class="section" aria-labelledby="alat-h">
+    <div class="section-head">
+        <h2 id="alat-h">Daftar alat</h2>
+        <div class="toolbar">
+            <button type="button" class="btn btn--secondary btn--sm" id="all-on">Centang semua</button>
+            <button type="button" class="btn btn--secondary btn--sm" id="all-off">Kosongkan semua</button>
+            <div class="field"><label class="field__label" for="tool-search">Cari</label><input class="input input--sm" id="tool-search" type="search" placeholder="nama alat atau EPC"></div>
+        </div>
+    </div>
+    <div class="table-scroll">
+        <table class="table table--compact"><thead><tr>
+            <th scope="col">Di rak</th><th scope="col">Alat</th><th scope="col">Baris</th><th scope="col">Posisi</th><th scope="col">EPC</th>
+            <th scope="col" class="num">Terlihat reader A</th><th scope="col" class="num">Terlihat reader B</th><th scope="col" class="num">Terakhir terlihat</th>
+        </tr></thead><tbody id="tools-body"><tr><td colspan="8" class="empty">Memuat…</td></tr></tbody></table>
+    </div>
+</section>
+
+<section class="section" aria-labelledby="kejadian-h">
+    <h2 id="kejadian-h">Penanda kejadian</h2>
+    <form class="toolbar" id="event-form" autocomplete="off">
+        <div class="field field--grow"><label class="field__label" for="event-text">Apa yang terjadi sekarang</label>
+            <input class="input" id="event-text" maxlength="200" placeholder="mis. orang berdiri di depan rak bawah"></div>
+        <button type="submit" class="btn btn--primary">Catat sekarang</button>
+    </form>
+    <ul class="rec-events" id="event-list"></ul>
+</section>
+
+<div class="rec-details">
+    <details>
+        <summary>Metadata reader dan app</summary>
+        <p class="field__hint">Dibaca saat rekaman mulai dan tiap reader reconnect (balasan 0x21).</p>
+        <div class="table-scroll"><table class="table table--compact"><thead><tr>
+            <th scope="col">Reader</th><th scope="col">Port</th><th scope="col">Firmware</th><th scope="col">Tipe</th><th scope="col">Protokol</th><th scope="col" class="num">Daya</th><th scope="col">Band (min–max)</th><th scope="col" class="num">Scan time</th>
+        </tr></thead><tbody id="meta-body"></tbody></table></div>
+        <dl class="rec-dl">
+            <div><dt>Mode scan</dt><dd>Simultan, satu thread per reader</dd></div>
+            <div><dt>Command inventory</dt><dd>0x01 (Answer Mode)</dd></div>
+            <div><dt>Jam</dt><dd>monotonic + UTC per baris</dd></div>
+            <div><dt>Versi app dan config</dt><dd>di baris header file</dd></div>
+        </dl>
+    </details>
+    <details>
+        <summary>Hitungan putaran</summary>
+        <div class="table-scroll"><table class="table table--compact"><thead><tr>
+            <th scope="col">Reader</th><th scope="col" class="num">Total</th><th scope="col" class="num">0x01 selesai</th><th scope="col" class="num">0x02 waktu habis</th><th scope="col" class="num">0x03 berlanjut</th><th scope="col" class="num">0x04 buffer penuh</th><th scope="col" class="num">0xFB tanpa tag</th><th scope="col" class="num">Lainnya</th><th scope="col" class="num">Tanpa balasan</th><th scope="col" class="num">Reconnect</th>
+        </tr></thead><tbody id="counts-body"></tbody></table></div>
+        <p class="field__hint" id="unregistered"></p>
+    </details>
+    <details>
+        <summary>Baris terakhir di file</summary>
+        <pre class="rec-tail" id="tail"></pre>
+    </details>
+    <details>
+        <summary>Isi file (JSONL)</summary>
+        <div class="table-scroll"><table class="table table--compact"><thead><tr><th scope="col">Baris</th><th scope="col">Kapan</th><th scope="col">Isi</th></tr></thead><tbody>
+            <tr><td><code>header</code></td><td>sekali, di awal</td><td class="rec-wrap">label, catatan, lebar rak, jarak antar baris, alat yang dicentang + baris + posisi 0–1, EPC → alat, metadata reader dan app, config aktif</td></tr>
+            <tr><td><code>round</code></td><td>tiap putaran tiap reader</td><td class="rec-wrap">t0/t1 monotonic, UTC, reader, status mentah, EPC terbaca (hanya alat terdaftar)</td></tr>
+            <tr><td><code>reader</code></td><td>tiap reconnect / info baru</td><td class="rec-wrap">balasan 0x21, port</td></tr>
+            <tr><td><code>event</code></td><td>penanda kejadian, perubahan label / centang / baris / posisi</td><td class="rec-wrap">waktu, teks atau perubahan</td></tr>
+            <tr><td><code>footer</code></td><td>sekali, saat berhenti</td><td class="rec-wrap">waktu selesai, jumlah baris, alasan berhenti</td></tr>
+        </tbody></table></div>
+    </details>
+</div>
+
+<section class="section" aria-labelledby="arsip-h">
+    <h2 id="arsip-h">Sesi tersimpan</h2>
+    <div class="table-scroll"><table class="table table--compact"><thead><tr>
+        <th scope="col">File</th><th scope="col">Label</th><th scope="col">Mulai (WIB)</th><th scope="col" class="num">Durasi</th><th scope="col" class="num">Baris</th><th scope="col" class="num">Ukuran</th><th scope="col">Berhenti karena</th><th scope="col"><span class="visually-hidden">Aksi</span></th>
+    </tr></thead><tbody id="sessions-body"><tr><td colspan="8" class="empty">Memuat…</td></tr></tbody></table></div>
+</section>
+{% endblock %}
+{% block overlays %}
+<dialog class="dialog" id="experiment-dialog" aria-labelledby="experiment-title">
+    <form method="dialog" id="experiment-form" class="form">
+        <h2 id="experiment-title">Masuk mode eksperimen?</h2>
+        <p>Alarm dan deteksi alat diambil/kembali dimatikan, kiosk menolak sesi pinjam. Setelah selesai, status alat dibaca ulang seperti saat aplikasi mulai.</p>
+        <div class="field"><label class="field__label" for="experiment-pin">PIN admin</label><input class="input input--pin" id="experiment-pin" type="password" inputmode="numeric" autocomplete="off" required></div>
+        <div class="field"><label class="field__label" for="experiment-minutes">Mati otomatis setelah (menit)</label><input class="input input--sm rec-num" id="experiment-minutes" type="number" min="1" max="720" value="120" required></div>
+        <p class="form-error" id="experiment-error" role="alert"></p>
+        <div class="dialog__actions">
+            <button type="button" class="btn btn--secondary" id="experiment-cancel">Batal</button>
+            <button type="submit" class="btn btn--primary" value="ok">Aktifkan</button>
+        </div>
+    </form>
+</dialog>
+{% endblock %}
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/admin_uhf_recording.js') }}"></script>{% endblock %}

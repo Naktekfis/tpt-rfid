@@ -43,6 +43,7 @@
     let serverDown = false;
     let devices = null;
     let lastBannersKey = '';
+    let experiment = false;   // admin experiment mode: no sessions, no alarms
     let toolInfo = {};   // tool_id -> {photo, typeName} from the last board
 
     // ---------- Clock ----------
@@ -62,7 +63,7 @@
 
     function renderBanners() {
         const box = $('banners');
-        const key = JSON.stringify([serverDown, devices && devices.reader && devices.reader.connected, devices && devices.reader && devices.reader.mode, devices && devices.nfc && devices.nfc.connected]);
+        const key = JSON.stringify([serverDown, experiment, devices && devices.reader && devices.reader.connected, devices && devices.reader && devices.reader.mode, devices && devices.nfc && devices.nfc.connected]);
         if (key === lastBannersKey) return;
         lastBannersKey = key;
         box.textContent = '';
@@ -70,6 +71,10 @@
             box.appendChild(h('div', { class: 'bar bar--danger', role: 'alert' },
                 'Data belum dapat diperbarui. Tunggu koneksi pulih sebelum mengambil atau mengembalikan alat. Mencoba kembali otomatis…'));
             return;
+        }
+        if (experiment) {
+            box.appendChild(h('div', { class: 'bar bar--warn', role: 'status' },
+                'Mode eksperimen aktif. Peminjaman ditutup sementara untuk pengukuran; alarm alat dimatikan.'));
         }
         if (!devices) return;
         const r = devices.reader || {};
@@ -340,10 +345,12 @@
         if (s.state === 'unknown_card') {
             // A cloned UID: same number as a registered card, other chip.
             const mismatch = s.reason === 'card_mismatch';
-            $('unknown-title').textContent = mismatch ? 'Kartu tidak cocok' : 'KTM belum terdaftar';
-            $('unknown-sub').textContent = mismatch ? 'Kartu tidak cocok dengan kartu terdaftar. Hubungi admin.'
+            const paused = s.reason === 'experiment';
+            $('unknown-title').textContent = paused ? 'Peminjaman ditutup sementara' : mismatch ? 'Kartu tidak cocok' : 'KTM belum terdaftar';
+            $('unknown-sub').textContent = paused ? 'Rak sedang dipakai untuk pengukuran (mode eksperimen). Hubungi admin.'
+                : mismatch ? 'Kartu tidak cocok dengan kartu terdaftar. Hubungi admin.'
                 : 'Daftarkan KTM ini bersama data diri Anda agar dapat meminjam alat.';
-            $('unknown-register').hidden = mismatch;
+            $('unknown-register').hidden = mismatch || paused;
             $('unknown-ends').textContent = 'Kembali ke Home dalam ' + Math.ceil(s.unknown_ends_in || 0) + ' detik';
         }
     }
@@ -559,10 +566,9 @@
                 // after it; do not bring an expired summary back on screen.
                 if (s.state === 'summary' && summaryExpiredAt !== null && requestStarted <= summaryExpiredAt) return;
                 const domStarted = timingEnabled ? performance.now() : 0;
-                if (serverDown) {
-                    serverDown = false;
-                    renderBanners();
-                }
+                if (serverDown) serverDown = false;
+                experiment = !!s.experiment_mode;
+                renderBanners();
                 renderBoard(s.board || []);
                 renderUnverified(s.unverified_returns || []);
                 render(s);

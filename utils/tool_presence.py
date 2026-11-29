@@ -45,6 +45,7 @@ class ToolPresenceService:
         alarm_observer=None,
         alarm_confirm_seconds: float = 0.0,
         background: bool = False,
+        experiment=None,
     ):
         self.app = app
         self.database = database
@@ -54,6 +55,9 @@ class ToolPresenceService:
         self._clock = clock
         self.kiosk = kiosk  # optional Kiosk: gets first look at tool events
         self.alarm_observer = alarm_observer
+        # Optional ExperimentMode: while active, rounds are ignored entirely.
+        self.experiment = experiment
+        self._paused = False
         self._lock = threading.Lock()
         self._unknown: Set[str] = set()
         self._known: Dict[str, int] = {}  # epc -> tool id
@@ -82,14 +86,29 @@ class ToolPresenceService:
             ).start()
         reader.add_round_listener(self.on_round)
 
+    def _experiment_active(self) -> bool:
+        return self.experiment is not None and self.experiment.is_active()
+
     def on_round(self, epcs: Iterable[str]) -> None:
+        now = self._clock()
+        if self._experiment_active():
+            with self._lock:
+                self._paused = True
+            if self._queue is None:
+                self._process([], None, now)  # inline: drop pending alarms now
+            return
+        with self._lock:
+            resume, self._paused = self._paused, False
+        if resume:
+            # The monitor is stale from before the experiment: start over as
+            # on boot, so tools moved meanwhile raise no alarm.
+            self.monitor.reset()
         epcs = list(epcs)
         events = self.monitor.update(epcs)
-        now = self._clock()
         if self._queue is not None:
-            self._queue.put((events, epcs, now))
+            self._queue.put((events, epcs, now, resume))
         else:
-            self._process(events, epcs, now)
+            self._process(events, epcs, now, resume)
 
     def stop(self) -> None:
         """End the worker; later rounds are handled inline on the caller."""
@@ -110,8 +129,16 @@ class ToolPresenceService:
             except Exception:  # worker boundary: keep monitoring after a bad round
                 logger.exception("Tool presence handling failed")
 
-    def _process(self, events: List[PresenceEvent], epcs, now: float) -> None:
+    def _process(
+        self, events: List[PresenceEvent], epcs, now: float, resume: bool = False
+    ) -> None:
+        if self._experiment_active():
+            self._pending.clear()
+            return
         with self.app.app_context():
+            if resume:
+                logger.info("Presence: experiment mode ended; units set to unknown")
+                self._restart()
             for event in events:
                 self._diagnostics.increment("presence_events_total")
                 self._diagnostics.record(
@@ -144,6 +171,11 @@ class ToolPresenceService:
             READER_STALL_AFTER,
         )
         self.monitor.reset()
+        self._restart()
+
+    def _restart(self) -> None:
+        """Forget runtime state and judge presence afresh, as on start."""
+        self._last_round_at = None
         with self._lock:
             self._unknown.clear()
             self._known.clear()
