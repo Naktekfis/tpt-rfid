@@ -3,13 +3,23 @@
 
 {% block title %}Riwayat Peminjaman — Admin Lab Fabrikasi{% endblock %}
 
+{% block phone_action %}<button type="button" class="ptop__action" data-psheet="psheet-export" aria-haspopup="dialog" aria-label="Ekspor riwayat">Ekspor</button>{% endblock %}
 {% block page %}
+<dialog class="psheet" id="psheet-export" aria-label="Ekspor riwayat">
+    <div class="sheet__grab" aria-hidden="true"></div>
+    <div class="sheet__title">Ekspor riwayat</div>
+    <ul class="psheet__list">
+        <li><button type="button" data-click="btn-csv">Unduh CSV</button></li>
+        <li><button type="button" data-click="btn-xlsx">Unduh Excel</button></li>
+        <li><button type="button" data-click="btn-email">Kirim Email</button></li>
+    </ul>
+</dialog>
 <div class="page-head">
     <div>
         <h1>Riwayat Peminjaman</h1>
         <p>Rekap peminjaman alat per periode. Unduh sebagai CSV atau Excel, atau kirim lewat email.</p>
     </div>
-    <div class="page-head__actions">
+    <div class="page-head__actions no-phone">
         <button type="button" class="btn btn--secondary" id="btn-csv">Unduh CSV</button>
         <button type="button" class="btn btn--secondary" id="btn-xlsx">Unduh Excel</button>
         <button type="button" class="btn btn--primary" id="btn-email">Kirim lewat email</button>

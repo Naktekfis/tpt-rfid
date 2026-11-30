@@ -163,31 +163,6 @@
   color: var(--c-danger);
   font-weight: 600;
 }
-.rack-item__who {
-  font-size: var(--fs-sm);
-  color: var(--c-text-muted);
-  overflow-wrap: anywhere;
-}
-.rack-item__late {
-  color: var(--c-warn);
-  font-weight: 600;
-}
-
-.unverified {
-  border-top: var(--hairline);
-  padding-top: var(--sp-3);
-  font-size: var(--fs-md);
-}
-.unverified h3 {
-  font-size: var(--fs-md);
-  font-weight: 600;
-  color: var(--c-text-muted);
-  margin-bottom: var(--sp-1);
-}
-.unverified li {
-  font-variant-numeric: tabular-nums;
-}
-
 .rack__foot {
   margin-top: auto;
   border-top: var(--hairline);
@@ -617,3 +592,24 @@
   .alarm__list { overflow: visible; }
   .alarm--compact { max-height: 45vh; }
 }
+
+/* Student rack: each tool is a button; its units open in a box (kdetail). */
+.rack-list > li { list-style: none; }
+.rack-item--btn { width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.rack__hint { display: flex; flex-direction: column; gap: 2px; }
+.rack__hint strong { font-weight: 600; color: var(--c-ink); }
+.kdetail { width: 34rem; max-width: calc(100% - 2rem); max-height: calc(100% - 4rem); overflow: auto; padding: var(--sp-6); background: var(--c-surface); color: var(--c-ink); border: 1px solid var(--c-ink); }
+.kdetail::backdrop { background: rgb(18 22 27 / 0.55); }
+.kdetail__head { display: flex; align-items: center; gap: var(--sp-4); padding-bottom: var(--sp-4); border-bottom: 2px solid var(--c-ink); }
+.kdetail__head h2 { font-size: var(--fs-2xl); line-height: 1.1; }
+.kdetail__head p { color: var(--c-text-muted); }
+.kdetail__list { margin: 0; padding: 0; list-style: none; }
+.kdetail__list li { display: grid; grid-template-columns: auto 5rem 1fr; align-items: center; gap: var(--sp-3); min-height: 56px; border-bottom: var(--hairline); }
+.kdetail__unit { font-weight: 600; font-variant-numeric: tabular-nums; }
+.kdetail__status { display: flex; flex-direction: column; }
+.kdetail__status .sub { font-size: var(--fs-sm); color: var(--c-text-muted); }
+.kdetail__close { width: 100%; justify-content: center; margin-top: var(--sp-5); }
+.kdetail .status { font-weight: 600; }
+.kdetail .status--warn { color: var(--c-warn); }
+.kdetail .status--danger { color: var(--c-danger); }
+.kdetail .status--muted { color: var(--c-text-muted); font-weight: 400; }

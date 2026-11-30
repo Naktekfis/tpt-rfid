@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>PC · Tambah alat</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/d4e2939cc3c033f75e54c16c62f1dc85">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#005aab}a:hover{color:#003f7a}
+</style>
+</helmet>
+<div class="app" style="width: 1440px;">
+<dc-import name="KioskHeader" page="Tambah alat" hint-size="1360px,80px"></dc-import>
+<div id="banners"></div>
+<main class="app-main">
+<div class="page page--admin" data-tab-root="">
+<div class="page-head">
+    <div>
+        <h1>Tambah alat</h1>
+        <p>Daftarkan satu unit alat: pilih jenis, pilih tag RFID, lalu simpan. Foto berlaku untuk semua unit satu jenis.</p>
+    </div>
+</div>
+
+<div class="tool-grid">
+    <form class="form tool-form" id="unit-form" autocomplete="off" novalidate>
+        <!-- 1. Type -->
+        <fieldset class="step">
+            <legend class="step__title">1. Jenis alat</legend>
+            <div class="row">
+                <div class="field field--grow">
+                    <label class="field__label visually-hidden" for="type-select">Jenis alat</label>
+                    <select class="input" id="type-select" required>
+                        <option value="">Pilih jenis alat</option><option>Jangka sorong</option><option>Kunci L set</option><option>Multimeter</option><option selected="selected">Obeng plus</option><option>Solder</option><option>Tang potong</option>
+                    </select>
+                </div>
+                <button type="button" class="linkbtn" id="type-new-btn" aria-expanded="false"
+                    aria-controls="type-new">Jenis baru</button>
+            </div>
+            <div class="row" id="type-new" hidden>
+                <div class="field field--grow">
+                    <label class="field__label" for="type-name">Nama jenis baru</label>
+                    <input class="input" id="type-name" type="text" maxlength="200" placeholder="Contoh: Bor Listrik">
+                </div>
+                <button type="button" class="btn btn--secondary row__end" id="type-save">Simpan jenis</button>
+            </div>
+        </fieldset>
+
+        <!-- 2. Unit number -->
+        <fieldset class="step">
+            <legend class="step__title">2. Nomor unit</legend>
+            <div class="row">
+                <div class="field">
+                    <label class="field__label visually-hidden" for="unit-no">Nomor unit</label>
+                    <input class="input input--unit num" id="unit-no" type="number" min="1" max="999" step="1"
+                        inputmode="numeric" required value="4">
+                </div>
+                <span class="unit-preview" id="unit-preview" aria-live="polite">Nama unit: Obeng plus #4</span>
+            </div>
+        </fieldset>
+
+        <!-- 3. Tag -->
+        <fieldset class="step">
+            <legend class="step__title">3. Tag RFID</legend>
+            <p class="lead">Letakkan tag baru di depan reader. Tag yang belum terdaftar muncul di sini; pilih satu.</p>
+            <div class="local-reader" id="local-reader">
+                <button type="button" class="btn btn--secondary" id="local-reader-btn">Hubungkan reader di PC ini</button>
+                <span class="field__hint" id="local-reader-status" role="status">Colokkan reader RFID ke USB komputer ini (Chrome/Edge).</span>
+            </div>
+            <div class="epc-list" id="epc-list" role="radiogroup" aria-label="Tag yang terbaca" aria-live="polite">
+                <label class="epc-option is-selected"><input type="radio" name="epc" value="E28068940000501234AB0044" checked="checked"><span class="epc-option__epc num">E280 6894 0000 5012 34AB 0044</span></label><label class="epc-option"><input type="radio" name="epc" value="E28068940000501234AB0045"><span class="epc-option__epc num">E280 6894 0000 5012 34AB 0045</span></label>
+            </div>
+            <div class="field">
+                <label class="field__label" for="epc-manual">Atau ketik EPC</label>
+                <input class="input num" id="epc-manual" type="text" maxlength="80" spellcheck="false"
+                    placeholder="Contoh: E200 0017 2211 01AA 0100 0000" aria-describedby="epc-hint">
+                <span class="field__hint" id="epc-hint">Heksadesimal (0-9, A-F). Spasi dan huruf kecil dirapikan otomatis.</span>
+            </div>
+        </fieldset>
+
+        <p class="form-error" id="unit-error" role="alert"></p>
+        <div class="form__actions">
+            <button type="submit" class="btn btn--primary btn--lg" id="unit-save">Simpan unit</button>
+            <a href="#">Kembali ke Ringkasan</a>
+        </div>
+        <div class="result result--ok" id="unit-result" role="status" hidden></div>
+    </form>
+
+    <section class="tool-side" aria-labelledby="photo-title">
+        <div class="section-head">
+            <h2 id="photo-title">Foto jenis</h2>
+            <span class="section-head__meta" id="photo-type-name">Obeng plus</span>
+        </div>
+        <div class="photo-pair">
+            <div class="stack-sm">
+                <span class="field__label">Foto sekarang</span>
+                <div class="tool-photo tool-photo--lg" id="photo-current"><span class="tool-photo__initials" aria-hidden="true">OP</span></div>
+            </div>
+            <div class="stack-sm photo-pair__cam">
+                <span class="field__label">Kamera</span>
+                <div class="camera-panel photo-cam" id="photo-cam">
+                    <img class="camera-panel__img" id="photo-cam-img" alt="Tampilan kamera" hidden>
+                    <span class="camera-panel__label" id="photo-cam-label">Kamera rak peminjaman</span>
+                </div>
+            </div>
+        </div>
+        <div class="row">
+            <button type="button" class="btn btn--secondary" id="photo-capture">Ambil dari kamera</button>
+            <button type="button" class="btn btn--secondary" id="photo-upload">Unggah file</button>
+            <input id="photo-file" type="file" accept="image/png,image/jpeg,image/gif" hidden>
+        </div>
+        <p class="field__hint">Letakkan alat di depan kamera dengan latar polos. Foto hanya untuk tampilan, bukan untuk
+            pengenalan.</p>
+
+        <div class="section-head units-head">
+            <h2>Unit terdaftar</h2>
+            <span class="section-head__meta" id="units-count">3 unit</span>
+        </div>
+        <table class="table table--compact">
+            <thead>
+                <tr>
+                    <th scope="col">Unit</th>
+                    <th scope="col">EPC</th>
+                    <th scope="col">Status</th>
+                </tr>
+            </thead>
+            <tbody id="units-body"><tr><td>#1</td><td class="num epc-cell">E280 6894 0000 5012 34AB 0041</td><td><span class="legend__item"><span class="unit-mark unit-mark--present" aria-hidden="true"></span>Di rak</span></td></tr><tr><td>#2</td><td class="num epc-cell">E280 6894 0000 5012 34AB 0042</td><td><span class="legend__item"><span class="unit-mark unit-mark--present" aria-hidden="true"></span>Di rak</span></td></tr><tr><td>#3</td><td class="num epc-cell">E280 6894 0000 5012 34AB 0043</td><td><span class="legend__item"><span class="unit-mark unit-mark--present" aria-hidden="true"></span>Di rak</span></td></tr></tbody>
+        </table>
+    </section>
+</div>
+
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":768}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

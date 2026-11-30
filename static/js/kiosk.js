@@ -33,7 +33,6 @@
     let lastState = null;
     let lastBoardKey = '';
     let lastListsKey = '';
-    let lastUnverifiedKey = '';
     let lastAlarmKey = '';
     let reasonShownAt = 0;
     let summaryExitTimer = null;
@@ -45,6 +44,8 @@
     let lastBannersKey = '';
     let experiment = false;   // admin experiment mode: no sessions, no alarms
     let toolInfo = {};   // tool_id -> {photo, typeName} from the last board
+    let rackGroups = [];   // the last board, for the detail box
+    let detailName = null;   // tool type shown in the detail box
 
     // ---------- Clock ----------
 
@@ -85,7 +86,7 @@
         }
         if (n.connected === false) {
             box.appendChild(h('div', { class: 'bar bar--warn', role: 'status' },
-                'Pembaca KTM tidak terhubung. Sesi baru belum dapat dibuka. Hubungi admin.'));
+                'Pembaca KTM tidak terhubung. Sesi baru belum dapat dibuka. Silakan bertemu Pak Indra.'));
         }
     }
 
@@ -158,14 +159,11 @@
             const n = function (kind) { return marks.filter(function (m) { return m.kind === kind; }).length; };
             present += n('present');
             total += marks.length;
-            const borrowers = g.units.filter(function (u) {
-                return u.status === 'borrowed' && u.borrower_name;
-            }).map(function (u) { return { name: u.borrower_name, overdue: !!u.is_overdue }; });
             return {
                 name: g.type_name,
                 photo: g.photo_url,
+                units: g.units,
                 marks: marks,
-                borrowers: borrowers,
                 present: n('present'),
                 overdue: n('overdue'),
                 missing: n('missing'),
@@ -196,16 +194,62 @@
         return h('div', { class: 'count' + kind, text: text });
     }
 
-    // "Dipinjam: Budi · Sari (terlambat)" under a tool on the idle rack list.
-    function borrowersEl(g) {
-        if (!g.borrowers.length) return null;
-        const line = h('div', { class: 'rack-item__who' }, 'Dipinjam: ');
-        g.borrowers.forEach(function (b, i) {
-            if (i) line.appendChild(document.createTextNode(' · '));
-            line.appendChild(h('span', { class: b.overdue ? 'rack-item__late' : null,
-                text: b.name + (b.overdue ? ' (terlambat)' : '') }));
+    // During a session a late unit reads as "dipinjam": the student sees no late marks (design 2026-11-29).
+    function sessionMarks(marks) {
+        return marks.map(function (m) {
+            return m.kind === 'overdue' ? { kind: 'borrowed', title: m.title.replace(': terlambat', ': dipinjam') } : m;
         });
-        return line;
+    }
+
+    // ---------- Detail box: every unit of one tool, opened from the Home rack ----------
+
+    function unitStatus(u, kind) {
+        const who = function () {
+            let t = u.borrower_name || '';
+            if (u.due_at) t += (t ? ' · ' : '') + 'batas ' + UI.formatWibDate(u.due_at, true);
+            return t;
+        };
+        if (kind === 'present') return ['Di rak', '', ''];
+        if (kind === 'borrowed') return ['Dipinjam', '', who()];
+        if (kind === 'overdue') return ['Terlambat', ' status--warn', who()];
+        if (kind === 'missing') return ['Hilang', ' status--danger', 'Tidak terbaca di rak'];
+        return ['Belum terbaca', ' status--muted', ''];
+    }
+
+    function renderDetail() {
+        const g = rackGroups.filter(function (x) { return x.name === detailName; })[0];
+        const dlg = $('kdetail');
+        if (!g) { if (dlg.open) dlg.close(); return; }
+        const head = $('kdetail-head');
+        head.textContent = '';
+        head.appendChild(toolPhoto(g.photo, g.name, 'sm'));
+        head.appendChild(h('div', null,
+            h('h2', { id: 'kdetail-title', text: g.name }),
+            h('p', { text: g.present + ' dari ' + g.marks.length + ' di rak' })));
+        const list = $('kdetail-list');
+        list.textContent = '';
+        g.units.forEach(function (u, i) {
+            const kind = g.marks[i].kind;
+            const st = unitStatus(u, kind);
+            list.appendChild(h('li', null,
+                h('span', { class: 'unit-mark unit-mark--' + kind, 'aria-hidden': 'true' }),
+                h('span', { class: 'kdetail__unit', text: '#' + (u.unit_no || i + 1) }),
+                h('span', { class: 'kdetail__status' },
+                    h('span', { class: 'status' + st[1], text: st[0] }),
+                    st[2] ? h('span', { class: 'sub', text: st[2] }) : null)));
+        });
+    }
+
+    function openDetail(name) {
+        detailName = name;
+        renderDetail();
+        const dlg = $('kdetail');
+        if (!dlg.open) dlg.showModal();
+    }
+
+    function closeDetail() {
+        detailName = null;
+        if ($('kdetail').open) $('kdetail').close();
     }
 
     function legendInto(box, used) {
@@ -245,34 +289,25 @@
             grid.appendChild(h('li', { class: 'empty', text: 'Belum ada alat terdaftar.' }));
         }
         sum.groups.forEach(function (g) {
-            list.appendChild(h('li', { class: 'rack-item' },
+            const btn = h('button', { type: 'button', class: 'rack-item rack-item--btn', 'aria-haspopup': 'dialog' },
                 toolPhoto(g.photo, g.name, 'sm'),
-                h('div', { class: 'rack-item__text' },
-                    h('div', { class: 'rack-item__name', text: g.name }),
+                h('span', { class: 'rack-item__text' },
+                    h('span', { class: 'rack-item__name', text: g.name }),
                     unitsEl(g.marks, false),
-                    countEl(g),
-                    borrowersEl(g))));
+                    countEl(g)));
+            btn.addEventListener('click', function () { openDetail(g.name); });
+            list.appendChild(h('li', null, btn));
             grid.appendChild(h('li', { class: 'rack-tile' },
                 toolPhoto(g.photo, g.name, 'md'),
                 h('div', { class: 'rack-tile__name', text: g.name }),
-                unitsEl(g.marks, true)));
+                unitsEl(sessionMarks(g.marks), true)));
         });
         legendInto($('rack-legend'), sum.used);
-        legendInto($('grid-legend'), sum.used);
-    }
-
-    function renderUnverified(rows) {
-        const key = JSON.stringify(rows);
-        if (key === lastUnverifiedKey) return;
-        lastUnverifiedKey = key;
-        const list = $('unverified-list');
-        list.textContent = '';
-        rows.forEach(function (r) {
-            list.appendChild(h('li', null,
-                h('strong', { text: r.tool_name }),
-                ' · ' + (r.borrower_name || '-') + ' · ' + UI.formatWibTime(r.return_time)));
-        });
-        $('unverified').hidden = rows.length === 0;
+        const gridUsed = Object.assign({}, sum.used);
+        if (gridUsed.overdue) { gridUsed.borrowed = true; delete gridUsed.overdue; }
+        legendInto($('grid-legend'), gridUsed);
+        rackGroups = sum.groups;
+        if (detailName) renderDetail();
     }
 
     // ---------- Log of this session ----------
@@ -344,13 +379,11 @@
         if (show) box.textContent = REASONS[s.reason];
         if (s.state === 'unknown_card') {
             // A cloned UID: same number as a registered card, other chip.
-            const mismatch = s.reason === 'card_mismatch';
+            // A chip mismatch reads like an unknown card: a cloned UID learns nothing (the admin log keeps it).
             const paused = s.reason === 'experiment';
-            $('unknown-title').textContent = paused ? 'Peminjaman ditutup sementara' : mismatch ? 'Kartu tidak cocok' : 'KTM belum terdaftar';
-            $('unknown-sub').textContent = paused ? 'Rak sedang dipakai untuk pengukuran (mode eksperimen). Hubungi admin.'
-                : mismatch ? 'Kartu tidak cocok dengan kartu terdaftar. Hubungi admin.'
-                : 'Daftarkan KTM ini bersama data diri Anda agar dapat meminjam alat.';
-            $('unknown-register').hidden = mismatch || paused;
+            $('unknown-title').textContent = paused ? 'Peminjaman ditutup sementara' : 'Kartu belum terdaftar';
+            $('unknown-sub').textContent = paused ? 'Rak sedang dipakai untuk pengukuran. Silakan bertemu Pak Indra.'
+                : 'Silakan bertemu Pak Indra untuk mendaftarkan kartu.';
             $('unknown-ends').textContent = 'Kembali ke Home dalam ' + Math.ceil(s.unknown_ends_in || 0) + ' detik';
         }
     }
@@ -367,6 +400,7 @@
         clearTimeout(summaryExitTimer);
         summaryExitTimer = null;
         showScreen(state);
+        if (state === 'session' || state === 'summary') closeDetail();
         if (state === 'idle' || state === 'unknown_card') {
             renderIdle(s);
         } else {
@@ -429,6 +463,7 @@
             document.documentElement.style.setProperty('--alarm-bar-h', '0px');
             return;
         }
+        closeDetail();   // the box sits in the top layer, above the alarm
         // A student at the kiosk keeps the screen; the alarm becomes a bottom bar.
         box.classList.toggle('alarm--compact', compact);
         box.hidden = false;
@@ -570,7 +605,6 @@
                 experiment = !!s.experiment_mode;
                 renderBanners();
                 renderBoard(s.board || []);
-                renderUnverified(s.unverified_returns || []);
                 render(s);
                 if (timing) {
                     timing.failed = false;
@@ -606,6 +640,12 @@
         $('btn-end').addEventListener('click', function () { act('/api/kiosk/end', $('btn-end')); });
         $('btn-cancel').addEventListener('click', function () { act('/api/kiosk/cancel', $('btn-cancel')); });
         $('alarm-close-btn').addEventListener('click', closeAlarmOverlay);
+        $('kdetail-close').addEventListener('click', closeDetail);
+        $('kdetail').addEventListener('close', function () { detailName = null; });
+        $('kdetail').addEventListener('click', function (e) {   // a tap outside the box
+            const r = $('kdetail').getBoundingClientRect();
+            if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeDetail();
+        });
         $('alarm-admin-btn').addEventListener('click', openAdmin);
         $('alarm-admin-close').addEventListener('click', closeAdmin);
         $('alarm-admin-form').addEventListener('submit', ackAlarms);

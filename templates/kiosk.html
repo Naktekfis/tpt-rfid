@@ -9,13 +9,13 @@
 {# The kiosk draws its own brand line and clock inside the NFC side. #}
 {% block header %}{% endblock %}
 
-{% macro brand(text) -%}
-<span class="brandbar__brand">
-    <span class="brandbar__logos">
-        <img src="{{ url_for('static', filename='assets/Logo_ITB_white.png') }}" alt="Institut Teknologi Bandung">
-        <img src="{{ url_for('static', filename='assets/Logo_Teknik_Fisika_white.png') }}" alt="Teknik Fisika ITB">
-    </span>
-    <span>{{ text }}</span>
+{# Brand lockup A: ITB logo | TF logo, name on two lines. #}
+{% macro brand() -%}
+<span class="brandbar__brand kbrand">
+    <img class="kbrand__logo" src="{{ url_for('static', filename='assets/Logo_ITB_white.png') }}" alt="Institut Teknologi Bandung">
+    <span class="kbrand__rule" aria-hidden="true"></span>
+    <img class="kbrand__logo" src="{{ url_for('static', filename='assets/Logo_Teknik_Fisika_white.png') }}" alt="Teknik Fisika ITB">
+    <span class="kbrand__text"><span>Lab Fabrikasi</span><span>TF ITB</span></span>
 </span>
 {%- endmacro %}
 
@@ -26,7 +26,7 @@
     <section class="screen screen--idle" data-screen="idle unknown_card">
         <div class="side">
             <div class="brandbar">
-                {{ brand('Lab Fabrikasi · Teknik Fisika ITB') }}
+                {{ brand() }}
                 <span class="brandbar__clock num" data-clock>--.--</span>
             </div>
             <div class="side__visual side__hero">
@@ -37,15 +37,14 @@
                 <div class="stack-sm" data-view="idle">
                     <p class="eyebrow">Peminjaman mandiri</p>
                     <h1 class="hero">Tempelkan KTM untuk mulai</h1>
-                    <p class="hero-sub">Gunakan KTM (Kartu Tanda Mahasiswa) Anda. Tunggu sampai nama Anda muncul, lalu angkat KTM.</p>
+                    <p class="hero-sub">Gunakan KTM atau kartu yang didaftarkan. Tunggu sampai nama Anda muncul, lalu angkat KTM.</p>
                 </div>
                 <div class="unknown" data-view="unknown_card" hidden>
                     <div class="stack-sm">
-                        <h1 class="hero" id="unknown-title">KTM belum terdaftar</h1>
-                        <p class="hero-sub" id="unknown-sub">Daftarkan KTM ini bersama data diri Anda agar dapat meminjam alat.</p>
+                        <h1 class="hero" id="unknown-title">Kartu belum terdaftar</h1>
+                        <p class="hero-sub" id="unknown-sub">Silakan bertemu Pak Indra untuk mendaftarkan kartu.</p>
                     </div>
                     <div class="unknown__actions">
-                        <a class="btn btn--primary btn--lg" href="/daftar" id="unknown-register">Daftar sekarang</a>
                         <span class="hero-note num" id="unknown-ends"></span>
                     </div>
                 </div>
@@ -65,14 +64,9 @@
             <ul class="rack-list" id="rack-list">
                 <li class="empty">Memuat data alat…</li>
             </ul>
-            <div class="unverified" id="unverified" hidden>
-                <h3>Dikembalikan, belum diverifikasi admin</h3>
-                <ul id="unverified-list"></ul>
-            </div>
             <div class="legend" id="rack-legend"></div>
             <div class="rack__foot">
-                <span>Belum terdaftar? <a href="/daftar">Daftarkan KTM Anda</a></span>
-                <span>Pinjaman berlaku {{ config.get('LOAN_DAYS', 2) }} hari</span>
+                <span class="rack__hint"><strong>Ketuk alat untuk melihat detail</strong><span>Pinjaman berlaku {{ config.get('LOAN_DAYS', 2) }} hari</span></span>
                 <a class="rack__admin" href="{{ url_for('admin_login') }}">Admin</a>
             </div>
         </div>
@@ -82,7 +76,7 @@
     <section class="screen screen--session" data-screen="session summary" hidden>
         <div class="side side--narrow">
             <div class="brandbar">
-                {{ brand('Lab Fabrikasi · TF ITB') }}
+                {{ brand() }}
                 <span class="brandbar__clock num" data-clock>--.--</span>
             </div>
             <p class="side__copy">Sesi KTM</p>
@@ -121,10 +115,16 @@
 {% endblock %}
 
 {% block overlays %}
+{# One tool's units, opened by tapping it on the Home rack (kiosk.js fills it). #}
+<dialog class="kdetail" id="kdetail" aria-labelledby="kdetail-title">
+    <div class="kdetail__head" id="kdetail-head"></div>
+    <ul class="kdetail__list" id="kdetail-list"></ul>
+    <button type="button" class="btn btn--primary btn--lg kdetail__close" id="kdetail-close">Tutup</button>
+</dialog>
 <div class="alarm overlay" id="alarm" role="alertdialog" aria-labelledby="alarm-title" hidden>
     <div class="alarm__side">
         <div class="brandbar">
-            {{ brand('Lab Fabrikasi · Teknik Fisika ITB') }}
+            {{ brand() }}
             <span class="brandbar__clock num" data-clock>--.--</span>
         </div>
         <div class="side__visual nfc-panel" aria-hidden="true">
@@ -147,7 +147,7 @@
         </div>
         <ul class="alarm__list" id="alarm-list"></ul>
         <p class="alarm__text">Alat diambil tanpa sesi KTM. Kembalikan alat, atau tempelkan KTM dalam
-            30 detik untuk mencatat peminjaman. Alarm tetap tercatat untuk admin.</p>
+            30 detik untuk mencatat peminjaman. Alarm tetap tercatat untuk Pak Indra.</p>
         <div class="alarm__admin">
             <button type="button" class="btn btn--primary" id="alarm-close-btn">Tutup</button>
             <button type="button" class="btn btn--secondary" id="alarm-admin-btn">Admin</button>

@@ -122,8 +122,8 @@ def test_unknown_card_then_idle(kiosk, clock):
     state = kiosk.state_dict()
     assert state["state"] == "unknown_card"
     assert state["student"] is None
-    assert state["unknown_ends_in"] == 5.0
-    clock.t += 4
+    assert state["unknown_ends_in"] == 4.0
+    clock.t += 3
     assert kiosk.state_dict()["state"] == "unknown_card"
     clock.t += 1
     assert kiosk.state_dict()["state"] == "idle"
@@ -165,7 +165,7 @@ def test_session_borrow_on_left(env, kiosk, clock, alice, database):
     assert service.open_alarms() == [] and reader.beeps == 0
     txn = Transaction.query.one()
     assert txn.student_id == int(alice["student_id"])
-    assert txn.due_at - txn.borrow_time == timedelta(days=2)
+    assert txn.due_at - txn.borrow_time == timedelta(days=1)
     st = kiosk.state_dict()
     assert [b["tool_id"] for b in st["borrowed"]] == [t["tool_id"]]
     assert st["can_cancel"] is False
@@ -223,7 +223,7 @@ def test_timeout_summary_idle(env, kiosk, clock, alice):
     clock.t += 61
     st = kiosk.state_dict()
     assert st["state"] == "summary" and st["borrowed"] == []
-    clock.t += 4
+    clock.t += 2
     assert kiosk.state_dict()["state"] == "summary"
     clock.t += 1
     assert kiosk.state_dict()["state"] == "idle"
@@ -234,7 +234,7 @@ def test_end_goes_to_summary(kiosk, clock, alice):
     start_session(kiosk, clock, alice)
     assert kiosk.end() is True
     assert kiosk.state_dict()["state"] == "summary"
-    clock.t += 4.9
+    clock.t += 2.9
     assert kiosk.state_dict()["state"] == "summary"
     clock.t += 0.1
     assert kiosk.state_dict()["state"] == "idle"
@@ -348,11 +348,11 @@ def test_overdue_from_due_at(database, alice):
     assert txn.to_dict()["is_overdue"] is True
     # old row without due_at: borrow_time + LOAN_DAYS
     txn.due_at = None
-    txn.borrow_time = datetime.utcnow() - timedelta(days=2, hours=1)
+    txn.borrow_time = datetime.utcnow() - timedelta(days=1, hours=1)
     db.session.commit()
     d = txn.to_dict()
     assert d["is_overdue"] is True and d["due_at"] is not None
-    txn.borrow_time = datetime.utcnow() - timedelta(days=1)
+    txn.borrow_time = datetime.utcnow() - timedelta(hours=12)
     db.session.commit()
     assert txn.to_dict()["is_overdue"] is False
     board = database.get_board()

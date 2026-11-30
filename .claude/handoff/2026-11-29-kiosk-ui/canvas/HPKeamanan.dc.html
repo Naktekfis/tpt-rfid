@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>HP · Keamanan</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/d4e2939cc3c033f75e54c16c62f1dc85">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#005aab}a:hover{color:#003f7a}
+</style>
+</helmet>
+<div class="app"><header class="topbar topbar--admin ptop"><span class="ptop__left"><span class="brandbar__logos"><img src="/_blob/58fd655799cd713a49a361742b66ed29" alt="Institut Teknologi Bandung"><span class="kbrand__rule" aria-hidden="true"></span><img src="/_blob/8f721171e2ef0f87ce3a3da17eb1be03" alt="Teknik Fisika ITB"></span></span><span class="ptop__title">Keamanan</span><span class="ptop__right"></span></header><nav class="site-nav site-nav--4" aria-label="Menu admin"><ul><li><a href="#"><svg class="tab__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5"></path></svg><span>Ringkasan</span></a></li><li><a href="#"><svg class="tab__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg><span>Alat</span></a></li><li><a href="#"><svg class="tab__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"></path></svg><span>Mahasiswa</span></a></li><li class="site-nav__lainnya"><a href="#" aria-current="page" aria-haspopup="dialog"><svg class="tab__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"></path></svg><span>Lainnya</span></a></li></ul></nav><div id="banners"></div><main class="app-main"><div class="page page--admin" data-tab-root="">
+<div class="page-head">
+    <div><h1>Keamanan</h1><p>Dokumentasi alarm alat dan kondisi kamera.</p></div>
+    <span id="security-condition" class="status" role="status">Kamera normal</span>
+</div>
+<p class="field__hint">Gambar gelap atau datar menunjukkan dugaan kamera tertutup atau cahaya kurang. Foto adalah dokumentasi kejadian, bukan verifikasi identitas. Pengakuan admin tidak menandakan kamera sudah pulih.</p>
+<div class="seg" role="tablist"><button type="button" role="tab" id="tab-0" aria-controls="pane-0" aria-selected="true" tabindex="0"><span>Kejadian</span><span class="seg__n num"></span></button><button type="button" role="tab" id="tab-1" aria-controls="pane-1" aria-selected="false" tabindex="-1"><span>Wajah admin</span><span class="seg__n num"> (1)</span></button><button type="button" role="tab" id="tab-2" aria-controls="pane-2" aria-selected="false" tabindex="-1"><span>Login</span><span class="seg__n num"></span></button></div><section class="section" aria-labelledby="tab-0" data-pane="Kejadian" id="pane-0" role="tabpanel">
+    <div class="section-head"><h2 id="security-title">Kejadian terbaru</h2><span class="section-head__meta">100 kejadian terakhir · waktu WIB</span></div>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Kejadian terbaru. Geser ke samping untuk melihat seluruh kolom."><table data-page-size="10" class="table"><thead><tr>
+        <th scope="col">Kejadian</th><th scope="col">Waktu</th><th scope="col">Dokumentasi</th><th scope="col">Penyelesaian</th><th scope="col">Tindakan</th>
+    </tr></thead><tbody id="security-events"><tr><td data-label="Kejadian">Alarm alat · Multimeter #2</td><td class="num" data-label="Waktu">29/11/2026, 13.58.12</td><td data-label="Dokumentasi"><a href="#">Lihat foto</a></td><td data-label="Penyelesaian">Alarm alat terbuka</td><td data-label="Tindakan"><button type="button" class="btn btn--secondary btn--sm">Tandai diperiksa</button></td></tr><tr><td data-label="Kejadian">Dugaan tertutup / cahaya kurang</td><td class="num" data-label="Waktu">28/11/2026, 18.40.05</td><td data-label="Dokumentasi"><a href="#">Lihat foto</a></td><td data-label="Penyelesaian">Kamera pulih · 28/11/2026, 18.52.30</td><td data-label="Tindakan"><span>Diperiksa · 29/11/2026, 08.05.41</span></td></tr><tr><td data-label="Kejadian">Alarm alat · Tang potong #1</td><td class="num" data-label="Waktu">27/11/2026, 10.12.47</td><td data-label="Dokumentasi"><a href="#">Lihat foto</a></td><td data-label="Penyelesaian">Selesai · Pak Indra · 27 Nov 2026, 10.20</td><td data-label="Tindakan"><span>Diperiksa · 27/11/2026, 10.21.03</span></td></tr></tbody></table></div><div class="pager" hidden=""><span class="pager__info num">1–3 dari 3</span><span class="pager__buttons"><button type="button" class="btn btn--secondary btn--sm" disabled="">‹ Sebelumnya</button><button type="button" class="btn btn--secondary btn--sm" disabled="">Berikutnya ›</button></span></div>
+</section>
+
+<section class="section is-pane-off" aria-labelledby="tab-1" data-pane="Wajah admin" data-pane-count="faces-count" id="pane-1" role="tabpanel">
+    <div class="section-head"><h2 id="faces-title">Wajah admin</h2><span class="section-head__meta" id="faces-count">1 admin</span></div>
+    <p class="field__hint">Login wajah hanya di layar rak peminjaman; PIN tetap bisa dipakai. Saat mendaftar, lihat ke kamera: ada hitungan mundur 3-2-1 dengan bunyi buzzer, lalu tahan sebentar sampai selesai.</p>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Wajah admin. Geser ke samping untuk melihat seluruh kolom."><table data-page-size="5" class="table"><thead><tr>
+        <th scope="col">Admin</th><th scope="col">Sampel</th><th scope="col">Didaftarkan</th><th scope="col"><span class="visually-hidden">Tindakan</span></th>
+    </tr></thead><tbody id="faces-body"><tr><td data-label="Admin"><strong>Pak Indra</strong></td><td class="num" data-label="Sampel">5</td><td class="num" data-label="Didaftarkan">12 Nov 2026, 09.30</td><td class="actions" data-label="Tindakan"><button type="button" class="linkbtn linkbtn--danger">Hapus</button></td></tr></tbody></table></div><div class="pager" hidden=""><span class="pager__info num">1–1 dari 1</span><span class="pager__buttons"><button type="button" class="btn btn--secondary btn--sm" disabled="">‹ Sebelumnya</button><button type="button" class="btn btn--secondary btn--sm" disabled="">Berikutnya ›</button></span></div>
+    <p class="field__hint" id="enrol-remote">Pendaftaran wajah hanya bisa di layar kiosk (pakai kamera rak).</p>
+    <p class="form-error" id="enrol-error" role="alert"></p>
+</section>
+<section class="section is-pane-off" aria-labelledby="tab-2" data-pane="Login" id="pane-2" role="tabpanel">
+    <div class="section-head"><h2 id="logins-title">Riwayat login admin</h2><span class="section-head__meta">50 percobaan terakhir · waktu WIB</span></div>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Riwayat login admin. Geser ke samping untuk melihat seluruh kolom."><table data-page-size="10" class="table"><thead><tr>
+        <th scope="col">Waktu</th><th scope="col">Cara</th><th scope="col">Hasil</th><th scope="col">Admin</th><th scope="col">Foto</th>
+    </tr></thead><tbody id="logins-body"><tr><td class="num" data-label="Waktu">29 Nov 2026, 14.20</td><td data-label="Cara">Wajah</td><td data-label="Hasil"><span class="status status--brand">Berhasil</span></td><td data-label="Admin">Pak Indra</td><td data-label="Foto"><a href="#">Lihat foto</a></td></tr><tr><td class="num" data-label="Waktu">29 Nov 2026, 08.02</td><td data-label="Cara">PIN</td><td data-label="Hasil"><span class="status status--danger">Gagal · PIN salah</span></td><td data-label="Admin">—</td><td data-label="Foto"><span class="muted">—</span></td></tr><tr><td class="num" data-label="Waktu">28 Nov 2026, 16.45</td><td data-label="Cara">Wajah</td><td data-label="Hasil"><span class="status status--danger">Gagal · wajah tidak dikenali</span></td><td data-label="Admin">—</td><td data-label="Foto"><a href="#">Lihat foto</a></td></tr><tr><td class="num" data-label="Waktu">28 Nov 2026, 16.44</td><td data-label="Cara">PIN</td><td data-label="Hasil"><span class="status status--brand">Berhasil</span></td><td data-label="Admin">Pak Indra</td><td data-label="Foto"><span class="muted">—</span></td></tr></tbody></table></div><div class="pager" hidden=""><span class="pager__info num">1–4 dari 4</span><span class="pager__buttons"><button type="button" class="btn btn--secondary btn--sm" disabled="">‹ Sebelumnya</button><button type="button" class="btn btn--secondary btn--sm" disabled="">Berikutnya ›</button></span></div>
+</section>
+
+</div>
+</main></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

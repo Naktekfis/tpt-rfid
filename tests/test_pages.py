@@ -10,8 +10,6 @@ EXTERNAL = re.compile(
 )
 
 PUBLIC = [
-    "/register",
-    "/daftar",
     "/monitor",
     "/admin/login",
     "/kiosk",
@@ -49,7 +47,7 @@ def test_old_menus_lead_to_kiosk(client, path):
 def test_logout_returns_to_the_kiosk_on_the_kiosk_screen(admin_client):
     admin_client.post("/api/admin/login", json={"pin": TEST_PIN})
     page = admin_client.get("/admin/monitor").get_data(as_text=True)
-    assert 'class="switcher"' in page and "/admin/logout" in page
+    assert 'class="knav__item' in page and "/admin/logout" in page
     resp = admin_client.get("/admin/logout")
     assert resp.headers["Location"].endswith("/kiosk")
 
@@ -67,37 +65,30 @@ def test_scan_redirects_to_kiosk(client):
     assert resp.headers["Location"].endswith("/kiosk")
 
 
-def test_daftar_is_the_register_page(client):
-    a = client.get("/daftar").get_data(as_text=True)
-    b = client.get("/register").get_data(as_text=True)
-    assert 'id="reg-form"' in a and 'id="reg-form"' in b
-    assert "KTM (Kartu Tanda Mahasiswa)" in a
-    assert "/api/face/" not in a
+@pytest.mark.parametrize("path", ["/register", "/daftar"])
+def test_old_register_links_need_an_admin(client, admin_client, path, student):
+    resp = client.get(path)
+    assert resp.status_code == 302 and resp.headers["Location"].endswith("/kiosk")
+    admin_client.post("/api/admin/login", json={"pin": TEST_PIN})
+    resp = admin_client.get(path)
+    assert resp.status_code == 302 and resp.headers["Location"].endswith("/admin/register")
+    resp = admin_client.get(f"{path}?student_id={student['student_id']}")  # old bind links
+    assert "/admin/register?student_id=" in resp.headers["Location"]
 
 
-def test_register_admin_mode_needs_session(client, admin_client, student):
+def test_admin_register_needs_session_and_binds_an_account(client, admin_client, student):
     sid = student["student_id"]
-    html = client.get(f"/daftar?student_id={sid}").get_data(as_text=True)
-    assert "Daftarkan KTM" not in html and "card_kind" not in html
     assert client.get(f"/admin/register?student_id={sid}").status_code == 401
     admin_client.post("/api/admin/login", json={"pin": TEST_PIN})
-    resp = admin_client.get(f"/daftar?student_id={sid}")  # old bind links
-    assert resp.status_code == 302 and "/admin/register" in resp.headers["Location"]
     html = admin_client.get(f"/admin/register?student_id={sid}").get_data(as_text=True)
     assert "Daftarkan KTM" in html
     assert student["nim"] in html
 
 
-def test_admin_register_has_card_kinds_and_the_exception_list(client, admin_client):
-    # The kiosk page never offers exceptions, even with an admin session.
-    assert "card_kind" not in client.get("/daftar").get_data(as_text=True)
+def test_admin_register_page_shell(admin_client):
     admin_client.post("/api/admin/login", json={"pin": TEST_PIN})
-    assert "card_kind" not in admin_client.get("/daftar").get_data(as_text=True)
     html = admin_client.get("/admin/register").get_data(as_text=True)
-    assert "Jenis kartu" in html and 'id="cards-body"' in html
-    for value in ('value=""', 'value="ktm"', 'value="other"'):
-        assert value in html
-    assert 'class="topbar topbar--admin"' in html  # admin shell, not the kiosk bar
+    assert 'class="topbar topbar--admin topbar--kiosk"' in html  # admin shell, not the kiosk bar
     assert 'href="/admin/register"' in html and 'href="/admin/cards"' not in html
 
 
@@ -113,16 +104,9 @@ def test_dashboard_has_cta_instead_of_todo_panel(admin_client):
     html = admin_client.get("/admin").get_data(as_text=True)
     assert 'id="todo-cta"' in html
     assert 'id="todo-list"' not in html and "Perlu tindakan</h2>" not in html
-    # Order: hero, menu, stats, devices.
-    order = [
-        html.index(m)
-        for m in (
-            'id="hero-title"',
-            "menu--dash",
-            'class="stats"',
-            'id="devices-title"',
-        )
-    ]
+    # Order: hero, stats, devices; the old Menu list is gone (the header has it).
+    assert "menu--dash" not in html
+    order = [html.index(m) for m in ('id="hero-title"', 'class="stats"', 'id="devices-title"')]
     assert order == sorted(order)
 
 

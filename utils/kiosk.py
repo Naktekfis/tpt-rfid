@@ -17,8 +17,8 @@ from .helpers import utc_to_wib
 
 logger = logging.getLogger(__name__)
 
-UNKNOWN_CARD_SECONDS = 5.0
-SUMMARY_SECONDS = 5.0
+UNKNOWN_CARD_SECONDS = 4.0
+SUMMARY_SECONDS = 3.0
 
 
 class Kiosk:

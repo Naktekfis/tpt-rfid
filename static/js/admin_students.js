@@ -100,10 +100,13 @@
         }
     }
 
+    // "KTM", or "Kartu lain" for a student without a KTM (another card tied to the NIM).
     function cardCell(student) {
         if (!student.has_nfc) return h('td', null, h('span', { class: 'status status--muted', text: 'Belum ada' }));
-        return h('td', null, h('span', { class: 'status', text: 'Ada' }),
-            h('span', { class: 'sub', text: student.nfc_profile_complete ? 'Lengkap' : 'Belum lengkap (tempel di kiosk sekali)' }));
+        const other = student.card_kind === 'other';
+        return h('td', null, h('span', { class: 'status' + (other ? ' status--warn' : ''), text: other ? 'Kartu lain' : 'KTM' }),
+            h('span', { class: 'sub', text: other ? 'Tidak punya KTM'
+                : student.nfc_profile_complete ? 'Lengkap' : 'Belum lengkap (tempel di kiosk sekali)' }));
     }
 
     function render() {
@@ -119,7 +122,7 @@
             });
         });
         $('students-count').textContent = students.length + ' mahasiswa · ' +
-            students.filter(function (s) { return s.has_nfc; }).length + ' dengan KTM terdaftar';
+            students.filter(function (s) { return s.has_nfc; }).length + ' dengan kartu terdaftar';
         const body = $('students-body');
         body.textContent = '';
         if (!rows.length) {
@@ -152,7 +155,7 @@
             const menu = UI.rowMenu('Kelola', items);
             const actions = h('td', { class: 'actions' }, menu);
             body.appendChild(h('tr', null, h('td', null, person(student)),
-                h('td', null, h('span', { text: student.email }), h('span', { class: 'sub num', text: student.phone })),
+                h('td', null, h('span', { class: 'num', text: student.email })),
                 cardCell(student),
                 details, actions));
         });
@@ -181,8 +184,67 @@
             if (!loaded) $('students-body').querySelector('.empty').textContent = 'Data mahasiswa belum tersedia. Coba muat kembali.';
         } finally { loading = false; }
     }
+    // ---------- Daftar NIM: stats and upload (adds or renames, never deletes) ----------
+
+    async function loadRoster() {
+        try {
+            const r = await UI.fetchJSON('/api/admin/roster');
+            if (!r.success) return;
+            showRoster(r);
+        } catch (e) { /* the next upload or reload shows it */ }
+    }
+    function showRoster(r) {
+        $('roster-total').textContent = r.total;
+        $('roster-registered').textContent = r.registered;
+        $('roster-unregistered').textContent = r.unregistered;
+        $('roster-updated').textContent = r.updated_at ? 'Diperbarui ' + UI.formatWibDate(r.updated_at, true) : 'Belum diunggah';
+    }
+    function rosterResult(kind, title, lines) {
+        const box = $('roster-result');
+        box.className = 'result result--' + kind;
+        box.textContent = '';
+        box.appendChild(h('h2', { text: title }));
+        if (lines && lines.length) {
+            const ul = h('ul');
+            lines.forEach(function (t) { ul.appendChild(h('li', { text: t })); });
+            box.appendChild(ul);
+        }
+        box.hidden = false;
+    }
+    $('roster-file').addEventListener('change', function () {
+        const f = $('roster-file').files[0];
+        $('roster-file-name').textContent = f ? f.name + ' · ' + Math.max(1, Math.round(f.size / 1024)) + ' KB' : 'Belum ada file dipilih';
+        $('roster-upload').disabled = !f;
+    });
+    $('roster-form').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const f = $('roster-file').files[0];
+        if (!f) return;
+        const data = new FormData();
+        data.append('file', f);
+        $('roster-upload').disabled = true;
+        try {
+            const r = await UI.postForm('/api/admin/roster', data);
+            if (!r.success) {
+                rosterResult('danger', r.error || 'Unggah gagal.', r.rejected);
+                return;
+            }
+            showRoster(r);
+            const title = r.added + ' baru, ' + r.renamed + ' nama diperbarui' +
+                (r.rejected_count ? ', ' + r.rejected_count + ' baris ditolak' : '');
+            const more = r.rejected_count > r.rejected.length ? ['… dan ' + (r.rejected_count - r.rejected.length) + ' baris lain'] : [];
+            rosterResult(r.rejected_count ? 'warn' : 'ok', title, r.rejected.concat(more));
+            load();
+        } catch (err) {
+            rosterResult('danger', 'Tidak dapat menghubungi server. Coba lagi.');
+        } finally {
+            $('roster-upload').disabled = !$('roster-file').files[0];
+        }
+    });
+
     $('student-search').addEventListener('input', render);
     $('student-filter').addEventListener('change', render);
     load();
+    loadRoster();
     setInterval(load, 15000);
 })();

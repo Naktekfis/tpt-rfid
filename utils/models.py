@@ -391,3 +391,15 @@ class AlarmEvent(db.Model):
 
     def __repr__(self):
         return f"<AlarmEvent {self.id} tool={self.tool_id}>"
+
+
+class RosterStudent(db.Model):
+    """Official NIM list uploaded by the admin (utils/roster.py); registration
+    takes the name from here. Uploads only add or rename, never delete."""
+
+    __tablename__ = "roster_students"
+    nim = db.Column(db.String(20), primary_key=True)
+    name = db.Column(db.String(200), nullable=False)
+    updated_at = db.Column(
+        db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow
+    )

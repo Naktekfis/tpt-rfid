@@ -1,0 +1,162 @@
+
+/* ===== Proposal (not in the app yet): keypad, NIM lookup, Daftar NIM upload ===== */
+
+/* On-screen number pad: kiosk screen only. Same .btn--secondary keys as the app. */
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-3);
+  max-width: 26rem;
+}
+.keypad .btn {
+  min-height: 4.5rem;
+  justify-content: center;
+  font-size: var(--fs-2xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.keypad .btn--fn { font-size: var(--fs-xl); color: var(--c-text-muted); }
+
+.input--nim {
+  max-width: 26rem;
+  font-size: var(--fs-xl);
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+}
+/* Name from the roster, shown once the 8th digit is in. */
+.nim-match {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-height: 3.25rem;
+  padding: var(--sp-2) var(--sp-3);
+  border-left: 3px solid var(--c-ink);
+  background: var(--c-fill);
+}
+.nim-match strong { font-size: var(--fs-lg); }
+.nim-match .sub { font-size: var(--fs-sm); color: var(--c-text-muted); }
+.nim-match--error { border-left-color: var(--c-danger); background: transparent; color: var(--c-danger); font-weight: 600; }
+.nim-match--wait { border-left-color: var(--c-hairline); background: transparent; color: var(--c-text-subtle); }
+
+/* Daftar NIM on the Mahasiswa page */
+.roster {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--sp-8);
+  align-items: start;
+}
+.roster__stats { display: flex; flex-wrap: wrap; gap: var(--sp-8); margin: 0 0 var(--sp-4); }
+.roster__stats div { display: flex; flex-direction: column; }
+.roster__stats strong { font-size: var(--fs-2xl); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.roster__stats span { font-size: var(--fs-sm); color: var(--c-text-muted); }
+.roster__pick { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+.roster__file { font-size: var(--fs-md); color: var(--c-text-muted); }
+.roster__sample { border-collapse: collapse; font-size: var(--fs-sm); }
+.roster__sample th, .roster__sample td { padding: var(--sp-1) var(--sp-3); border: var(--hairline); text-align: left; font-variant-numeric: tabular-nums; }
+.roster__sample th { background: var(--c-fill); font-weight: 600; }
+.roster .result { margin-top: var(--sp-4); }
+
+@media (max-width: 1100px) {
+  .roster { grid-template-columns: minmax(0, 1fr); gap: var(--sp-5); }
+}
+@media (max-width: 600px) {
+  .roster__stats { gap: var(--sp-5); margin-bottom: var(--sp-3); }
+  .roster__stats strong { font-size: 26px; }
+  .roster__pick .btn { flex: 1 1 auto; min-height: 48px; }
+  .roster__file { flex: 1 1 100%; }
+  .input--nim { max-width: none; font-size: 24px; }
+}
+
+/* Kiosk register fits one 1360x768 screen: NIM | keypad | photo, card, Daftar. */
+.reg-grid--kiosk { grid-template-columns: minmax(0, 1fr) 20rem minmax(0, 1.4fr); gap: var(--sp-8); }
+.reg-grid--kiosk .keypad { max-width: none; margin-top: 2.75rem; }
+.reg-grid--kiosk .reg-photo__frame { width: 7.5rem; }
+.reg-grid--kiosk .reg-submit { margin-top: 0; }
+/* Login keypad: Masuk is the last key, so the form needs no separate button row. */
+.keypad .btn--ok { font-size: var(--fs-lg); }
+
+/* Card choice sits in the page head, right of the title, so the steps start higher. */
+.page-head .card-kind { grid-template-columns: repeat(2, minmax(0, 15rem)); gap: var(--sp-2) var(--sp-3); margin: 0; }
+.page-head .card-kind legend { margin-bottom: 0; }
+.page-head .card-kind__opt { padding: var(--sp-2) var(--sp-3); }
+@media (max-width: 600px) {
+  .page-head .card-kind { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .page-head .card-kind__opt small { display: none; }
+}
+
+/* ===== Phone admin (2026-11-29): lockup A in the bar, 4 tabs mirroring the kiosk groups ===== */
+.ptop__text { display: none; }
+@media (max-width: 600px) {
+  .ptop .brandbar__logos { gap: 8px; }
+  .ptop .brandbar__logos img { height: 26px; }
+  .ptop .kbrand__rule { height: 22px; }
+  .ptop__text { display: flex; flex-direction: column; min-width: 0; line-height: 1.1; }
+  .ptop__text span:first-child { font-size: 15px; font-weight: 700; color: #fff; }
+  .ptop__text span:last-child { font-size: 12px; color: var(--c-on-dark-muted); }
+  .site-nav--4 > ul { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .switcher__menu .switcher__out a { color: var(--c-danger); font-weight: 600; }
+}
+@media (max-width: 600px) {
+  /* Students list after the proposal: columns are Email and Kartu (was Kontak and KTM). */
+  html #students-body td[data-label="Email"] { grid-row: 2; }
+  html #students-body td[data-label="Email"]::before { display: none; }
+  html #students-body td[data-label="Kartu"] { grid-row: 3; }
+  html #students-body td[data-label="Kartu"]::before { display: inline; content: "Kartu: "; }
+  html #students-body td[data-label="Kartu"] .sub { display: inline; margin-left: 6px; }
+}
+@media (max-width: 600px) {
+  /* Daftar mahasiswa on a phone: the three steps stack; photo frame beside its text. */
+  html .reg-grid--steps { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  html .reg-grid--steps .reg-photo__row { flex-direction: row; gap: 12px; }
+  html .reg-grid--steps .reg-photo__frame { width: 7rem; }
+  html .reg-grid--steps .input--nim { max-width: none; }
+  html .page-head .card-kind { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+}
+
+/* ===== Phone v2 (2026-11-29): native patterns inside design D (no colour/type/corner changes) ===== */
+.ptop__left, .ptop__title, .ptop__action, .psheet, .psheet__scrim { display: none; }
+@media (max-width: 600px) {
+  /* Title bar: logos or back on the left, page title centred, one action on the right. */
+  html .ptop { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; height: 48px; padding: 0 16px; }
+  html .ptop__left { display: flex; justify-self: start; align-items: center; gap: 8px; min-width: 0; }
+  html .ptop__left img { height: 24px; width: auto; }
+  html .ptop__left .kbrand__rule { height: 20px; }
+  html .ptop__title { display: block; max-width: 13rem; overflow: hidden; color: #fff; font-size: 17px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  html .ptop__action { display: inline-flex; justify-self: end; align-items: center; min-height: 44px; color: #fff; font-size: 17px; }
+  html .ptop__action:hover { color: #fff; text-decoration: none; }
+  html .ptop .topbar__back { font-size: 17px; }
+  /* The title lives in the bar, so the page h1 is for screen readers only. */
+  html .page--admin .page-head h1, html .dash-hero .hero { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  html .page--admin { padding-top: 16px; }
+  html .page-head + .field__hint { display: none; }
+
+  /* Ringkasan: no photo banner; date, then the to-do as a full-width red row. */
+  html .dash-hero { height: auto; min-height: 0; margin: 0 0 12px; padding: 0; background: none; color: var(--c-ink); }
+  html .dash-hero .hero-sub { color: var(--c-text-muted); font-size: 15px; }
+  html .dash-hero__cta { position: static; justify-content: space-between; width: 100%; min-height: 48px; height: 48px; margin-top: 12px; padding: 0 16px; font-size: 17px; }
+
+  /* Bottom sheet for Lainnya and Ekspor. */
+  html .psheet__scrim { display: block; position: fixed; inset: 0; z-index: 49; background: rgb(18 22 27 / 0.45); }
+  html .psheet { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; padding: 0 0 16px; background: var(--c-surface); border-top: 1px solid var(--c-ink); }
+  html .psheet .sheet__title { padding: 4px 16px 8px; }
+  html .psheet__list { margin: 0; padding: 0; list-style: none; border-top: var(--hairline); }
+  html .psheet__list a, html .psheet__list button {
+    display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 52px; padding: 0 16px;
+    border: 0; background: var(--inset-line); color: var(--c-ink); font: 400 17px / 1.2 var(--font-sans); text-align: left;
+  }
+  html .psheet__list a::after, html .psheet__list button::after { content: ""; width: 20px; height: 20px; background: var(--chev); }
+  html .psheet__list a[aria-current="page"] { color: var(--c-brand); font-weight: 600; }
+  html .psheet__list .psheet__out { color: var(--c-danger); font-weight: 600; background: none; }
+  html .psheet__list .psheet__out::after { display: none; }
+  html .psheet__list li + li.psheet__gap { margin-top: 8px; border-top: var(--hairline); }
+
+  /* Pushed screens (Daftar mahasiswa): no tab bar, the main action is a full-width bar at the bottom. */
+  html .app--pushed .site-nav { display: none; }
+  html .app--pushed .reg-submit { position: sticky; bottom: 0; z-index: 5; margin: 16px -16px 0; padding: 12px 16px; background: var(--c-surface); border-top: var(--hairline); }
+  html .app--pushed .reg-submit .form__actions { flex-direction: row-reverse; justify-content: space-between; align-items: center; }
+  html .app--pushed .reg-submit .btn--primary { flex: 1; }
+  html .app--pushed .reg-submit .form__actions > a { padding: 0 16px; }
+}
+@media (max-width: 600px) {
+  html .ptop__right { display: flex; justify-self: end; align-items: center; min-width: 0; }
+}

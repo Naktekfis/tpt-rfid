@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Kiosk · Login admin</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/d4e2939cc3c033f75e54c16c62f1dc85">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#005aab}a:hover{color:#003f7a}
+</style>
+</helmet>
+<div class="app" style="width: 1360px; height: 768px; min-height: 0; overflow: hidden;">
+<div id="banners"></div>
+<main class="app-main" style="height: 100%;">
+<div class="page login" style="height: 100%;">
+    <aside class="login__hero">
+        <div class="login__top">
+            <a class="kback" href="#"><span aria-hidden="true">‹</span> Home</a>
+            <div class="brandbar__brand">
+                <span class="brandbar__logos">
+                    <img src="/_blob/58fd655799cd713a49a361742b66ed29" alt="Institut Teknologi Bandung">
+                    <img src="/_blob/8f721171e2ef0f87ce3a3da17eb1be03" alt="Teknik Fisika ITB">
+                </span>
+                <span>Lab Fabrikasi · TF ITB</span>
+            </div>
+        </div>
+        <sc-if value="{{notFace}}" hint-placeholder-val="{{true}}">
+            <div class="login__photo" aria-hidden="true"></div>
+            <div class="login__hero-text">
+                <p class="eyebrow">Admin</p>
+                <p class="hero">Kelola peminjaman alat</p>
+                <p class="hero-sub">Pantau rak, mahasiswa, dan riwayat peminjaman Lab Fabrikasi.</p>
+            </div>
+        </sc-if>
+        <sc-if value="{{isFace}}" hint-placeholder-val="{{false}}">
+            <div class="camera-panel camera-panel--mirror camera-panel--busy" role="img" aria-label="Kamera rak peminjaman">
+                <span class="camera-panel__label">Kamera rak peminjaman</span>
+                <svg class="camera-panel__guide" viewBox="0 0 300 380" aria-hidden="true"><ellipse cx="150" cy="190" rx="130" ry="170"></ellipse></svg>
+            </div>
+            <div class="login__hero-text">
+                <p class="hero-sub">Berdiri di depan rak, wajah di dalam oval.</p>
+            </div>
+        </sc-if>
+    </aside>
+    <div class="login__panel">
+        <div class="menu-hero">
+            <h1>Mode Admin</h1>
+        </div>
+        <sc-if value="{{notFace}}" hint-placeholder-val="{{true}}">
+            <section class="face-login" aria-labelledby="face-title">
+                <h2 class="visually-hidden" id="face-title">Masuk dengan wajah</h2>
+                <button type="button" class="btn btn--primary btn--lg" onClick="{{startFace}}">Masuk dengan wajah</button>
+                <p class="menu-label">Atau masukkan PIN</p>
+            </section>
+            <form class="form login-form" autocomplete="off" novalidate>
+                <div class="field">
+                    <label class="field__label" for="pin">PIN</label>
+                    <div class="keypad-anchor">
+                        <input class="{{pinCls}}" id="pin" name="pin" type="password" inputmode="none" maxlength="12" value="{{pin}}" readonly="readonly" onClick="{{openPad}}">
+                        <sc-if value="{{isPin}}" hint-placeholder-val="{{false}}">
+                            <div class="keypad-pop" role="group" aria-label="Papan angka PIN">
+                                <div class="keypad">
+                                    <sc-for list="{{keys}}" as="k" hint-placeholder-count="12">
+                                        <button type="button" class="{{k.cls}}" aria-label="{{k.aria}}" onClick="{{k.press}}">{{k.label}}</button>
+                                    </sc-for>
+                                </div>
+                            </div>
+                        </sc-if>
+                    </div>
+                    <span class="field__hint">Ketuk kotak untuk mengetik PIN.</span>
+                </div>
+                <p class="form-error" role="alert"></p>
+                <div class="form__actions">
+                    <button type="button" class="btn btn--primary">Masuk</button>
+                </div>
+            </form>
+        </sc-if>
+        <sc-if value="{{isFace}}" hint-placeholder-val="{{false}}">
+            <div class="face-live__side" role="status" aria-live="polite">
+                <p class="face-login__instruction">Lihat ke kamera</p>
+                <p class="field__hint">Mendekat ke kamera</p>
+                <div class="face-progress" aria-hidden="true"><span style="width: 45%;"></span></div>
+                <div class="form__actions">
+                    <button type="button" class="btn btn--secondary" onClick="{{cancelFace}}">Batal, pakai PIN</button>
+                </div>
+            </div>
+        </sc-if>
+    </div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["idle","pin","face"],"default":"idle"},"$preview":{"width":1360,"height":768}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { mode: null, pin: '' };
+  }
+  renderVals() {
+    const self = this;
+    const mode = this.state.mode || this.props.mode || 'idle';
+    const pin = this.state.pin || (mode === 'pin' ? '1331' : '');
+    const press = function (k) {
+      return function () {
+        const v = self.state.pin || pin;
+        if (k === 'B') self.setState({ pin: v.slice(0, -1) || ' ' });
+        else if (k !== 'OK' && v.trim().length < 12) self.setState({ pin: v.trim() + k });
+      };
+    };
+    const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'B', '0', 'OK'].map(function (k) {
+      return {
+        label: k === 'B' ? '⌫' : k === 'OK' ? 'Masuk' : k,
+        aria: k === 'B' ? 'Hapus satu angka' : k === 'OK' ? 'Masuk' : k,
+        cls: k === 'OK' ? 'btn btn--primary btn--ok' : 'btn btn--secondary' + (k === 'B' ? ' btn--fn' : ''),
+        press: press(k)
+      };
+    });
+    return {
+      isFace: mode === 'face', notFace: mode !== 'face', isPin: mode === 'pin',
+      pin: pin.trim(),
+      pinCls: 'input input--pin' + (mode === 'pin' ? ' is-typing' : ''),
+      keys: keys,
+      openPad: function () { self.setState({ mode: 'pin' }); },
+      startFace: function () { self.setState({ mode: 'face' }); },
+      cancelFace: function () { self.setState({ mode: 'idle' }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>HP · Login admin</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/d4e2939cc3c033f75e54c16c62f1dc85">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#005aab}a:hover{color:#003f7a}
+</style>
+</helmet>
+<div class="app"><div id="banners"></div><main class="app-main"><div class="page login" >
+    <aside class="login__hero">
+        <div class="login__top">
+            
+            <div class="brandbar__brand kbrand"><img class="kbrand__logo" src="/_blob/58fd655799cd713a49a361742b66ed29" alt="Institut Teknologi Bandung"><span class="kbrand__rule" aria-hidden="true"></span><img class="kbrand__logo" src="/_blob/8f721171e2ef0f87ce3a3da17eb1be03" alt="Teknik Fisika ITB"><span class="kbrand__text"><span>Lab Fabrikasi</span><span>TF ITB</span></span></div>
+        </div>
+        
+            <div class="login__photo" aria-hidden="true"></div>
+            <div class="login__hero-text">
+                <p class="eyebrow">Admin</p>
+                <p class="hero">Kelola peminjaman alat</p>
+                <p class="hero-sub">Pantau rak, mahasiswa, dan riwayat peminjaman Lab Fabrikasi.</p>
+            </div>
+        
+        
+    </aside>
+    <div class="login__panel">
+        <div class="menu-hero">
+            <h1>Mode Admin</h1>
+        </div>
+        
+            
+            <form class="form login-form" autocomplete="off" novalidate>
+                <div class="field">
+                    <label class="field__label" for="pin">PIN</label>
+                    <div class="keypad-anchor">
+                        <input class="input input--pin" id="pin" name="pin" type="password" inputmode="numeric" maxlength="12" autocomplete="current-password">
+                        
+                    </div>
+                    <span class="field__hint">Masuk dengan wajah hanya ada di layar kiosk.</span>
+                </div>
+                <p class="form-error" role="alert"></p>
+                <div class="form__actions">
+                    <button type="button" class="btn btn--primary">Masuk</button>
+                </div>
+            </form>
+        
+        
+    </div>
+</div>
+</main></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

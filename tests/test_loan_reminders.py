@@ -86,11 +86,11 @@ def test_failed_send_is_retried_later(borrow):
 
 
 def test_row_without_due_at_uses_loan_days(borrow):
-    borrow.due_at = None  # old rows: borrow_time + LOAN_DAYS (2)
+    borrow.due_at = None  # old rows: borrow_time + LOAN_DAYS (1)
     db.session.commit()
     mail = FakeMail()
-    assert send_due_reminders(mail, now=T0 + timedelta(days=1)) == 0
-    assert send_due_reminders(mail, now=T0 + timedelta(days=2, minutes=1)) == 1
+    assert send_due_reminders(mail, now=T0 + timedelta(hours=12)) == 0
+    assert send_due_reminders(mail, now=T0 + timedelta(days=1, minutes=1)) == 1
 
 
 def test_sent_and_failed_reminders_are_logged_once(borrow, admin_client):

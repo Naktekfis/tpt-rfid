@@ -45,7 +45,12 @@ def _image_mimetype(data: bytes):
 
 
 def create_admin_blueprint(
-    database, presence_service, camera, admin_required, allowed_extensions
+    database,
+    presence_service,
+    camera,
+    admin_required,
+    allowed_extensions,
+    card_policy=None,
 ) -> Blueprint:
     bp = Blueprint("admin_api", __name__)
 
@@ -205,7 +210,9 @@ def create_admin_blueprint(
     @bp.route("/api/admin/students", methods=["GET"])
     @admin_required
     def api_students():
-        return jsonify({"success": True, "students": database.get_students_admin()})
+        return jsonify(
+            {"success": True, "students": database.get_students_admin(card_policy)}
+        )
 
     def _delete_result(result, what):
         if result == "missing":

@@ -94,13 +94,13 @@ class Config:
     CAMERA_RECOVERY_SECONDS = float(os.getenv("CAMERA_RECOVERY_SECONDS", "3"))
 
     # Loan period in days (Transaction.due_at = borrow_time + LOAN_DAYS).
-    LOAN_DAYS = 2
+    LOAN_DAYS = 1  # user decision 2026-11-29; reminders at H and H+1
     # Automatic reminder emails (utils/loan_reminders.py): one when a borrow is
     # due, one LOAN_OVERDUE_REMINDER_DAYS later. Off until mail is configured.
     LOAN_REMINDERS_ENABLED = (
         os.getenv("LOAN_REMINDERS_ENABLED", "false").lower() == "true"
     )
-    LOAN_OVERDUE_REMINDER_DAYS = int(os.getenv("LOAN_OVERDUE_REMINDER_DAYS", "2"))
+    LOAN_OVERDUE_REMINDER_DAYS = int(os.getenv("LOAN_OVERDUE_REMINDER_DAYS", "1"))
     LOAN_REMINDER_INTERVAL_SECONDS = int(
         os.getenv("LOAN_REMINDER_INTERVAL_SECONDS", "300")
     )

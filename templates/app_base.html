@@ -1,7 +1,7 @@
 {% extends "kiosk_base.html" %}
 {#
-  Shell for every page except the kiosk: admin pages get a header, a site nav (a bottom tab bar on phones)
-  and a footer; register/monitor keep the thin top bar with breadcrumb. Child templates set
+  Shell for every page except the kiosk: admin pages get the one-row header (dropdowns, Kembali, Keluar)
+  or, on phones, a title bar + bottom tab bar; register/monitor keep the thin top bar with breadcrumb. Child templates set
   `crumbs` = [(label, url or None), ...] before their blocks.
 #}
 
@@ -23,64 +23,88 @@
 
 {% set admin_area = request.path.startswith('/admin') and request.path != '/admin/login' %}
 {% set tab_root = request.path in ('/admin', '/admin/monitor', '/admin/students', '/admin/history') %}
-{# (label, path, icon path or None, in the phone "Lainnya" menu) #}
-{% set nav_items = [
-    ('Ringkasan', '/admin', 'M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5', false),
-    ('Alat', '/admin/monitor', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', false),
-    ('Mahasiswa', '/admin/students', 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8', false),
-    ('Daftar mahasiswa', '/admin/register', None, true),
-    ('Keamanan', '/admin/security', None, true),
-    ('Tambah alat', '/admin/input_tool', None, true),
-    ('Perekaman UHF', '/admin/uhf-recording', None, true),
-    ('Riwayat', '/admin/history', 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2', false),
+{% set pushed = request.path.startswith('/admin/register') %}
+{# Header dropdowns (kiosk, PC): (group, [(label, path)]) #}
+{% set nav_groups = [
+    ('Alat', [('Alat di rak', '/admin/monitor'), ('Tambah alat', '/admin/input_tool')]),
+    ('Mahasiswa', [('Mahasiswa', '/admin/students'), ('Daftar mahasiswa', '/admin/register')]),
+    ('Lainnya', [('Riwayat', '/admin/history'), ('Keamanan', '/admin/security'), ('Perekaman UHF', '/admin/uhf-recording')]),
 ] %}
+{# Phone tabs: (label, path, icon, paths that light it up). Lainnya opens a sheet. #}
+{% set phone_tabs = [
+    ('Ringkasan', '/admin', 'M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5', ('/admin',)),
+    ('Alat', '/admin/monitor', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', ('/admin/monitor', '/admin/input_tool')),
+    ('Mahasiswa', '/admin/students', 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8', ('/admin/students', '/admin/register')),
+] %}
+{% set phone_titles = {'/admin': 'Ringkasan', '/admin/monitor': 'Alat', '/admin/students': 'Mahasiswa',
+    '/admin/register': 'Daftar mahasiswa', '/admin/history': 'Riwayat', '/admin/security': 'Keamanan',
+    '/admin/input_tool': 'Tambah alat', '/admin/uhf-recording': 'Perekaman UHF'} %}
+
+{% macro logos(cls='') -%}
+<img{% if cls %} class="{{ cls }}"{% endif %} src="{{ url_for('static', filename='assets/Logo_ITB_white.png') }}" alt="Institut Teknologi Bandung">
+<span class="kbrand__rule" aria-hidden="true"></span>
+<img{% if cls %} class="{{ cls }}"{% endif %} src="{{ url_for('static', filename='assets/Logo_Teknik_Fisika_white.png') }}" alt="Teknik Fisika ITB">
+{%- endmacro %}
+
+{% block app_class %}{% if pushed %} app--pushed{% endif %}{% endblock %}
 
 {% block header %}
 {% if admin_area %}
-<header class="topbar topbar--admin">
-    {% if crumbs and crumbs|length > 1 and not tab_root %}<a class="topbar__back" href="{{ crumbs[-2][1] or url_for('admin_menu') }}"><span aria-hidden="true">‹</span> Kembali</a>{% endif %}
-    <a class="topbar__brand" href="{{ url_for('admin_menu') }}">
-        {# Same white logos as the kiosk header. #}
-        <span class="brandbar__logos">
-            <img src="{{ url_for('static', filename='assets/Logo_ITB_white.png') }}"
-                alt="Institut Teknologi Bandung">
-            <img class="topbar__logo-tf" src="{{ url_for('static', filename='assets/Logo_Teknik_Fisika_white.png') }}" alt="Teknik Fisika ITB">
-        </span>
-        <span class="brand-full"><span>Lab Fabrikasi · Teknik Fisika ITB</span><small class="eyebrow">Admin</small></span>
-        <span class="brand-short">Lab Fabrikasi · TF ITB</span>
-        {% if crumbs %}<span class="topbar__title">{{ crumbs[-1][0] }}</span>{% endif %}
+{# Kiosk and PC: one row. Phone: .ptop below; pages.css shows one of the two. #}
+<header class="topbar topbar--admin topbar--kiosk">
+    <a class="topbar__brand kbrand" href="{{ url_for('admin_menu') }}">
+        {{ logos('kbrand__logo') }}
+        <span class="kbrand__text"><span>Lab Fabrikasi</span><span>TF ITB</span></span>
     </a>
+    <div class="knav__scrim" hidden></div>
+    <nav class="knav" aria-label="Menu admin">
+        {% for group, items in nav_groups %}
+        {% set current = items | selectattr(1, 'equalto', request.path) | list %}
+        <details class="knav__item{% if current %} is-current{% endif %}">
+            <summary>{{ group }}</summary>
+            <div class="knav__panel">
+                {% for label, path in items %}
+                <a href="{{ path }}"{% if request.path == path %} aria-current="page"{% endif %}>{{ label }}</a>
+                {% endfor %}
+            </div>
+        </details>
+        {% endfor %}
+    </nav>
     <span class="topbar__clock num" data-clock>--.--</span>
-    <a class="btn btn--on-dark-secondary btn--sm topbar__exit" href="{{ url_for('admin_logout') }}">Keluar</a>
+    <a class="kback" href="{{ url_for('admin_menu') }}"><span aria-hidden="true">‹</span> Kembali</a>
+    <a class="btn btn--danger topbar__exit" href="{{ url_for('admin_logout') }}">Keluar</a>
+</header>
+<header class="topbar topbar--admin ptop">
+    <span class="ptop__left">
+        {% if pushed %}<a class="topbar__back" href="/admin/students"><span aria-hidden="true">‹</span> Mahasiswa</a>
+        {% else %}<span class="brandbar__logos">{{ logos() }}</span>{% endif %}
+    </span>
+    <span class="ptop__title">{{ phone_titles.get(request.path) or (crumbs[-1][0] if crumbs else '') }}</span>
+    <span class="ptop__right">{% block phone_action %}{% endblock %}</span>
 </header>
 <nav class="site-nav" aria-label="Menu admin">
     <ul>
-        {% for label, path, icon, more in nav_items %}
-        {% set active = (request.path == path) if path == '/admin' else request.path.startswith(path) %}
-        <li{% if more %} class="site-nav__more"{% endif %}>
-            <a href="{{ path }}"{% if active %} aria-current="page"{% endif %}>
-                {% if icon %}<svg class="tab__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="{{ icon }}"/></svg>{% endif %}
-                <span>{{ label }}</span>
-            </a>
-        </li>
+        {% for label, path, icon, lit in phone_tabs %}
+        <li><a href="{{ path }}"{% if request.path in lit %} aria-current="page"{% endif %}>
+            <svg class="tab__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="{{ icon }}"/></svg>
+            <span>{{ label }}</span>
+        </a></li>
         {% endfor %}
-        <li class="site-nav__lainnya">
-            {# Phone only. Class switcher: the script below closes it on an outside click or Escape. #}
-            <details class="switcher">
-                <summary{% if request.path.startswith(('/admin/register', '/admin/security', '/admin/input_tool', '/admin/uhf-recording')) %} aria-current="page"{% endif %}>
-                    <svg class="tab__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"/></svg>
-                    <span>Lainnya</span>
-                </summary>
-                <ul class="switcher__menu">
-                    {% for label, path, icon, more in nav_items if more %}
-                    <li><a href="{{ path }}"{% if request.path.startswith(path) %} aria-current="page"{% endif %}>{{ label }}</a></li>
-                    {% endfor %}
-                    <li class="switcher__sep"><a href="{{ url_for('admin_logout') }}">Keluar</a></li>
-                </ul>
-            </details>
-        </li>
+        <li><a href="#lainnya" data-psheet="psheet-more" aria-haspopup="dialog"{% if request.path.startswith(('/admin/history', '/admin/security', '/admin/uhf-recording', '/admin/nfc-test')) %} aria-current="page"{% endif %}>
+            <svg class="tab__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"/></svg>
+            <span>Lainnya</span>
+        </a></li>
     </ul>
 </nav>
+<dialog class="psheet" id="psheet-more" aria-label="Lainnya">
+    <div class="sheet__grab" aria-hidden="true"></div>
+    <div class="sheet__title">Lainnya</div>
+    <ul class="psheet__list">
+        <li><a href="/admin/history"{% if request.path == '/admin/history' %} aria-current="page"{% endif %}>Riwayat</a></li>
+        <li><a href="/admin/security"{% if request.path == '/admin/security' %} aria-current="page"{% endif %}>Keamanan</a></li>
+        <li class="psheet__gap"><a class="psheet__out" href="{{ url_for('admin_logout') }}">Keluar</a></li>
+    </ul>
+</dialog>
 {% else %}
 <header class="topbar">
     <a class="topbar__brand" href="{{ url_for('kiosk_page') }}">
@@ -106,11 +130,7 @@
 
 {% block content %}
 <div class="page{% if admin_area %} page--admin{% endif %} {% block page_class %}{% endblock %}"{% if tab_root %} data-tab-root{% endif %}>
-    {% if admin_area and crumbs and crumbs|length > 1 %}
-    <a class="back" href="{{ crumbs[-2][1] or url_for('admin_menu') }}"><span aria-hidden="true">←</span> Kembali</a>
-    {% endif %}
     {% block page %}{% endblock %}
-    {% if admin_area %}<footer class="site-foot">Lab Fabrikasi · Program Studi Teknik Fisika · Institut Teknologi Bandung</footer>{% endif %}
 </div>
 {% endblock %}
 
@@ -118,13 +138,24 @@
 {% if request.path.startswith('/admin') %}<script src="{{ url_for('static', filename='js/phone-native.js') }}"></script>{% endif %}
 <script>
 UI.startClock();
-// Page switcher: close on a click outside or Escape.
-document.querySelectorAll('.switcher').forEach(function (d) {
-    document.addEventListener('click', function (e) { if (!d.contains(e.target)) d.open = false; });
-    d.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && d.open) { d.open = false; d.querySelector('summary').focus(); }
+// Header dropdowns: one open at a time; the scrim under the menu row closes it on any outside tap.
+(function () {
+    const menus = Array.prototype.slice.call(document.querySelectorAll('.knav__item'));
+    const scrim = document.querySelector('.knav__scrim');
+    if (!menus.length) return;
+    function closeAll(except) { menus.forEach(function (d) { if (d !== except) d.open = false; }); }
+    menus.forEach(function (d) {
+        d.addEventListener('toggle', function () {
+            if (d.open) closeAll(d);
+            scrim.hidden = !menus.some(function (m) { return m.open; });
+        });
     });
-});
+    scrim.addEventListener('click', function () { closeAll(); });
+    document.addEventListener('keydown', function (e) {
+        const open = menus.filter(function (m) { return m.open; })[0];
+        if (e.key === 'Escape' && open) { open.open = false; open.querySelector('summary').focus(); }
+    });
+})();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function () {});
 </script>
 {% block page_scripts %}{% endblock %}

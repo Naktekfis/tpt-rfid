@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>PC · Mahasiswa</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/d4e2939cc3c033f75e54c16c62f1dc85">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#005aab}a:hover{color:#003f7a}
+</style>
+</helmet>
+<div class="app" style="width: 1440px;">
+<dc-import name="KioskHeader" page="Mahasiswa" hint-size="1360px,72px"></dc-import>
+<div id="banners"></div>
+<main class="app-main">
+<div class="page page--admin" data-tab-root="">
+    <div class="page-head">
+        <div><h1>Monitor Mahasiswa</h1><p>Daftar NIM resmi, KTM terdaftar, dan tindak lanjut peminjaman mahasiswa.</p></div>
+        <div class="page-head__actions"><span class="section-head__meta num" id="updated">Diperbarui 14.32</span><a class="btn btn--primary" href="#">Daftar mahasiswa</a></div>
+    </div>
+
+    <section class="section" aria-labelledby="roster-title">
+        <div class="section-head">
+            <h2 id="roster-title">Daftar NIM</h2>
+            <span class="section-head__meta">Diunggah 29 Nov 2026 14.20</span>
+        </div>
+        <div class="roster">
+            <div>
+                <div class="roster__stats">
+                    <div><strong>312</strong><span>NIM di daftar</span></div>
+                    <div><strong>4</strong><span>sudah didaftarkan</span></div>
+                    <div><strong>308</strong><span>belum didaftarkan</span></div>
+                </div>
+                <div class="field">
+                    <label class="field__label" for="roster-file">File daftar mahasiswa</label>
+                    <div class="roster__pick">
+                        <input class="visually-hidden" id="roster-file" type="file" accept=".xlsx,.csv">
+                        <label class="btn btn--secondary" for="roster-file">Pilih file</label>
+                        <span class="roster__file">daftar_TF_2026.xlsx · 24 KB</span>
+                        <button type="button" class="btn btn--primary">Unggah</button>
+                    </div>
+                    <span class="field__hint">Unggah ulang tiap semester aman: hanya menambah NIM baru atau mengganti nama, tidak pernah menghapus.</span>
+                </div>
+                <div class="result result--warn" role="status">
+                    <h2>120 baru, 5 nama diperbarui, 2 baris ditolak</h2>
+                    <ul>
+                        <li>Baris 14: NIM 1332104 tidak valid (harus 8 digit, diawali 133)</li>
+                        <li>Baris 37: NIM 13321045 muncul dua kali</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="field">
+                <span class="field__label">Format file</span>
+                <p class="field__hint" style="margin: 0 0 var(--sp-2);">.xlsx atau .csv. Baris pertama berisi judul kolom NIM dan Nama. Tanpa judul, kolom 1 dibaca sebagai NIM dan kolom 2 sebagai nama.</p>
+                <table class="roster__sample" aria-label="Contoh isi file">
+                    <thead><tr><th scope="col">NIM</th><th scope="col">Nama</th></tr></thead>
+                    <tbody>
+                        <tr><td>13321045</td><td>Ahmad Fauzi</td></tr>
+                        <tr><td>13322007</td><td>Siti Rahmawati</td></tr>
+                        <tr><td>13323110</td><td>Dimas Pratama</td></tr>
+                    </tbody>
+                </table>
+                <p class="field__hint" style="margin: var(--sp-2) 0 0;">Email pengingat dibuat otomatis: NIM@mahasiswa.itb.ac.id.</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="section" aria-labelledby="students-title">
+        <div class="section-head">
+            <h2 id="students-title">Mahasiswa</h2>
+            <span class="section-head__meta">4 mahasiswa · 1 dengan kartu lain</span>
+        </div>
+        <div class="toolbar">
+            <div class="field field--grow">
+                <label class="field__label" for="student-search">Cari</label>
+                <input class="input input--sm" id="student-search" type="search" placeholder="Nama, NIM, atau email">
+            </div>
+            <div class="field" data-sheet="">
+                <label class="field__label" for="student-filter">Tampilkan</label>
+                <select class="input input--sm" id="student-filter">
+                    <option value="all">Semua mahasiswa</option>
+                    <option value="borrowed">Dengan pinjaman aktif</option>
+                    <option value="overdue">Dengan pinjaman terlambat</option>
+                </select>
+            </div>
+        </div>
+        <p class="field__hint">Hanya mahasiswa yang sudah didaftarkan dengan KTM. Pengingat, reset sidik kartu, dan hapus ada di tombol Kelola tiap baris.</p>
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">Mahasiswa</th>
+                    <th scope="col">Email</th>
+                    <th scope="col">Kartu</th>
+                    <th scope="col">Pinjaman aktif</th>
+                    <th scope="col"><span class="visually-hidden">Tindakan</span></th>
+                </tr>
+            </thead>
+            <tbody id="students-body">
+                <sc-for list="{{students}}" as="s" hint-placeholder-count="4">
+                    <tr>
+                        <td data-label="Mahasiswa"><div class="person-cell"><img src="/_blob/72e77d581a30860e6cba3c5ac173bd39" alt=""><div><strong>{{s.name}}</strong><span class="sub num">{{s.nim}}</span></div></div></td>
+                        <td data-label="Email"><span>{{s.email}}</span></td>
+                        <td data-label="Kartu"><span class="{{s.cardCls}}">{{s.card}}</span><span class="sub">{{s.profile}}</span></td>
+                        <td data-label="Pinjaman aktif">
+                            <sc-if value="{{s.noLoan}}" hint-placeholder-val="{{true}}"><span class="muted">Tidak ada pinjaman aktif</span></sc-if>
+                            <sc-if value="{{s.hasLoan}}" hint-placeholder-val="{{false}}"><div><strong>{{s.tool}}</strong><span class="{{s.dueCls}}">{{s.due}}</span></div></sc-if>
+                        </td>
+                        <td class="actions" data-label=""><button type="button" class="btn btn--secondary btn--sm rowmenu__button" aria-haspopup="menu" aria-expanded="false">Kelola <span class="rowmenu__caret" aria-hidden="true">▾</span></button></td>
+                    </tr>
+                </sc-for>
+            </tbody>
+        </table>
+    </section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":1200}}'>
+class Component extends DCLogic {
+  renderVals() {
+    // Example students, not real data.
+    const rows = [
+      ['Ahmad Fauzi', '13321045', 'Lengkap', '', '', false],
+      ['Siti Rahmawati', '13322007', 'Lengkap', 'Jangka sorong', 'Batas: 30 Nov 2026 16.00', false],
+      ['Dimas Pratama', '13323110', 'Belum lengkap (tempel di kiosk sekali)', 'Tang potong', 'Terlambat · 28 Nov 2026 12.00', true],
+      ['Nadia Putri', '13324058', 'Tidak punya KTM', '', '', false]
+    ];
+    return {
+      students: rows.map(function (r) {
+        const other = r[2] === 'Tidak punya KTM';
+        return {
+          card: other ? 'Kartu lain' : 'KTM', cardCls: other ? 'status status--warn' : 'status',
+          name: r[0], nim: r[1], email: r[1] + '@mahasiswa.itb.ac.id', profile: r[2],
+          tool: r[3], due: r[4], dueCls: 'sub' + (r[5] ? ' status--warn' : ''),
+          hasLoan: !!r[3], noLoan: !r[3]
+        };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

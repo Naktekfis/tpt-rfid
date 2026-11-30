@@ -597,3 +597,11 @@ a:hover {
 }
 .pager[hidden] { display: none; }
 .pager__buttons { display: flex; gap: var(--sp-2); }
+
+/* Brand lockup A: ITB logo | TF logo, name on two lines. Admin header and student kiosk screens. */
+.kbrand { display: flex; align-items: center; gap: var(--sp-3); }
+.kbrand .kbrand__logo { height: 2.75rem; width: auto; }
+.kbrand__rule { flex: none; width: 1px; height: 2.25rem; background: var(--c-on-dark-line); }
+.kbrand__text { display: flex; flex-direction: column; line-height: 1.15; }
+.kbrand__text span:first-child { font-size: var(--fs-lg); font-weight: 700; color: #fff; }
+.kbrand__text span:last-child { font-size: var(--fs-sm); font-weight: 400; color: var(--c-on-dark-muted); }

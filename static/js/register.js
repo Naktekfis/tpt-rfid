@@ -1,19 +1,18 @@
-/* Capture one fresh card on the server before creating or binding an account.
- * Self-registration also needs a face photo taken on the server from the
- * kiosk camera (guided 3-2-1 with reader beeps), when the camera is on.
- * Admin mode (/admin/register) adds "Jenis kartu": a card exception (refused
- * KTM, or another card tied to the NIM) saved with the same submit. Off the
- * kiosk (remotePhoto) the photo comes from this device's camera and is
- * uploaded once; the kiosk camera endpoints are never called. An admin's
- * reader read skips the KTM chip check, and an Android phone with Web NFC can
- * read the card itself ("Baca dengan HP ini"); the server turns its UID into
- * the same capture token. */
+/* Admin registration (/admin/register, 2026-11-29): NIM from the Daftar NIM
+ * (name and email come from the server), face photo, then one fresh card read
+ * on the server. Card: KTM, or "Tidak punya KTM" (another card tied to the NIM,
+ * saved with the same submit). On the kiosk the NIM is typed on a pad that opens
+ * when the field is tapped, and the photo comes from the kiosk camera (guided
+ * 3-2-1 with reader beeps), required while the camera is on. Off the kiosk
+ * (remotePhoto) the photo comes from this device's camera: required on a phone
+ * with a camera, optional on a PC. The reader read skips the KTM chip check, and
+ * an Android phone with Web NFC can read the card itself ("Baca dengan HP ini");
+ * the server turns its UID into the same capture token. */
 (function () {
     'use strict';
     const UI = window.UI;
     const CFG = window.REGISTER_CONFIG || {};
     const $ = function (id) { return document.getElementById(id); };
-    const FIELDS = ['name', 'nim', 'email', 'phone'];
     let token = null;
     let ready = false;
     let timer = null;
@@ -27,7 +26,7 @@
     let photoGen = 0;
     const REMOTE = !!CFG.remotePhoto;
     let cam = null;  // remote: this device's camera while a photo is taken
-    let nimTaken = false;
+    let nimOk = false;   // in the Daftar NIM and not registered yet
     let nimCheck = 0;
     const PHONE_NFC = !!CFG.admin && 'NDEFReader' in window;
     let viaPhone = false;  // token came from this phone, not the kiosk reader
@@ -35,13 +34,11 @@
 
     // Step cues: a check on finished steps, the next open one filled in.
     function dataDone() {
-        if (CFG.student) return true;
-        return FIELDS.every(function (f) { return $(f).value.trim() && $(f).checkValidity(); }) &&
-            /^[0-9]{8}$/.test($('nim').value.trim()) && !nimTaken;
+        return !!CFG.student || nimOk;
     }
     function updateSteps() {
-        const steps = [['step-data', dataDone()]];
-        if (photoRequired || REMOTE) steps.push(['step-photo', photoReady]);
+        const steps = [['step-nim', dataDone()]];
+        if (!CFG.student) steps.push(['step-photo', photoReady]);
         steps.push(['step-card', ready]);
         let next = true;
         steps.forEach(function (st) {
@@ -55,7 +52,7 @@
 
     function updateSubmit() {
         updateSteps();
-        $('form-submit').disabled = !ready || saving || nimTaken || (photoRequired && !photoReady);
+        $('form-submit').disabled = !ready || saving || !dataDone() || (photoRequired && !photoReady);
     }
 
     function photoStatus(text, hint) {
@@ -222,34 +219,62 @@
         done('Foto tersimpan. Ulangi kalau kurang jelas.');
     }
 
+    // A phone (touch screen) with a camera must take the photo; a PC may skip it.
+    async function deviceHasCamera() {
+        try {
+            const devices = await navigator.mediaDevices.enumerateDevices();
+            return devices.some(function (d) { return d.kind === 'videoinput'; });
+        } catch (e) {
+            return false;
+        }
+    }
     async function initPhoto() {
         if (CFG.student || !$('photo-field')) return;
-        try {
-            const res = await UI.fetchJSON('/api/register/photo/status');
-            // A remote admin may skip the photo (their device may have no usable camera).
-            photoRequired = !REMOTE && !!(res.success && res.available);
-        } catch (e) {
-            photoRequired = false;
-        }
-        $('photo-field').hidden = !photoRequired && !REMOTE;
-        // Without the photo step the KTM is step 2.
-        document.querySelectorAll('.reg-step__photo-no').forEach(function (el) {
-            el.textContent = photoRequired || REMOTE ? '3' : '2';
-        });
+        let camera = false;
         if (REMOTE) {
-            photoStatus('Tekan Ambil foto, lalu lihat ke kamera perangkat ini. Foto diambil setelah hitungan 3-2-1.',
+            camera = await deviceHasCamera();
+            photoRequired = camera && window.matchMedia('(pointer: coarse)').matches;
+        } else {
+            try {
+                const res = await UI.fetchJSON('/api/register/photo/status');
+                camera = !!(res.success && res.available);
+            } catch (e) {
+                camera = false;
+            }
+            photoRequired = camera;
+        }
+        $('photo-req').textContent = photoRequired ? 'wajib' : 'opsional';
+        $('photo-start').hidden = !camera;
+        if (!photoRequired && $('reg-lead')) {
+            $('reg-lead').textContent = REMOTE
+                ? 'Ketik NIM, lalu tempelkan kartu di kiosk. Foto boleh dilewati.'
+                : 'Ketik NIM, lalu tempelkan kartu. Foto boleh dilewati.';
+        }
+        if (!camera) {
+            photoStatus(REMOTE ? 'Perangkat ini tidak punya kamera. Foto boleh dilewati.'
+                : 'Kamera kiosk tidak aktif. Foto boleh dilewati.');
+        } else if (REMOTE) {
+            photoStatus(photoRequired ? 'Tekan Ambil foto, lalu arahkan kamera HP ke wajah mahasiswa.'
+                : 'Tekan Ambil foto, lalu lihat ke kamera perangkat ini. Foto diambil setelah hitungan 3-2-1.',
                 photoRequired ? '' : 'Foto tidak wajib.');
         }
         updateSubmit();
     }
 
-    // '' = KTM terbaca, 'ktm' = KTM ditolak, 'other' = another card (admin only).
+    // '' = KTM, 'other' = no KTM: another card tied to the NIM.
     function cardKind() {
         const el = document.querySelector('input[name="card_kind"]:checked');
         return el ? el.value : '';
     }
     function noun() { return cardKind() === 'other' ? 'kartu' : 'KTM'; }
-    function readLabel() { return cardKind() === 'other' ? 'Baca kartu' : 'Baca KTM'; }
+    // Off the kiosk the kiosk reader is used remotely ("Baca di kiosk"); Web NFC is the other button.
+    function readLabel() { return REMOTE ? 'Baca di kiosk' : cardKind() === 'other' ? 'Baca kartu' : 'Baca KTM'; }
+    function idleText() {
+        const n = noun();
+        if (REMOTE && PHONE_NFC) return 'Tempelkan ' + n + ' ke belakang HP ini, atau tekan Baca di kiosk dan tempelkan ke pembaca kiosk.';
+        if (REMOTE) return 'Tekan Baca di kiosk, lalu minta mahasiswa menempelkan ' + n + ' ke pembaca di kiosk.';
+        return 'Tekan ' + readLabel() + ', lalu tempelkan ' + n + ' ke pembaca.';
+    }
     function status(message) { $('nfc-status').textContent = message; }
     function cancelServer(keepalive) {
         if (!token) return;
@@ -296,7 +321,7 @@
             ready = !!res.ready;
             updateSubmit();
             const n = noun();
-            status(ready ? n.charAt(0).toUpperCase() + n.slice(1) + ' terbaca. Periksa data Anda, lalu simpan sebelum waktu pembacaan habis.'
+            status(ready ? n.charAt(0).toUpperCase() + n.slice(1) + ' terbaca. Periksa data, lalu simpan sebelum waktu pembacaan habis.'
                 : res.rejected ? res.rejected + '. Angkat kartu, lalu tempelkan KTM.'
                 : res.connected ? 'Tempelkan ' + n + ' ke pembaca. Angkat kembali setelah terbaca.'
                     : 'Pembaca ' + n + ' belum tersambung. Periksa perangkat; pembacaan akan dilanjutkan.');
@@ -314,7 +339,7 @@
         $('form-error').textContent = '';
         try {
             // The admin start reads any chip (the admin checks the KTM by eye).
-            const res = await UI.postJSON(CFG.admin ? '/api/admin/cards/start' : '/api/nfc/registration/start');
+            const res = await UI.postJSON('/api/admin/cards/start');
             if (current !== generation) return;
             if (!res.success || !res.token) {
                 resetCapture(res.error || 'Pembaca belum siap. Coba lagi.');
@@ -387,27 +412,9 @@
             '). Periksa data, lalu simpan sebelum waktu pembacaan habis. Tempelkan sekali di kiosk sesudahnya.');
     }
     function validate() {
-        if (CFG.student) return true;
-        for (let i = 0; i < FIELDS.length; i++) {
-            const el = $(FIELDS[i]);
-            if (!el.value.trim() || !el.checkValidity()) {
-                fail(FIELDS[i], 'Periksa dan lengkapi ' + el.labels[0].textContent.toLowerCase() + '.');
-                return false;
-            }
-        }
-        if (!/^[0-9]{8}$/.test($('nim').value.trim())) {
-            fail('nim', 'NIM harus 8 digit angka.');
-            return false;
-        }
-        if (nimTaken) {
-            fail('nim', 'NIM ini sudah terdaftar.');
-            return false;
-        }
-        if (!/^[0-9+\-\s]{8,20}$/.test($('phone').value.trim())) {
-            fail('phone', 'Nomor HP berisi 8 sampai 20 angka.');
-            return false;
-        }
-        return true;
+        if (CFG.student || nimOk) return true;
+        fail('nim', $('nim').value.trim().length < 8 ? 'Ketik 8 digit NIM.' : 'Periksa NIM: harus ada di Daftar NIM dan belum terdaftar.');
+        return false;
     }
     async function submit(ev) {
         ev.preventDefault();
@@ -436,7 +443,7 @@
                     { nfc_token: token, card_exception: cardKind() });
             } else {
                 const data = new FormData();
-                FIELDS.forEach(function (f) { data.append(f, $(f).value.trim()); });
+                data.append('nim', $('nim').value.trim());
                 data.append('nfc_token', token);
                 if (photoRequired || photoReady) data.append('photo_token', photoToken);
                 if (cardKind()) data.append('card_exception', cardKind());
@@ -453,12 +460,11 @@
                 return;
             }
             generation += 1;
-            if (cardKind() && window.AdminCards) window.AdminCards.load();
             $('step-form').hidden = true;
             $('registration-done').hidden = false;
             $('registration-done').querySelector('a').focus();
         } catch (e) {
-            fail(null, 'Tidak dapat menghubungi server. Periksa data pada admin sebelum mengulangi pendaftaran.');
+            fail(null, 'Tidak dapat menghubungi server. Periksa daftar Mahasiswa sebelum mengulangi pendaftaran.');
         } finally {
             saving = false;
             if (current === generation) {
@@ -471,58 +477,94 @@
     $('nfc-start').addEventListener('click', startCapture);
     if (PHONE_NFC) {
         $('nfc-phone').hidden = false;
-        $('nfc-phone').addEventListener('click', startPhoneRead);
-    } else if (CFG.admin && REMOTE && $('nfc-phone-hint')) {
         $('nfc-phone-hint').hidden = false;
+        $('nfc-phone').addEventListener('click', startPhoneRead);
     }
     // Changing the kind drops a running read: the two starts accept different chips.
     function kindChanged() {
         const other = cardKind() === 'other';
-        $('card-title').textContent = other ? 'Kartu NFC pengganti' : 'KTM (Kartu Tanda Mahasiswa)';
+        $('card-title').textContent = other ? 'Kartu lain' : 'KTM';
         cancelServer(false);
-        resetCapture('Tekan ' + readLabel() + ', lalu tempelkan ' + (other ? 'kartu NFC-nya' : 'KTM') + ' ke pembaca.');
+        resetCapture(idleText());
         $('form-error').textContent = '';
     }
     document.querySelectorAll('input[name="card_kind"]').forEach(function (el) {
         el.addEventListener('change', kindChanged);
     });
-    // #ktm-ditolak / #kartu-lain preselect an option (links and review shots).
-    const preset = { '#ktm-ditolak': 'ktm', '#kartu-lain': 'other' }[location.hash];
+    // #kartu-lain preselects "Tidak punya KTM" (links and review shots).
+    const preset = { '#kartu-lain': 'other' }[location.hash];
     const presetEl = preset && document.querySelector('input[name="card_kind"][value="' + preset + '"]');
     if (presetEl) { presetEl.checked = true; kindChanged(); }
     if ($('photo-start')) $('photo-start').addEventListener('click', REMOTE ? startDevicePhoto : startPhoto);
     initPhoto();
     $('reg-form').addEventListener('submit', submit);
+    // ---------- NIM: looked up in the Daftar NIM once the 8th digit is in ----------
+    function nimMatch(kind, main, sub) {
+        const box = $('nim-match');
+        box.textContent = '';
+        if (!kind) return;
+        const el = UI.h('div', { class: 'nim-match' + (kind === 'ok' ? '' : ' nim-match--' + kind) });
+        if (kind === 'ok') {
+            el.appendChild(UI.h('strong', { text: main }));
+            el.appendChild(UI.h('span', { class: 'sub num', text: sub }));
+        } else {
+            el.textContent = main;
+        }
+        box.appendChild(el);
+    }
     async function checkNim() {
+        if (CFG.student) return;
         const nim = $('nim').value.trim();
         const current = ++nimCheck;
-        if (!/^[0-9]{8}$/.test(nim)) {
-            nimTaken = false;
-            $('nim-taken').hidden = true;
-            return;
-        }
+        nimOk = false;
+        updateSubmit();
+        if (!nim) { nimMatch(null); return; }
+        if (!/^[0-9]*$/.test(nim)) { nimMatch('error', 'NIM hanya berisi angka.'); return; }
+        if (nim.length < 8) { nimMatch('wait', 'Ketik ' + (8 - nim.length) + ' digit lagi.'); return; }
+        if (!/^133[0-9]{5}$/.test(nim)) { nimMatch('error', 'NIM harus 8 digit angka dan diawali 133.'); return; }
         try {
-            const res = await UI.fetchJSON('/api/register/nim?nim=' + encodeURIComponent(nim));
+            const res = await UI.fetchJSON('/api/admin/roster/' + encodeURIComponent(nim));
             if (current !== nimCheck) return;
-            nimTaken = !!(res.success && res.taken);
+            if (!res.success || !res.valid) nimMatch('error', 'NIM harus 8 digit angka dan diawali 133.');
+            else if (!res.in_roster) nimMatch('error', 'NIM ' + nim + ' belum ada di Daftar NIM.');
+            else if (res.taken) nimMatch('error', (res.taken_name || res.name) + ' (' + nim + ') sudah terdaftar.');
+            else { nimOk = true; nimMatch('ok', res.name, res.email); }
         } catch (e) {
-            nimTaken = false;  // the server checks again on save
+            if (current === nimCheck) nimMatch('error', 'Tidak dapat memeriksa NIM. Coba lagi.');
         }
-        $('nim-taken').hidden = !nimTaken;
-        if (nimTaken) $('nim').setAttribute('aria-invalid', 'true');
+        if (nimOk || nim.length < 8) $('nim').removeAttribute('aria-invalid');
+        else $('nim').setAttribute('aria-invalid', 'true');
         updateSubmit();
     }
-    FIELDS.forEach(function (f) {
-        $(f).addEventListener('input', function () {
-            $(f).removeAttribute('aria-invalid');
-            if (f === 'nim') {
-                nimTaken = false;
-                $('nim-taken').hidden = true;
-                checkNim();
-            }
-            updateSteps();
+    if (!CFG.student) {
+        $('nim').addEventListener('input', function () {
+            $('nim').removeAttribute('aria-invalid');
+            checkNim();
         });
-    });
+        // Kiosk: the pad opens when the field is tapped and closes on Selesai or a tap elsewhere.
+        const pad = $('nim-pad');
+        if (pad) {
+            const openPad = function (open) {
+                pad.hidden = !open;
+                $('nim').classList.toggle('is-typing', open);
+                $('nim').setAttribute('aria-expanded', open ? 'true' : 'false');
+            };
+            $('nim').addEventListener('click', function () { openPad(true); });
+            $('nim-pad-done').addEventListener('click', function () { openPad(false); });
+            document.addEventListener('click', function (e) {
+                if (!pad.hidden && !pad.contains(e.target) && e.target !== $('nim')) openPad(false);
+            });
+            pad.addEventListener('click', function (e) {
+                const key = e.target.closest('[data-key]');
+                if (!key) return;
+                const v = $('nim').value;
+                const k = key.dataset.key;
+                $('nim').value = k === 'C' ? '' : k === 'B' ? v.slice(0, -1) : (v + k).slice(0, 8);
+                $('nim').dispatchEvent(new Event('input'));
+            });
+        }
+    }
+    resetCapture(idleText());
     updateSteps();
     window.addEventListener('pagehide', function () {
         photoGen += 1;

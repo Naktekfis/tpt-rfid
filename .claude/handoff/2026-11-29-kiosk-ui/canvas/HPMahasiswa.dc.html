@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>HP · Mahasiswa</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/d4e2939cc3c033f75e54c16c62f1dc85">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#005aab}a:hover{color:#003f7a}
+</style>
+</helmet>
+<div class="app"><header class="topbar topbar--admin ptop"><span class="ptop__left"><span class="brandbar__logos"><img src="/_blob/58fd655799cd713a49a361742b66ed29" alt="Institut Teknologi Bandung"><span class="kbrand__rule" aria-hidden="true"></span><img src="/_blob/8f721171e2ef0f87ce3a3da17eb1be03" alt="Teknik Fisika ITB"></span></span><span class="ptop__title">Mahasiswa</span><span class="ptop__right"><a class="ptop__action" href="#" aria-label="Daftar mahasiswa">+ Daftar</a></span></header><nav class="site-nav site-nav--4" aria-label="Menu admin"><ul><li><a href="#"><svg class="tab__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5"></path></svg><span>Ringkasan</span></a></li><li><a href="#"><svg class="tab__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg><span>Alat</span></a></li><li><a href="#" aria-current="page"><svg class="tab__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"></path></svg><span>Mahasiswa</span></a></li><li class="site-nav__lainnya"><a href="#" aria-haspopup="dialog"><svg class="tab__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"></path></svg><span>Lainnya</span></a></li></ul></nav><div id="banners"></div><main class="app-main"><div class="page page--admin" data-tab-root="">
+    <div class="page-head">
+        <div><h1>Monitor Mahasiswa</h1><p>Daftar NIM resmi, KTM terdaftar, dan tindak lanjut peminjaman mahasiswa.</p></div>
+        <div class="page-head__actions"><span class="section-head__meta num" id="updated">Diperbarui 14.32</span></div>
+    </div>
+
+    
+
+    <div class="seg" role="tablist"><button type="button" role="tab" id="tab-0" aria-controls="pane-0" aria-selected="true" tabindex="0"><span>Mahasiswa</span><span class="seg__n num"></span></button><button type="button" role="tab" id="tab-1" aria-controls="pane-1" aria-selected="false" tabindex="-1"><span>Daftar NIM</span><span class="seg__n num"></span></button></div><section class="section" data-pane="Mahasiswa" aria-labelledby="tab-0" id="pane-0" role="tabpanel">
+        <div class="section-head">
+            <h2 id="students-title">Mahasiswa</h2>
+            <span class="section-head__meta">4 mahasiswa · 1 dengan kartu lain</span>
+        </div>
+        <div class="toolbar">
+            <div class="field field--grow">
+                <label class="field__label" for="student-search">Cari</label>
+                <input class="input input--sm" id="student-search" type="search" placeholder="Nama, NIM, atau email">
+            </div>
+            <button type="button" class="sheet-open" aria-haspopup="dialog">Filter</button><!--sheet--><div class="field" data-sheet="">
+                <label class="field__label" for="student-filter">Tampilkan</label>
+                <select class="input input--sm" id="student-filter">
+                    <option value="all">Semua mahasiswa</option>
+                    <option value="borrowed">Dengan pinjaman aktif</option>
+                    <option value="overdue">Dengan pinjaman terlambat</option>
+                </select>
+            </div>
+        </div>
+        <p class="field__hint">Hanya mahasiswa yang sudah didaftarkan dengan KTM. Pengingat, reset sidik kartu, dan hapus ada di tombol Kelola tiap baris.</p>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Mahasiswa. Geser ke samping untuk melihat seluruh kolom."><table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">Mahasiswa</th>
+                    <th scope="col">Email</th>
+                    <th scope="col">Kartu</th>
+                    <th scope="col">Pinjaman aktif</th>
+                    <th scope="col"><span class="visually-hidden">Tindakan</span></th>
+                </tr>
+            </thead>
+            <tbody id="students-body">
+                
+                    <tr>
+                        <td data-label="Mahasiswa"><div class="person-cell"><img src="/_blob/72e77d581a30860e6cba3c5ac173bd39" alt=""><div><strong>Ahmad Fauzi</strong><span class="sub num">13321045</span></div></div></td>
+                        <td data-label="Email"><span>13321045@mahasiswa.itb.ac.id</span></td>
+                        <td data-label="Kartu"><span class="status">KTM</span><span class="sub">Lengkap</span></td>
+                        <td data-label="Pinjaman aktif">
+                            <span class="muted">Tidak ada pinjaman aktif</span>
+                            
+                        </td>
+                        <td class="actions" data-label="Tindakan"><button type="button" class="btn btn--secondary btn--sm rowmenu__button" aria-haspopup="menu" aria-expanded="false">Kelola <span class="rowmenu__caret" aria-hidden="true">▾</span></button></td>
+                    </tr>
+                
+                    <tr>
+                        <td data-label="Mahasiswa"><div class="person-cell"><img src="/_blob/72e77d581a30860e6cba3c5ac173bd39" alt=""><div><strong>Siti Rahmawati</strong><span class="sub num">13322007</span></div></div></td>
+                        <td data-label="Email"><span>13322007@mahasiswa.itb.ac.id</span></td>
+                        <td data-label="Kartu"><span class="status">KTM</span><span class="sub">Lengkap</span></td>
+                        <td data-label="Pinjaman aktif">
+                            
+                            <div><strong>Jangka sorong</strong><span class="sub">Batas: 30 Nov 2026 16.00</span></div>
+                        </td>
+                        <td class="actions" data-label="Tindakan"><button type="button" class="btn btn--secondary btn--sm rowmenu__button" aria-haspopup="menu" aria-expanded="false">Kelola <span class="rowmenu__caret" aria-hidden="true">▾</span></button></td>
+                    </tr>
+                
+                    <tr>
+                        <td data-label="Mahasiswa"><div class="person-cell"><img src="/_blob/72e77d581a30860e6cba3c5ac173bd39" alt=""><div><strong>Dimas Pratama</strong><span class="sub num">13323110</span></div></div></td>
+                        <td data-label="Email"><span>13323110@mahasiswa.itb.ac.id</span></td>
+                        <td data-label="Kartu"><span class="status">KTM</span><span class="sub">Belum lengkap (tempel di kiosk sekali)</span></td>
+                        <td data-label="Pinjaman aktif">
+                            
+                            <div><strong>Tang potong</strong><span class="sub status--warn">Terlambat · 28 Nov 2026 12.00</span></div>
+                        </td>
+                        <td class="actions" data-label="Tindakan"><button type="button" class="btn btn--secondary btn--sm rowmenu__button" aria-haspopup="menu" aria-expanded="false">Kelola <span class="rowmenu__caret" aria-hidden="true">▾</span></button></td>
+                    </tr>
+                
+                    <tr>
+                        <td data-label="Mahasiswa"><div class="person-cell"><img src="/_blob/72e77d581a30860e6cba3c5ac173bd39" alt=""><div><strong>Nadia Putri</strong><span class="sub num">13324058</span></div></div></td>
+                        <td data-label="Email"><span>13324058@mahasiswa.itb.ac.id</span></td>
+                        <td data-label="Kartu"><span class="status status--warn">Kartu lain</span><span class="sub">Tidak punya KTM</span></td>
+                        <td data-label="Pinjaman aktif">
+                            <span class="muted">Tidak ada pinjaman aktif</span>
+                            
+                        </td>
+                        <td class="actions" data-label="Tindakan"><button type="button" class="btn btn--secondary btn--sm rowmenu__button" aria-haspopup="menu" aria-expanded="false">Kelola <span class="rowmenu__caret" aria-hidden="true">▾</span></button></td>
+                    </tr>
+                
+            </tbody>
+        </table></div>
+    </section><section class="section is-pane-off" data-pane="Daftar NIM" aria-labelledby="tab-1" id="pane-1" role="tabpanel">
+        <div class="section-head">
+            <h2 id="roster-title">Daftar NIM</h2>
+            <span class="section-head__meta">Diunggah 29 Nov 2026 14.20</span>
+        </div>
+        <div class="roster">
+            <div>
+                <div class="roster__stats">
+                    <div><strong>312</strong><span>NIM di daftar</span></div>
+                    <div><strong>4</strong><span>sudah didaftarkan</span></div>
+                    <div><strong>308</strong><span>belum didaftarkan</span></div>
+                </div>
+                <div class="field">
+                    <label class="field__label" for="roster-file">File daftar mahasiswa</label>
+                    <div class="roster__pick">
+                        <input class="visually-hidden" id="roster-file" type="file" accept=".xlsx,.csv">
+                        <label class="btn btn--secondary" for="roster-file">Pilih file</label>
+                        <span class="roster__file">daftar_TF_2026.xlsx · 24 KB</span>
+                        <button type="button" class="btn btn--primary">Unggah</button>
+                    </div>
+                    <span class="field__hint">Unggah ulang tiap semester aman: hanya menambah NIM baru atau mengganti nama, tidak pernah menghapus.</span>
+                </div>
+                <div class="result result--warn" role="status">
+                    <h2>120 baru, 5 nama diperbarui, 2 baris ditolak</h2>
+                    <ul>
+                        <li>Baris 14: NIM 1332104 tidak valid (harus 8 digit, diawali 133)</li>
+                        <li>Baris 37: NIM 13321045 muncul dua kali</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="field">
+                <span class="field__label">Format file</span>
+                <p class="field__hint" style="margin: 0 0 var(--sp-2);">.xlsx atau .csv. Baris pertama berisi judul kolom NIM dan Nama. Tanpa judul, kolom 1 dibaca sebagai NIM dan kolom 2 sebagai nama.</p>
+                <table class="roster__sample" aria-label="Contoh isi file">
+                    <thead><tr><th scope="col">NIM</th><th scope="col">Nama</th></tr></thead>
+                    <tbody>
+                        <tr><td>13321045</td><td>Ahmad Fauzi</td></tr>
+                        <tr><td>13322007</td><td>Siti Rahmawati</td></tr>
+                        <tr><td>13323110</td><td>Dimas Pratama</td></tr>
+                    </tbody>
+                </table>
+                <p class="field__hint" style="margin: var(--sp-2) 0 0;">Email pengingat dibuat otomatis: NIM@mahasiswa.itb.ac.id.</p>
+            </div>
+        </div>
+    </section>
+</div>
+</main></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

@@ -2,7 +2,8 @@
  * Phone layout B (the default; <html data-variant> set by app_base.html, off with ?variant=a), phone width only:
  *  - segmented panes: every [data-pane="Label"] plus the siblings after it, up to the next marker, is one pane
  *    (data-pane-count="id" mirrors that element's last number into the tab);
- *  - a filter bottom sheet: the [data-sheet] nodes move into a <dialog> while it is open and back afterwards.
+ *  - a filter bottom sheet: the [data-sheet] nodes move into a <dialog> while it is open and back afterwards;
+ *  - the Lainnya / Ekspor sheets (.psheet dialogs in the templates).
  * Built once, undone when the media query stops matching. The page scripts keep working on the same nodes.
  */
 (function (root) {
@@ -47,15 +48,29 @@
         return e;
     }
 
-    // ---------- Title swap: the bar shows the page title once the h1 has scrolled away ----------
-    function titleSwap() {
-        const h1 = document.querySelector('.page h1');
-        if (!h1 || !window.IntersectionObserver) return;
-        const io = new IntersectionObserver(function (e) {
-            document.documentElement.classList.toggle('is-scrolled', !e[0].isIntersecting);
+    // ---------- Bottom sheets (Lainnya, Ekspor): [data-psheet="id"] opens <dialog id>; [data-click="id"] presses that button ----------
+    function psheets() {
+        document.querySelectorAll('[data-psheet]').forEach(function (b) {
+            b.addEventListener('click', function (e) {
+                const dlg = document.getElementById(b.dataset.psheet);
+                if (!dlg) return;
+                e.preventDefault();
+                dlg.showModal();
+            });
         });
-        io.observe(h1);
-        undo.push(function () { io.disconnect(); document.documentElement.classList.remove('is-scrolled'); });
+        document.querySelectorAll('.psheet').forEach(function (dlg) {
+            dlg.addEventListener('click', function (e) {   // a tap on the backdrop
+                const r = dlg.getBoundingClientRect();
+                if (e.clientY < r.top) dlg.close();
+            });
+            dlg.querySelectorAll('[data-click]').forEach(function (b) {
+                b.addEventListener('click', function () {
+                    dlg.close();
+                    const target = document.getElementById(b.dataset.click);
+                    if (target) target.click();
+                });
+            });
+        });
     }
 
     // ---------- Segmented panes ----------
@@ -182,9 +197,8 @@
         if (!mq.matches) return;
         sheet();
         panes();
-        titleSwap();
     }
 
-    function start() { sync(); mq.addEventListener('change', sync); }
+    function start() { psheets(); sync(); mq.addEventListener('change', sync); }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })(typeof window !== 'undefined' ? window : globalThis);

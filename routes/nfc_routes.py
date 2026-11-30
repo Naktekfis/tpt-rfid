@@ -22,7 +22,7 @@ PEPPER_MISSING = (
 
 
 def save_card_exception(database, policy, uid, kind, nim):
-    """Let this card past the KTM chip check; kind "other" ties it to one NIM."""
+    """'Tidak punya KTM': let this card past the KTM chip check, tied to one NIM."""
     database.add_card_exception(
         policy.digest("uid", uid),
         kind,
@@ -34,7 +34,10 @@ def create_nfc_blueprint(service, database, admin_required, limiter):
     bp = Blueprint("nfc", __name__)
 
     @bp.route("/api/nfc/registration/start", methods=["POST"])
+    @admin_required
     def start():
+        """KTM-checked capture; registration is admin-only (the admin form uses
+        /api/admin/cards/start, which reads any chip)."""
         try:
             token = service.start(capture_owner())
             return jsonify(success=True, token=token)
@@ -63,9 +66,9 @@ def create_nfc_blueprint(service, database, admin_required, limiter):
         data = request.get_json(silent=True) or {}
         if not isinstance(data, dict):
             return jsonify(success=False, error="Payload tidak valid"), 400
-        # Optional card exception saved with the binding (admin registration page).
+        # "Tidak punya KTM": another card tied to this NIM, saved with the binding.
         kind = data.get("card_exception") or ""
-        if kind not in ("", "ktm", "other"):
+        if kind not in ("", "other"):
             return jsonify(success=False, error="Jenis kartu tidak valid"), 400
         policy = service.policy
         if kind and not policy.can_hash:
@@ -113,15 +116,6 @@ def create_nfc_blueprint(service, database, admin_required, limiter):
             return jsonify(success=False, error="Mahasiswa belum punya KTM"), 404
         return jsonify(success=True)
 
-    @bp.route("/api/admin/cards", methods=["GET"])
-    @admin_required
-    def list_cards():
-        return jsonify(
-            success=True,
-            can_hash=service.policy.can_hash,
-            cards=database.list_card_exceptions(),
-        )
-
     @bp.route("/api/admin/cards/start", methods=["POST"])
     @admin_required
     def start_card():
@@ -130,35 +124,5 @@ def create_nfc_blueprint(service, database, admin_required, limiter):
             return jsonify(success=True, token=token)
         except NFCCaptureError as exc:
             return jsonify(success=False, error=str(exc)), 409
-
-    @bp.route("/api/admin/cards", methods=["POST"])
-    @admin_required
-    def add_card():
-        data = request.get_json(silent=True) or {}
-        if not isinstance(data, dict):
-            return jsonify(success=False, error="Payload tidak valid"), 400
-        kind = "other" if data.get("kind") == "other" else "ktm"
-        nim = str(data.get("nim", "")).strip()
-        policy = service.policy
-        if not policy.can_hash:
-            return jsonify(success=False, error=PEPPER_MISSING), 409
-        if kind == "other" and not nim.isdigit():
-            return jsonify(success=False, error="Isi NIM pemilik kartu (angka)"), 400
-
-        def save(uid):
-            save_card_exception(database, policy, uid, kind, nim)
-
-        try:
-            service.submit(capture_owner(), str(data.get("nfc_token", "")), save)
-            return jsonify(success=True)
-        except (NFCCaptureError, ValueError) as exc:
-            return jsonify(success=False, error=str(exc)), 409
-
-    @bp.route("/api/admin/cards/<int:exception_id>/delete", methods=["POST"])
-    @admin_required
-    def delete_card(exception_id):
-        if not database.delete_card_exception(exception_id):
-            return jsonify(success=False, error="Kartu tidak ditemukan"), 404
-        return jsonify(success=True)
 
     return bp

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Kiosk · Peminjaman ditutup</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/d4b112f7a03da1e09b96501e8604dd02">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#005aab}a:hover{color:#003f7a}
+</style>
+</helmet>
+<div class="app" style="width: 1360px; height: 768px; min-height: 0; overflow: hidden; position: relative;">
+<div id="banners"></div>
+<main class="app-main" style="height: 100%;">
+<div class="kiosk" data-state="unknown_card" style="height: 100%;">
+<section class="screen screen--idle"><div class="side">
+            <div class="brandbar"><span class="brandbar__brand kbrand"><img class="kbrand__logo" src="/_blob/58fd655799cd713a49a361742b66ed29" alt="Institut Teknologi Bandung"><span class="kbrand__rule" aria-hidden="true"></span><img class="kbrand__logo" src="/_blob/8f721171e2ef0f87ce3a3da17eb1be03" alt="Teknik Fisika ITB"><span class="kbrand__text"><span>Lab Fabrikasi</span><span>TF ITB</span></span></span><span class="brandbar__clock num">14.32</span></div>
+            <div class="side__visual side__hero"><img src="/_blob/8f4608e672b9613282172bc04de2fbcb" alt="Kampus Institut Teknologi Bandung"></div>
+            <div class="side__text" aria-live="polite"><div class="unknown"><div class="stack-sm"><h1 class="hero">Peminjaman ditutup sementara</h1><p class="hero-sub">Rak sedang dipakai untuk pengukuran. Silakan bertemu Pak Indra.</p></div><div class="unknown__actions"><span class="hero-note num">Kembali ke Home dalam 4 detik</span></div></div></div>
+            <ol class="kiosk-steps" aria-label="Cara meminjam dan mengembalikan">
+                <li><span>1</span> Tempelkan KTM</li><li><span>2</span> Ambil atau kembalikan alat</li><li><span>3</span> Tekan Selesai</li>
+            </ol>
+        </div><div class="rack">
+            <div class="section-head"><h2>Di rak sekarang</h2><span class="section-head__meta">15 dari 18 unit</span></div>
+            <ul class="rack-list"><li><button type="button" class="rack-item rack-item--btn" onClick="{{open0}}" aria-haspopup="dialog"><div class="tool-photo tool-photo--sm"><span class="tool-photo__initials" aria-hidden="true">OP</span></div><span class="rack-item__text"><span class="rack-item__name">Obeng plus</span><div class="units"><span class="unit-mark unit-mark--present" role="img" aria-label="Obeng plus: di rak"></span><span class="unit-mark unit-mark--present" role="img" aria-label="Obeng plus: di rak"></span><span class="unit-mark unit-mark--present" role="img" aria-label="Obeng plus: di rak"></span></div><span class="count">3 dari 3</span></span></button></li><li><button type="button" class="rack-item rack-item--btn" onClick="{{open1}}" aria-haspopup="dialog"><div class="tool-photo tool-photo--sm"><span class="tool-photo__initials" aria-hidden="true">TP</span></div><span class="rack-item__text"><span class="rack-item__name">Tang potong</span><div class="units"><span class="unit-mark unit-mark--present" role="img" aria-label="Tang potong: di rak"></span><span class="unit-mark unit-mark--overdue" role="img" aria-label="Tang potong: terlambat"></span><span class="unit-mark unit-mark--present" role="img" aria-label="Tang potong: di rak"></span></div><span class="count">2 dari 3</span></span></button></li><li><button type="button" class="rack-item rack-item--btn" onClick="{{open2}}" aria-haspopup="dialog"><div class="tool-photo tool-photo--sm"><span class="tool-photo__initials" aria-hidden="true">MM</span></div><span class="rack-item__text"><span class="rack-item__name">Multimeter</span><div class="units"><span class="unit-mark unit-mark--present" role="img" aria-label="Multimeter: di rak"></span><span class="unit-mark unit-mark--missing" role="img" aria-label="Multimeter: hilang"></span></div><span class="count">1 dari 2</span></span></button></li><li><button type="button" class="rack-item rack-item--btn" onClick="{{open3}}" aria-haspopup="dialog"><div class="tool-photo tool-photo--sm"><span class="tool-photo__initials" aria-hidden="true">JS</span></div><span class="rack-item__text"><span class="rack-item__name">Jangka sorong</span><div class="units"><span class="unit-mark unit-mark--borrowed" role="img" aria-label="Jangka sorong: dipinjam"></span><span class="unit-mark unit-mark--present" role="img" aria-label="Jangka sorong: di rak"></span><span class="unit-mark unit-mark--present" role="img" aria-label="Jangka sorong: di rak"></span></div><span class="count">2 dari 3</span></span></button></li><li><button type="button" class="rack-item rack-item--btn" onClick="{{open4}}" aria-haspopup="dialog"><div class="tool-photo tool-photo--sm"><span class="tool-photo__initials" aria-hidden="true">SO</span></div><span class="rack-item__text"><span class="rack-item__name">Solder</span><div class="units"><span class="unit-mark unit-mark--present" role="img" aria-label="Solder: di rak"></span><span class="unit-mark unit-mark--present" role="img" aria-label="Solder: di rak"></span><span class="unit-mark unit-mark--present" role="img" aria-label="Solder: di rak"></span></div><span class="count">3 dari 3</span></span></button></li><li><button type="button" class="rack-item rack-item--btn" onClick="{{open5}}" aria-haspopup="dialog"><div class="tool-photo tool-photo--sm"><span class="tool-photo__initials" aria-hidden="true">KL</span></div><span class="rack-item__text"><span class="rack-item__name">Kunci L set</span><div class="units"><span class="unit-mark unit-mark--present" role="img" aria-label="Kunci L set: di rak"></span><span class="unit-mark unit-mark--present" role="img" aria-label="Kunci L set: di rak"></span><span class="unit-mark unit-mark--present" role="img" aria-label="Kunci L set: di rak"></span><span class="unit-mark unit-mark--present" role="img" aria-label="Kunci L set: di rak"></span></div><span class="count">4 dari 4</span></span></button></li></ul>
+            <div class="legend"><span class="legend__item"><span class="unit-mark unit-mark--present" aria-hidden="true"></span>di rak</span><span class="legend__item"><span class="unit-mark unit-mark--borrowed" aria-hidden="true"></span>dipinjam</span><span class="legend__item"><span class="unit-mark unit-mark--overdue" aria-hidden="true"></span>terlambat</span><span class="legend__item"><span class="unit-mark unit-mark--missing" aria-hidden="true"></span>hilang</span></div>
+            <div class="rack__foot"><span class="rack__hint"><strong>Ketuk alat untuk melihat detail</strong><span>Pinjaman berlaku 1 hari</span></span><a class="rack__admin" href="#">Admin</a></div>
+        </div></section><sc-if value="{{show0}}" hint-placeholder-val="{{false}}">
+<div class="kdetail__scrim" onClick="{{close}}" aria-hidden="true"></div>
+<div class="kdetail" role="dialog" aria-modal="true" aria-labelledby="kdetail-0">
+    <div class="kdetail__head"><div class="tool-photo tool-photo--sm"><span class="tool-photo__initials" aria-hidden="true">OP</span></div><div><h2 id="kdetail-0">Obeng plus</h2><p>3 dari 3 di rak</p></div></div>
+    <ul class="kdetail__list"><li><span class="unit-mark unit-mark--present" aria-hidden="true"></span><span class="kdetail__unit">#1</span><span class="kdetail__status"><span class="status ">Di rak</span></span></li><li><span class="unit-mark unit-mark--present" aria-hidden="true"></span><span class="kdetail__unit">#2</span><span class="kdetail__status"><span class="status ">Di rak</span></span></li><li><span class="unit-mark unit-mark--present" aria-hidden="true"></span><span class="kdetail__unit">#3</span><span class="kdetail__status"><span class="status ">Di rak</span></span></li></ul>
+    <button type="button" class="btn btn--primary btn--lg kdetail__close" onClick="{{close}}">Tutup</button>
+</div>
+</sc-if><sc-if value="{{show1}}" hint-placeholder-val="{{false}}">
+<div class="kdetail__scrim" onClick="{{close}}" aria-hidden="true"></div>
+<div class="kdetail" role="dialog" aria-modal="true" aria-labelledby="kdetail-1">
+    <div class="kdetail__head"><div class="tool-photo tool-photo--sm"><span class="tool-photo__initials" aria-hidden="true">TP</span></div><div><h2 id="kdetail-1">Tang potong</h2><p>2 dari 3 di rak</p></div></div>
+    <ul class="kdetail__list"><li><span class="unit-mark unit-mark--present" aria-hidden="true"></span><span class="kdetail__unit">#1</span><span class="kdetail__status"><span class="status ">Di rak</span></span></li><li><span class="unit-mark unit-mark--overdue" aria-hidden="true"></span><span class="kdetail__unit">#2</span><span class="kdetail__status"><span class="status status--warn">Terlambat</span><span class="sub">Dimas Pratama · batas 28 Nov, 12.00</span></span></li><li><span class="unit-mark unit-mark--present" aria-hidden="true"></span><span class="kdetail__unit">#3</span><span class="kdetail__status"><span class="status ">Di rak</span></span></li></ul>
+    <button type="button" class="btn btn--primary btn--lg kdetail__close" onClick="{{close}}">Tutup</button>
+</div>
+</sc-if><sc-if value="{{show2}}" hint-placeholder-val="{{false}}">
+<div class="kdetail__scrim" onClick="{{close}}" aria-hidden="true"></div>
+<div class="kdetail" role="dialog" aria-modal="true" aria-labelledby="kdetail-2">
+    <div class="kdetail__head"><div class="tool-photo tool-photo--sm"><span class="tool-photo__initials" aria-hidden="true">MM</span></div><div><h2 id="kdetail-2">Multimeter</h2><p>1 dari 2 di rak</p></div></div>
+    <ul class="kdetail__list"><li><span class="unit-mark unit-mark--present" aria-hidden="true"></span><span class="kdetail__unit">#1</span><span class="kdetail__status"><span class="status ">Di rak</span></span></li><li><span class="unit-mark unit-mark--missing" aria-hidden="true"></span><span class="kdetail__unit">#2</span><span class="kdetail__status"><span class="status status--danger">Hilang</span><span class="sub">Tidak terbaca sejak 13.58</span></span></li></ul>
+    <button type="button" class="btn btn--primary btn--lg kdetail__close" onClick="{{close}}">Tutup</button>
+</div>
+</sc-if><sc-if value="{{show3}}" hint-placeholder-val="{{false}}">
+<div class="kdetail__scrim" onClick="{{close}}" aria-hidden="true"></div>
+<div class="kdetail" role="dialog" aria-modal="true" aria-labelledby="kdetail-3">
+    <div class="kdetail__head"><div class="tool-photo tool-photo--sm"><span class="tool-photo__initials" aria-hidden="true">JS</span></div><div><h2 id="kdetail-3">Jangka sorong</h2><p>2 dari 3 di rak</p></div></div>
+    <ul class="kdetail__list"><li><span class="unit-mark unit-mark--borrowed" aria-hidden="true"></span><span class="kdetail__unit">#1</span><span class="kdetail__status"><span class="status ">Dipinjam</span><span class="sub">Siti Rahmawati · batas 30 Nov, 16.00</span></span></li><li><span class="unit-mark unit-mark--present" aria-hidden="true"></span><span class="kdetail__unit">#2</span><span class="kdetail__status"><span class="status ">Di rak</span></span></li><li><span class="unit-mark unit-mark--present" aria-hidden="true"></span><span class="kdetail__unit">#3</span><span class="kdetail__status"><span class="status ">Di rak</span></span></li></ul>
+    <button type="button" class="btn btn--primary btn--lg kdetail__close" onClick="{{close}}">Tutup</button>
+</div>
+</sc-if><sc-if value="{{show4}}" hint-placeholder-val="{{false}}">
+<div class="kdetail__scrim" onClick="{{close}}" aria-hidden="true"></div>
+<div class="kdetail" role="dialog" aria-modal="true" aria-labelledby="kdetail-4">
+    <div class="kdetail__head"><div class="tool-photo tool-photo--sm"><span class="tool-photo__initials" aria-hidden="true">SO</span></div><div><h2 id="kdetail-4">Solder</h2><p>3 dari 3 di rak</p></div></div>
+    <ul class="kdetail__list"><li><span class="unit-mark unit-mark--present" aria-hidden="true"></span><span class="kdetail__unit">#1</span><span class="kdetail__status"><span class="status ">Di rak</span></span></li><li><span class="unit-mark unit-mark--present" aria-hidden="true"></span><span class="kdetail__unit">#2</span><span class="kdetail__status"><span class="status ">Di rak</span></span></li><li><span class="unit-mark unit-mark--present" aria-hidden="true"></span><span class="kdetail__unit">#3</span><span class="kdetail__status"><span class="status ">Di rak</span></span></li></ul>
+    <button type="button" class="btn btn--primary btn--lg kdetail__close" onClick="{{close}}">Tutup</button>
+</div>
+</sc-if><sc-if value="{{show5}}" hint-placeholder-val="{{false}}">
+<div class="kdetail__scrim" onClick="{{close}}" aria-hidden="true"></div>
+<div class="kdetail" role="dialog" aria-modal="true" aria-labelledby="kdetail-5">
+    <div class="kdetail__head"><div class="tool-photo tool-photo--sm"><span class="tool-photo__initials" aria-hidden="true">KL</span></div><div><h2 id="kdetail-5">Kunci L set</h2><p>4 dari 4 di rak</p></div></div>
+    <ul class="kdetail__list"><li><span class="unit-mark unit-mark--present" aria-hidden="true"></span><span class="kdetail__unit">#1</span><span class="kdetail__status"><span class="status ">Di rak</span></span></li><li><span class="unit-mark unit-mark--present" aria-hidden="true"></span><span class="kdetail__unit">#2</span><span class="kdetail__status"><span class="status ">Di rak</span></span></li><li><span class="unit-mark unit-mark--present" aria-hidden="true"></span><span class="kdetail__unit">#3</span><span class="kdetail__status"><span class="status ">Di rak</span></span></li><li><span class="unit-mark unit-mark--present" aria-hidden="true"></span><span class="kdetail__unit">#4</span><span class="kdetail__status"><span class="status ">Di rak</span></span></li></ul>
+    <button type="button" class="btn btn--primary btn--lg kdetail__close" onClick="{{close}}">Tutup</button>
+</div>
+</sc-if>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"detail": {"editor": "int", "default": -1, "min": -1, "max": 5}, "$preview": {"width": 1360, "height": 768}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { open: null };
+  }
+  renderVals() {
+    const self = this;
+    // Which tool's detail box is open; "detail" prop opens one for a static state artboard.
+    const open = this.state.open === null ? (this.props.detail ?? -1) : this.state.open;
+    const vals = { close: function () { self.setState({ open: -1 }); } };
+    for (let i = 0; i < 6; i++) {
+      vals['show' + i] = open === i;
+      vals['open' + i] = (function (n) { return function () { self.setState({ open: n }); }; })(i);
+    }
+    return vals;
+  }
+}
+</script>
+</body>
+</html>

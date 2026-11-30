@@ -162,11 +162,11 @@ def test_ack_requires_admin(client, database):
     assert client.post(url).status_code == 404
 
 
-def test_borrow_sets_due_at_two_days(database, student, tool):
+def test_borrow_sets_due_at_one_day(database, student, tool):
     result = database.borrow_tool_atomic(student["student_id"], tool["tool_id"])
     assert result["due_at"] is not None
     delta = result["due_at"] - result["borrow_time"]
-    assert delta.days == 2
+    assert delta.days == 1
 
 
 def test_student_without_card(database):
