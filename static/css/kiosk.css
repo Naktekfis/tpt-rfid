@@ -178,7 +178,11 @@
 }
 /* Same button as "Keluar" in the admin header (btn--secondary, btn--sm). */
 .rack__foot .rack__admin {
-  padding: 0 var(--sp-3);
+  display: inline-flex;
+  align-items: center;
+  min-height: 55px; /* touch size, like .on-kiosk .btn */
+  padding: 0 var(--sp-6);
+  font-size: 1.125rem;
   border: 1px solid var(--c-ink);
   color: var(--c-ink);
   font-weight: 600;
