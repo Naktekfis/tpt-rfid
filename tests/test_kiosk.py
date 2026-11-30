@@ -429,3 +429,16 @@ def test_verify_return_requires_admin(client, database, alice):
     assert client.post(url).get_json() == {"success": True}
     assert Transaction.query.one().return_verified is True
     assert client.post(url).status_code == 404
+
+
+def test_exit_desktop_only_from_kiosk_screen(client, monkeypatch):
+    import routes.kiosk_routes as kr
+
+    calls = []
+    monkeypatch.setattr(kr.subprocess, "Popen", lambda args: calls.append(args))
+    remote = client.post(
+        "/api/kiosk/exit-desktop", environ_base={"REMOTE_ADDR": "10.42.0.1"}
+    )
+    assert remote.status_code == 403 and calls == []
+    assert client.post("/api/kiosk/exit-desktop").status_code == 200
+    assert calls == [["pkill", "-f", "chromium.*--kiosk"]]

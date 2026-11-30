@@ -44,6 +44,21 @@
     <div class="toasts" id="toasts" aria-live="polite"></div>
 
     <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
+    <script>
+        // Hidden exit to the desktop: 5 taps in the top-left corner within 3 s.
+        (function () {
+            let taps = [];
+            document.addEventListener('pointerdown', (e) => {
+                if (e.clientX > 80 || e.clientY > 80) return;
+                const now = Date.now();
+                taps = taps.filter((t) => now - t < 3000).concat(now);
+                if (taps.length >= 5) {
+                    taps = [];
+                    UI.postJSON('/api/kiosk/exit-desktop', {}).catch(() => {});
+                }
+            }, true);
+        })();
+    </script>
     {% block scripts %}{% endblock %}
 </body>
 
