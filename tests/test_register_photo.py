@@ -5,7 +5,7 @@ from collections import deque
 import pytest
 
 import app as app_module
-from tests.conftest import TEST_PIN
+from tests.conftest import TEST_PIN, add_roster, admin_session
 from tests.test_students import FORM
 from utils.face import Face
 from utils.photo_capture import PhotoCapture, PhotoSettings
@@ -94,7 +94,7 @@ def register(client, **extra):
     return client.post("/api/register", data=dict(FORM, nfc_token=token, **extra))
 
 
-def test_registration_needs_the_photo_and_stores_it(client, photo):
+def test_registration_needs_the_photo_and_stores_it(client, reg_admin, photo):
     assert client.get("/api/register/photo/status").get_json()["available"]
     resp = register(client)
     assert resp.status_code == 400 and resp.get_json()["photo_missing"]
@@ -109,9 +109,10 @@ def test_registration_needs_the_photo_and_stores_it(client, photo):
     assert client.get(f"/api/student/{sid}/photo").data == b"jpeg"
 
 
-def test_another_browser_cannot_use_the_photo(app, client, photo):
+def test_another_browser_cannot_use_the_photo(app, client, reg_admin, photo):
     started = client.post("/api/register/photo/start").get_json()
     other = app.test_client()
+    admin_session(other)
     assert other.get("/api/register/photo?token=" + started["token"]).status_code == 404
     token = other.post("/api/nfc/registration/start").get_json()["token"]
     app_module.nfc_reader.simulate_scan("01020304")
@@ -121,7 +122,7 @@ def test_another_browser_cannot_use_the_photo(app, client, photo):
     assert resp.status_code == 400
 
 
-def test_without_a_camera_the_photo_is_optional(client):
+def test_without_a_camera_the_photo_is_optional(client, reg_admin):
     assert not client.get("/api/register/photo/status").get_json()["available"]
     assert register(client).status_code == 200
 
@@ -170,6 +171,7 @@ def upload(client, body, **kw):
 
 
 def test_remote_admin_uploads_the_photo_and_registers_with_it(admin_client):
+    add_roster(FORM["nim"])
     client = remote_admin(admin_client)
     jpeg = jpeg_bytes()
     resp = upload(client, jpeg)
@@ -190,6 +192,7 @@ def test_remote_admin_uploads_the_photo_and_registers_with_it(admin_client):
 def test_remote_admin_may_register_without_a_photo_while_the_kiosk_camera_is_on(
     admin_client, photo
 ):
+    add_roster(FORM["nim"])
     client = remote_admin(admin_client)
     nfc = client.post("/api/nfc/registration/start", environ_base=REMOTE)
     app_module.nfc_reader.simulate_scan("01020304")
@@ -219,5 +222,3 @@ def test_register_page_picks_the_camera_by_where_the_admin_is(admin_client):
     assert "remotePhoto: true" in remote and "device_camera.js" in remote
     local = client.get("/admin/register").get_data(as_text=True)
     assert "remotePhoto: false" in local and "device_camera.js" not in local
-    kiosk = client.get("/register").get_data(as_text=True)
-    assert "remotePhoto: false" in kiosk

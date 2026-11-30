@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>PC · Ringkasan</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/d4e2939cc3c033f75e54c16c62f1dc85">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#005aab}a:hover{color:#003f7a}
+</style>
+</helmet>
+<div class="app" style="width: 1440px;">
+<dc-import name="KioskHeader" page="" hint-size="1360px,80px"></dc-import>
+<div id="banners"></div>
+<main class="app-main">
+<div class="page page--admin" data-tab-root="">
+<section class="dash-hero" aria-labelledby="hero-title">
+    <p class="eyebrow">Ringkasan hari ini</p>
+    <h1 class="hero" id="hero-title">Admin</h1>
+    <p id="hero-date" class="hero-sub num">Minggu, 29 November 2026</p>
+    <a class="btn btn--danger dash-hero__cta" id="todo-cta" href="#">3 perlu tindakan →</a>
+</section>
+
+<div class="stats" aria-label="Ringkasan">
+    <a class="stat stat--danger stat--on" href="#"><span class="stat__num num" id="stat-alarms">1</span><span class="stat__label">Alarm terbuka</span></a>
+    <a class="stat stat--on" href="#"><span class="stat__num num" id="stat-unverified">1</span><span class="stat__label">Belum diverifikasi</span></a>
+    <a class="stat stat--on" href="#"><span class="stat__num num" id="stat-borrowed">2</span><span class="stat__label">Alat dipinjam</span></a>
+    <a class="stat stat--warn stat--on" href="#"><span class="stat__num num" id="stat-overdue">1</span><span class="stat__label">Terlambat</span></a>
+</div>
+
+<section class="section" aria-labelledby="devices-title">
+    <div class="section-head"><h2 id="devices-title">Perangkat</h2></div>
+    <dl class="devices" id="devices-list">
+        <div><dt>Pembaca UHF</dt><dd id="dev-reader">Terhubung</dd></div>
+        <div><dt>Pembaca KTM (NFC)</dt><dd id="dev-nfc">Terhubung</dd></div>
+        <div><dt>Kamera</dt><dd id="dev-camera">Aktif</dd></div>
+        <div><dt>Kondisi kamera</dt><dd id="dev-condition">Normal</dd></div>
+    </dl>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":768}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Kiosk · Daftar mahasiswa</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/d4e2939cc3c033f75e54c16c62f1dc85">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#005aab}a:hover{color:#003f7a}
+</style>
+</helmet>
+<div class="app">
+<dc-import name="KioskHeader" page="Daftar mahasiswa" open-menu="{{menuName}}" hint-size="1360px,72px"></dc-import>
+<div id="banners"></div>
+<main class="app-main">
+<div class="page page--admin">
+    <section class="reg-step">
+        <form class="form reg-form" autocomplete="off" novalidate>
+            <div class="page-head">
+                <div><h1>Daftar mahasiswa</h1><p>Ketik NIM, foto wajah, lalu tempelkan kartu.</p></div>
+                <fieldset class="card-kind">
+                    <legend class="field__label">Kartu</legend>
+                    <label class="card-kind__opt"><input type="radio" name="card_kind" value="" checked="checked"><span><strong>Punya KTM</strong><small>Tempel KTM ke pembaca</small></span></label>
+                    <label class="card-kind__opt"><input type="radio" name="card_kind" value="other"><span><strong>Tidak punya KTM</strong><small>Kartu NFC lain</small></span></label>
+                </fieldset>
+            </div>
+            <div class="reg-grid reg-grid--steps">
+                <div class="reg-col">
+                    <h2 class="reg-step__title {{nimStep}}"><span class="reg-step__no"><span>1</span></span> NIM</h2>
+                    <div class="field">
+                        <label class="field__label" for="nim">NIM mahasiswa</label>
+                        <div class="keypad-anchor">
+                            <input class="{{nimInputCls}}" id="nim" name="nim" type="text" inputmode="none" maxlength="8" value="{{nim}}" readonly="readonly" onClick="{{openPad}}" aria-describedby="nim-hint nim-match">
+                            <sc-if value="{{padOpen}}" hint-placeholder-val="{{false}}">
+                                <div class="keypad-pop" role="group" aria-label="Papan angka NIM">
+                                    <div class="keypad">
+                                        <sc-for list="{{keys}}" as="k" hint-placeholder-count="12">
+                                            <button type="button" class="{{k.cls}}" aria-label="{{k.aria}}" onClick="{{k.press}}">{{k.label}}</button>
+                                        </sc-for>
+                                    </div>
+                                    <button type="button" class="btn btn--primary keypad-pop__close" onClick="{{closePad}}">Selesai</button>
+                                </div>
+                            </sc-if>
+                        </div>
+                        <span class="field__hint" id="nim-hint">Ketuk kotak untuk mengetik. 8 digit, diawali 133.</span>
+                    </div>
+                    <div id="nim-match" role="status" aria-live="polite">
+                        <sc-if value="{{showOk}}" hint-placeholder-val="{{true}}">
+                            <div class="nim-match"><strong>{{matchName}}</strong><span class="sub num">{{email}}</span></div>
+                        </sc-if>
+                        <sc-if value="{{showErr}}" hint-placeholder-val="{{false}}">
+                            <div class="nim-match nim-match--error">{{errText}}</div>
+                        </sc-if>
+                        <sc-if value="{{showWait}}" hint-placeholder-val="{{false}}">
+                            <div class="nim-match nim-match--wait">{{waitText}}</div>
+                        </sc-if>
+                    </div>
+                </div>
+                <div class="reg-col reg-photo">
+                    <h2 class="reg-step__title {{photoStep}}"><span class="reg-step__no"><span>2</span></span> Foto wajah <span class="reg-step__req">wajib</span></h2>
+                    <div class="reg-photo__row">
+                        <div class="reg-photo__frame">
+                            <sc-if value="{{photo}}" hint-placeholder-val="{{false}}"><img class="reg-photo__preview" src="/_blob/72e77d581a30860e6cba3c5ac173bd39" alt="Foto wajah mahasiswa"></sc-if>
+                            <sc-if value="{{noPhoto}}" hint-placeholder-val="{{true}}"><span class="reg-photo__empty" aria-hidden="true">Belum ada foto</span></sc-if>
+                        </div>
+                        <div class="reg-photo__side">
+                            <p class="reg-photo__instruction" role="status">{{photoText}}</p>
+                            <div class="form__actions">
+                                <button type="button" class="btn btn--secondary" onClick="{{takePhoto}}">{{photoBtn}}</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="reg-col reg-card">
+                    <h2 class="reg-step__title {{cardStep}}"><span class="reg-step__no"><span>3</span></span> <span>KTM</span></h2>
+                    <p role="status">{{cardText}}</p>
+                    <div class="form__actions">
+                        <button type="button" class="btn btn--secondary" onClick="{{readCard}}">{{cardBtn}}</button>
+                    </div>
+                    <div class="reg-submit">
+                        <p class="form-error" role="alert"></p>
+                        <div class="form__actions">
+                            <button type="button" class="btn btn--primary btn--lg" disabled="{{cannotSubmit}}">Daftar</button>
+                            <a href="#">Batal</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"keypadOpen":{"editor":"boolean","default":false},"menuOpen":{"editor":"boolean","default":false},"$preview":{"width":1360,"height":768}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { nim: '13321045', photo: false, card: false, pad: null };
+  }
+  renderVals() {
+    // Example roster for the mockup only.
+    const roster = { '13321045': 'Ahmad Fauzi', '13322007': 'Siti Rahmawati', '13323110': 'Dimas Pratama' };
+    const taken = { '13322007': true };
+    const self = this;
+    const nim = this.state.nim;
+    const padOpen = this.state.pad === null ? !!this.props.keypadOpen : this.state.pad;
+    let ok = false, err = '', wait = '';
+    if (nim.length < 8) wait = 'Ketik ' + (8 - nim.length) + ' digit lagi.';
+    else if (!/^133\d{5}$/.test(nim)) err = 'NIM harus 8 digit angka dan diawali 133.';
+    else if (!roster[nim]) err = 'NIM ' + nim + ' belum ada di Daftar NIM.';
+    else if (taken[nim]) err = roster[nim] + ' (' + nim + ') sudah terdaftar.';
+    else ok = true;
+    const press = function (k) {
+      return function () {
+        const v = self.state.nim;
+        if (k === 'C') self.setState({ nim: '' });
+        else if (k === 'B') self.setState({ nim: v.slice(0, -1) });
+        else if (v.length < 8) self.setState({ nim: v + k });
+      };
+    };
+    const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', 'B'].map(function (k) {
+      const fn = k === 'C' || k === 'B';
+      return {
+        label: k === 'B' ? '⌫' : k,
+        aria: k === 'C' ? 'Hapus semua' : k === 'B' ? 'Hapus satu angka' : k,
+        cls: 'btn btn--secondary' + (fn ? ' btn--fn' : ''),
+        press: press(k)
+      };
+    });
+    const photo = this.state.photo, card = this.state.card;
+    return {
+      menuName: this.props.menuOpen ? 'Mahasiswa' : '',
+      nim: nim,
+      keys: keys,
+      padOpen: padOpen,
+      nimInputCls: 'input input--nim' + (padOpen ? ' is-typing' : ''),
+      openPad: function () { self.setState({ pad: true }); },
+      closePad: function () { self.setState({ pad: false }); },
+      showOk: ok, showErr: !!err, showWait: !!wait,
+      matchName: ok ? roster[nim] : '',
+      email: ok ? nim + '@mahasiswa.itb.ac.id' : '',
+      errText: err, waitText: wait,
+      nimStep: ok ? 'is-done' : 'is-next',
+      photoStep: photo ? 'is-done' : ok ? 'is-next' : '',
+      cardStep: card ? 'is-done' : ok && photo ? 'is-next' : '',
+      photo: photo, noPhoto: !photo,
+      photoText: photo ? 'Foto tersimpan. Ulangi kalau kurang jelas.' : 'Tekan Ambil foto, lalu lihat ke kamera. Hitungan 3-2-1 berbunyi.',
+      photoBtn: photo ? 'Ulangi foto' : 'Ambil foto',
+      takePhoto: function () { self.setState({ photo: true }); },
+      cardText: card ? 'KTM terbaca. Simpan sebelum waktu pembacaan habis.' : 'Tekan Baca KTM, lalu tempelkan KTM ke pembaca.',
+      cardBtn: card ? 'Ulangi pembacaan' : 'Baca KTM',
+      readCard: function () { self.setState({ card: true }); },
+      cannotSubmit: !(ok && photo && card)
+    };
+  }
+}
+</script>
+</body>
+</html>

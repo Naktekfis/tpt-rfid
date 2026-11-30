@@ -661,10 +661,28 @@ class DatabaseHandler:
             db.session.rollback()
             raise
 
-    def get_students_admin(self) -> List[Dict]:
+    def get_students_admin(self, policy=None) -> List[Dict]:
         """Students for the admin list: contact data, NFC/legacy face data state,
-        open loans. Newest first."""
-        nfc_ids = {sid for (sid,) in db.session.query(StudentNFCCard.student_id)}
+        card kind ("ktm", or "other" = no KTM; needs the policy's pepper), open
+        loans. Newest first."""
+        cards = dict(db.session.query(StudentNFCCard.student_id, StudentNFCCard.uid))
+        nfc_ids = set(cards)
+        other_digests = set()
+        if policy is not None and policy.can_hash:
+            other_digests = {
+                d
+                for (d,) in db.session.query(NFCCardException.uid_hmac).filter_by(
+                    kind="other"
+                )
+            }
+
+        def card_kind(sid):
+            if sid not in cards:
+                return None
+            if other_digests and policy.digest("uid", cards[sid]) in other_digests:
+                return "other"
+            return "ktm"
+
         complete_ids = {
             sid
             for (sid,) in db.session.query(StudentNFCCard.student_id)
@@ -695,6 +713,7 @@ class DatabaseHandler:
                 "photo_url": f"/api/student/{s.id}/photo" if s.photo_data else "",
                 "has_face": s.id in face_ids,
                 "has_nfc": s.id in nfc_ids,
+                "card_kind": card_kind(s.id),
                 "nfc_profile_complete": s.id in complete_ids,
                 "open_loans": loans.get(s.id, 0),
                 "created_at": utc_to_wib(s.created_at).isoformat(),

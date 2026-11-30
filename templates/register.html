@@ -1,126 +1,113 @@
 {% extends "app_base.html" %}
+{# Admin only (2026-11-29): a new student from the Daftar NIM, or a card for an unbound account. #}
 {% if enroll_student %}
 {% set crumbs = [("Admin", url_for('admin_menu')), ("Mahasiswa", url_for('admin_api.students_page')), ("Daftarkan KTM", None)] %}
-{% elif admin_mode %}
-{% set crumbs = [("Admin", url_for('admin_menu')), ("Daftar mahasiswa", None)] %}
 {% else %}
-{% set crumbs = [("Home", url_for('kiosk_page')), ("Daftar", None)] %}
+{% set crumbs = [("Admin", url_for('admin_menu')), ("Daftar mahasiswa", None)] %}
 {% endif %}
-{% block title %}Daftar KTM — Lab Fabrikasi{% endblock %}
-{% block page_class %}{% if not admin_mode %}page--fill{% endif %}{% endblock %}
+{% block title %}Daftar mahasiswa — Admin Lab Fabrikasi{% endblock %}
 {% block page %}
 <section class="reg-step" id="step-form">
-    <div class="page-head">
-        <div>
-            <h1>{% if enroll_student %}Daftarkan KTM{% else %}Daftar mahasiswa{% endif %}</h1>
-            {% if enroll_student %}<p>{{ enroll_student.name }} ({{ enroll_student.nim }})</p>{% endif %}
-        </div>
-    </div>
     <form class="form reg-form" id="reg-form" autocomplete="off" novalidate>
-        {% if admin_mode %}
-        {# Admin only: the server refuses card_exception without an admin session. #}
-        <fieldset class="card-kind">
-            <legend class="field__label">Jenis kartu</legend>
-            <label class="card-kind__opt"><input type="radio" name="card_kind" value="" checked><span><strong>KTM terbaca</strong><small>Pendaftaran biasa dengan KTM</small></span></label>
-            <label class="card-kind__opt"><input type="radio" name="card_kind" value="ktm"><span><strong>KTM ditolak</strong><small>Punya KTM, tetapi pembaca menolaknya</small></span></label>
-            <label class="card-kind__opt"><input type="radio" name="card_kind" value="other"><span><strong>Tanpa KTM, pakai kartu lain</strong><small>Kartu NFC lain, hanya untuk NIM {% if enroll_student %}ini{% else %}di formulir{% endif %}</small></span></label>
-        </fieldset>
-        {% endif %}
-        <div class="reg-grid{% if enroll_student %} reg-grid--card-only{% endif %}">
-            <div class="reg-col" {% if enroll_student %}hidden{% endif %}>
-                <h2 class="reg-step__title" id="step-data"><span class="reg-step__no">1</span> Data diri</h2>
-                <div class="field">
-                    <label class="field__label" for="name">Nama lengkap</label>
-                    <input class="input" id="name" name="name" type="text" maxlength="200" required {% if not enroll_student %}autofocus{% endif %}>
-                </div>
-                <div class="form__row">
-                    <div class="field">
-                        <label class="field__label" for="nim">NIM</label>
-                        <input class="input" id="nim" name="nim" type="text" inputmode="numeric" maxlength="8" pattern="[0-9]{8}" required
-                            aria-describedby="nim-hint">
-                        <span class="field__hint" id="nim-hint">8 digit angka</span>
-                        <span class="field__error" id="nim-taken" role="alert" hidden>NIM ini sudah terdaftar.</span>
-                    </div>
-                    <div class="field">
-                        <label class="field__label" for="phone">No. HP</label>
-                        <input class="input" id="phone" name="phone" type="tel" maxlength="20" required>
-                    </div>
-                </div>
-                <div class="field">
-                    <label class="field__label" for="email">Email</label>
-                    <input class="input" id="email" name="email" type="email" maxlength="200" required
-                        aria-describedby="email-hint">
-                    <span class="field__hint" id="email-hint">Pengingat pengembalian dikirim ke alamat ini</span>
-                </div>
+        <div class="page-head">
+            <div>
+                <h1>{% if enroll_student %}Daftarkan KTM{% else %}Daftar mahasiswa{% endif %}</h1>
+                {% if enroll_student %}<p>{{ enroll_student.name }} ({{ enroll_student.nim }})</p>
+                {% else %}<p id="reg-lead">Ketik NIM, foto wajah, lalu tempelkan kartu.</p>{% endif %}
             </div>
-            <div class="reg-col">
-                {% if not enroll_student %}
-                <div class="reg-photo" id="photo-field" hidden>
-                    <h2 class="reg-step__title" id="step-photo"><span class="reg-step__no">2</span> Foto wajah</h2>
-                    <div class="reg-photo__row">
-                        <div class="reg-photo__frame">
-                            <div class="camera-panel camera-panel--mirror reg-photo__live" id="photo-live" hidden>
-                                <img class="camera-panel__img" id="photo-stream" alt="">
-                                <span class="reg-photo__count" id="photo-count" aria-hidden="true"></span>
-                            </div>
-                            <img class="reg-photo__preview" id="photo-preview" alt="Foto wajah Anda" hidden>
-                            <span class="reg-photo__empty" id="photo-empty" aria-hidden="true">Belum ada foto</span>
-                        </div>
-                        <div class="reg-photo__side">
-                            <p class="reg-photo__instruction" id="photo-status" role="status" aria-live="polite">Tekan Ambil foto, lalu lihat ke kamera. Hitungan 3-2-1 berbunyi, lalu foto diambil.</p>
-                            <p class="field__hint" id="photo-hint"></p>
-                            <div class="form__actions">
-                                <button type="button" class="btn btn--secondary" id="photo-start">Ambil foto</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                {% endif %}
-                <div class="reg-card">
-                    <h2 class="reg-step__title" id="step-card"><span class="reg-step__no">{% if enroll_student %}1{% else %}<span class="reg-step__photo-no">3</span>{% endif %}</span> <span id="card-title">KTM (Kartu Tanda Mahasiswa)</span></h2>
-                    <p id="nfc-status" role="status" aria-live="polite">Tekan Baca KTM, lalu tempelkan KTM ke pembaca.</p>
-                    <div class="form__actions">
-                        <button type="button" class="btn btn--secondary" id="nfc-start">Baca KTM</button>
-                        {% if admin_mode %}<button type="button" class="btn btn--secondary" id="nfc-phone" hidden>Baca dengan HP ini</button>{% endif %}
-                    </div>
-                    {% if admin_mode %}<p class="field__hint" id="nfc-phone-hint" hidden>HP ini tidak bisa membaca kartu (perlu Chrome di Android dengan NFC). Pakai pembaca di kiosk.</p>{% endif %}
-                </div>
-            </div>
+            <fieldset class="card-kind">
+                <legend class="field__label">Kartu</legend>
+                <label class="card-kind__opt"><input type="radio" name="card_kind" value="" checked><span><strong>Punya KTM</strong><small>Tempel KTM ke pembaca</small></span></label>
+                <label class="card-kind__opt"><input type="radio" name="card_kind" value="other"><span><strong>Tidak punya KTM</strong><small>Kartu NFC lain</small></span></label>
+            </fieldset>
         </div>
-        <div class="reg-submit">
-            <p class="form-error" id="form-error" role="alert"></p>
-            <div class="form__actions">
-                <button type="submit" class="btn btn--primary btn--lg" id="form-submit" disabled>{% if enroll_student %}Simpan KTM{% else %}Daftar{% endif %}</button>
-                <a href="{% if admin_mode %}{{ url_for('admin_api.students_page') }}{% else %}{{ url_for('kiosk_page') }}{% endif %}">Batal</a>
+        <div class="reg-grid{% if enroll_student %} reg-grid--card-only{% else %} reg-grid--steps{% endif %}">
+            {% if not enroll_student %}
+            <div class="reg-col">
+                <h2 class="reg-step__title" id="step-nim"><span class="reg-step__no"><span>1</span></span> NIM</h2>
+                <div class="field">
+                    <label class="field__label" for="nim">NIM mahasiswa</label>
+                    <div class="keypad-anchor">
+                        {% if on_kiosk %}
+                        {# Kiosk touchscreen: a number pad opens only while the field is tapped. #}
+                        <input class="input input--nim" id="nim" name="nim" type="text" inputmode="none" maxlength="8" readonly
+                            aria-describedby="nim-hint nim-match" aria-haspopup="true" aria-expanded="false">
+                        <div class="keypad-pop" id="nim-pad" role="group" aria-label="Papan angka NIM" hidden>
+                            <div class="keypad">
+                                {% for k in ['1', '2', '3', '4', '5', '6', '7', '8', '9'] %}<button type="button" class="btn btn--secondary" data-key="{{ k }}">{{ k }}</button>{% endfor %}
+                                <button type="button" class="btn btn--secondary btn--fn" data-key="C" aria-label="Hapus semua">C</button>
+                                <button type="button" class="btn btn--secondary" data-key="0">0</button>
+                                <button type="button" class="btn btn--secondary btn--fn" data-key="B" aria-label="Hapus satu angka">⌫</button>
+                            </div>
+                            <button type="button" class="btn btn--primary keypad-pop__close" id="nim-pad-done">Selesai</button>
+                        </div>
+                        {% else %}
+                        <input class="input input--nim" id="nim" name="nim" type="text" inputmode="numeric" maxlength="8" pattern="133[0-9]{5}" autofocus
+                            aria-describedby="nim-hint nim-match">
+                        {% endif %}
+                    </div>
+                    <span class="field__hint" id="nim-hint">{% if on_kiosk %}Ketuk kotak untuk mengetik. {% endif %}8 digit, diawali 133.</span>
+                </div>
+                <div id="nim-match" role="status" aria-live="polite"></div>
+            </div>
+            <div class="reg-col reg-photo" id="photo-field">
+                <h2 class="reg-step__title" id="step-photo"><span class="reg-step__no"><span>2</span></span> Foto wajah <span class="reg-step__req" id="photo-req">wajib</span></h2>
+                <div class="reg-photo__row">
+                    <div class="reg-photo__frame">
+                        <div class="camera-panel camera-panel--mirror reg-photo__live" id="photo-live" hidden>
+                            <img class="camera-panel__img" id="photo-stream" alt="">
+                            <span class="reg-photo__count" id="photo-count" aria-hidden="true"></span>
+                        </div>
+                        <img class="reg-photo__preview" id="photo-preview" alt="Foto wajah mahasiswa" hidden>
+                        <span class="reg-photo__empty" id="photo-empty" aria-hidden="true">Belum ada foto</span>
+                    </div>
+                    <div class="reg-photo__side">
+                        <p class="reg-photo__instruction" id="photo-status" role="status" aria-live="polite">Tekan Ambil foto, lalu lihat ke kamera. Hitungan 3-2-1 berbunyi.</p>
+                        <p class="field__hint" id="photo-hint"></p>
+                        <div class="form__actions">
+                            <button type="button" class="btn btn--secondary" id="photo-start">Ambil foto</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+            <div class="reg-col reg-card">
+                <h2 class="reg-step__title" id="step-card"><span class="reg-step__no"><span>{% if enroll_student %}1{% else %}3{% endif %}</span></span> <span id="card-title">KTM</span></h2>
+                <p id="nfc-status" role="status" aria-live="polite">Tekan Baca KTM, lalu tempelkan KTM ke pembaca.</p>
+                <div class="form__actions">
+                    <button type="button" class="btn btn--secondary" id="nfc-phone" hidden>Baca dengan HP ini</button>
+                    <button type="button" class="btn btn--secondary" id="nfc-start">Baca KTM</button>
+                </div>
+                <p class="field__hint" id="nfc-phone-hint" hidden>Baca dengan HP butuh Chrome di Android dengan NFC.</p>
+                <div class="reg-submit">
+                    <p class="form-error" id="form-error" role="alert"></p>
+                    <div class="form__actions">
+                        <button type="submit" class="btn btn--primary btn--lg" id="form-submit" disabled>{% if enroll_student %}Simpan KTM{% else %}Daftar{% endif %}</button>
+                        <a href="{{ url_for('admin_api.students_page') }}">Batal</a>
+                    </div>
+                </div>
             </div>
         </div>
     </form>
 </section>
 <section class="result result--ok" id="registration-done" role="status" hidden>
-    <h2>KTM tersimpan.</h2>
-    <p>Angkat KTM dari pembaca. Kembali ke Home, lalu tempelkan KTM lagi untuk membuka sesi pinjam atau kembali.</p>
-    {% if admin_mode %}<a class="btn btn--primary btn--lg" href="{{ url_for('admin_api.students_page') }}">Kembali ke Mahasiswa</a>
-    {% else %}<a class="btn btn--primary btn--lg" href="{{ url_for('kiosk_page') }}">Kembali ke Home</a>{% endif %}
+    <h2>{% if enroll_student %}Kartu tersimpan.{% else %}Mahasiswa terdaftar.{% endif %}</h2>
+    <p>Minta mahasiswa mengangkat kartu dari pembaca, lalu menempelkannya di kiosk untuk mulai meminjam.</p>
+    <div class="form__actions">
+        <a class="btn btn--primary btn--lg" href="{{ url_for('admin_api.students_page') }}">Kembali ke Mahasiswa</a>
+        {% if not enroll_student %}<a href="{{ url_for('admin_register') }}">Daftar mahasiswa lain</a>{% endif %}
+    </div>
 </section>
-{% if admin_mode %}
-<section class="section reg-exceptions" aria-labelledby="list-title">
-    <div class="section-head"><h2 id="list-title">Kartu pengecualian</h2><span class="section-head__meta" id="cards-count"></span></div>
-    <p id="cards-warn" class="status status--danger" role="alert" hidden></p>
-    <table class="table" data-page-size="10"><thead><tr>
-        <th scope="col">Jenis</th><th scope="col">Ditambahkan</th><th scope="col"><span class="visually-hidden">Tindakan</span></th>
-    </tr></thead><tbody id="cards-body"><tr><td class="empty" colspan="3">Memuat…</td></tr></tbody></table>
-</section>
-{% endif %}
 {% endblock %}
 {% block page_scripts %}
 <script>
     window.REGISTER_CONFIG = {
         student: {% if enroll_student %}{{ {"student_id": enroll_student.student_id} | tojson }}{% else %}null{% endif %},
         remotePhoto: {{ 'true' if remote_photo else 'false' }},
-        admin: {{ 'true' if admin_mode else 'false' }},
+        admin: true,
+        kiosk: {{ 'true' if on_kiosk else 'false' }},
     };
 </script>
 {% if remote_photo %}<script src="{{ url_for('static', filename='js/device_camera.js') }}"></script>{% endif %}
 <script src="{{ url_for('static', filename='js/register.js') }}"></script>
-{% if admin_mode %}<script src="{{ url_for('static', filename='js/admin_cards.js') }}"></script>{% endif %}
 {% endblock %}

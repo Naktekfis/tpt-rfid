@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Kiosk · Alarm</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/d4b112f7a03da1e09b96501e8604dd02">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#005aab}a:hover{color:#003f7a}
+</style>
+</helmet>
+<div class="app" style="width: 1360px; height: 768px; min-height: 0; overflow: hidden; position: relative;">
+<div id="banners"></div>
+<main class="app-main" style="height: 100%;">
+<div class="kiosk" data-state="idle" style="height: 100%;">
+<section class="screen screen--idle"><div class="side">
+            <div class="brandbar"><span class="brandbar__brand kbrand"><img class="kbrand__logo" src="/_blob/58fd655799cd713a49a361742b66ed29" alt="Institut Teknologi Bandung"><span class="kbrand__rule" aria-hidden="true"></span><img class="kbrand__logo" src="/_blob/8f721171e2ef0f87ce3a3da17eb1be03" alt="Teknik Fisika ITB"><span class="kbrand__text"><span>Lab Fabrikasi</span><span>TF ITB</span></span></span><span class="brandbar__clock num">14.32</span></div>
+            <div class="side__visual side__hero"><img src="/_blob/8f4608e672b9613282172bc04de2fbcb" alt="Kampus Institut Teknologi Bandung"></div>
+            <div class="side__text" aria-live="polite"><div class="stack-sm"><p class="eyebrow">Peminjaman mandiri</p><h1 class="hero">Tempelkan KTM untuk mulai</h1><p class="hero-sub">Gunakan KTM atau kartu yang didaftarkan. Tunggu sampai nama Anda muncul, lalu angkat KTM.</p></div></div>
+            <ol class="kiosk-steps" aria-label="Cara meminjam dan mengembalikan">
+                <li><span>1</span> Tempelkan KTM</li><li><span>2</span> Ambil atau kembalikan alat</li><li><span>3</span> Tekan Selesai</li>
+            </ol>
+        </div><div class="rack">
+            <div class="section-head"><h2>Di rak sekarang</h2><span class="section-head__meta">15 dari 18 unit</span></div>
+            <ul class="rack-list"><li><button type="button" class="rack-item rack-item--btn" onClick="{{open0}}" aria-haspopup="dialog"><div class="tool-photo tool-photo--sm"><span class="tool-photo__initials" aria-hidden="true">OP</span></div><span class="rack-item__text"><span class="rack-item__name">Obeng plus</span><div class="units"><span class="unit-mark unit-mark--present" role="img" aria-label="Obeng plus: di rak"></span><span class="unit-mark unit-mark--present" role="img" aria-label="Obeng plus: di rak"></span><span class="unit-mark unit-mark--present" role="img" aria-label="Obeng plus: di rak"></span></div><span class="count">3 dari 3</span></span></button></li><li><button type="button" class="rack-item rack-item--btn" onClick="{{open1}}" aria-haspopup="dialog"><div class="tool-photo tool-photo--sm"><span class="tool-photo__initials" aria-hidden="true">TP</span></div><span class="rack-item__text"><span class="rack-item__name">Tang potong</span><div class="units"><span class="unit-mark unit-mark--present" role="img" aria-label="Tang potong: di rak"></span><span class="unit-mark unit-mark--overdue" role="img" aria-label="Tang potong: terlambat"></span><span class="unit-mark unit-mark--present" role="img" aria-label="Tang potong: di rak"></span></div><span class="count">2 dari 3</span></span></button></li><li><button type="button" class="rack-item rack-item--btn" onClick="{{open2}}" aria-haspopup="dialog"><div class="tool-photo tool-photo--sm"><span class="tool-photo__initials" aria-hidden="true">MM</span></div><span class="rack-item__text"><span class="rack-item__name">Multimeter</span><div class="units"><span class="unit-mark unit-mark--present" role="img" aria-label="Multimeter: di rak"></span><span class="unit-mark unit-mark--missing" role="img" aria-label="Multimeter: hilang"></span></div><span class="count">1 dari 2</span></span></button></li><li><button type="button" class="rack-item rack-item--btn" onClick="{{open3}}" aria-haspopup="dialog"><div class="tool-photo tool-photo--sm"><span class="tool-photo__initials" aria-hidden="true">JS</span></div><span class="rack-item__text"><span class="rack-item__name">Jangka sorong</span><div class="units"><span class="unit-mark unit-mark--borrowed" role="img" aria-label="Jangka sorong: dipinjam"></span><span class="unit-mark unit-mark--present" role="img" aria-label="Jangka sorong: di rak"></span><span class="unit-mark unit-mark--present" role="img" aria-label="Jangka sorong: di rak"></span></div><span class="count">2 dari 3</span></span></button></li><li><button type="button" class="rack-item rack-item--btn" onClick="{{open4}}" aria-haspopup="dialog"><div class="tool-photo tool-photo--sm"><span class="tool-photo__initials" aria-hidden="true">SO</span></div><span class="rack-item__text"><span class="rack-item__name">Solder</span><div class="units"><span class="unit-mark unit-mark--present" role="img" aria-label="Solder: di rak"></span><span class="unit-mark unit-mark--present" role="img" aria-label="Solder: di rak"></span><span class="unit-mark unit-mark--present" role="img" aria-label="Solder: di rak"></span></div><span class="count">3 dari 3</span></span></button></li><li><button type="button" class="rack-item rack-item--btn" onClick="{{open5}}" aria-haspopup="dialog"><div class="tool-photo tool-photo--sm"><span class="tool-photo__initials" aria-hidden="true">KL</span></div><span class="rack-item__text"><span class="rack-item__name">Kunci L set</span><div class="units"><span class="unit-mark unit-mark--present" role="img" aria-label="Kunci L set: di rak"></span><span class="unit-mark unit-mark--present" role="img" aria-label="Kunci L set: di rak"></span><span class="unit-mark unit-mark--present" role="img" aria-label="Kunci L set: di rak"></span><span class="unit-mark unit-mark--present" role="img" aria-label="Kunci L set: di rak"></span></div><span class="count">4 dari 4</span></span></button></li></ul>
+            <div class="legend"><span class="legend__item"><span class="unit-mark unit-mark--present" aria-hidden="true"></span>di rak</span><span class="legend__item"><span class="unit-mark unit-mark--borrowed" aria-hidden="true"></span>dipinjam</span><span class="legend__item"><span class="unit-mark unit-mark--overdue" aria-hidden="true"></span>terlambat</span><span class="legend__item"><span class="unit-mark unit-mark--missing" aria-hidden="true"></span>hilang</span></div>
+            <div class="rack__foot"><span class="rack__hint"><strong>Ketuk alat untuk melihat detail</strong><span>Pinjaman berlaku 1 hari</span></span><a class="rack__admin" href="#">Admin</a></div>
+        </div></section><div class="alarm overlay" role="alertdialog" aria-labelledby="alarm-title">
+    <div class="alarm__side">
+        <div class="brandbar"><span class="brandbar__brand kbrand"><img class="kbrand__logo" src="/_blob/58fd655799cd713a49a361742b66ed29" alt="Institut Teknologi Bandung"><span class="kbrand__rule" aria-hidden="true"></span><img class="kbrand__logo" src="/_blob/8f721171e2ef0f87ce3a3da17eb1be03" alt="Teknik Fisika ITB"><span class="kbrand__text"><span>Lab Fabrikasi</span><span>TF ITB</span></span></span><span class="brandbar__clock num">13.58</span></div>
+        <div class="side__visual nfc-panel" aria-hidden="true"><svg class="nfc-panel__card" viewBox="0 0 240 160" fill="none"><rect x="8" y="8" width="224" height="144" rx="14" stroke="currentColor" stroke-width="5"></rect><rect x="35" y="45" width="44" height="34" rx="5" stroke="currentColor" stroke-width="4"></rect><path d="M127 52 Q155 80 127 108 M147 35 Q192 80 147 125 M108 68 Q119 80 108 92" stroke="currentColor" stroke-width="5" stroke-linecap="round"></path></svg></div>
+        <div class="stack-sm"><h2 class="hero" id="alarm-title">Alat diambil tanpa verifikasi</h2>
+            <p class="hero-sub alarm__look">Peminjam: tempelkan KTM untuk mencatat peminjaman.</p></div>
+    </div>
+    <div class="alarm__main">
+        <strong class="alarm__bar-title">Alat diambil tanpa verifikasi</strong>
+        <div class="section-head alarm__head"><h2>Belum tercatat</h2><span class="section-head__meta">1 alat</span></div>
+        <ul class="alarm__list"><li class="alarm__item"><div class="tool-photo tool-photo--lg"><span class="tool-photo__initials" aria-hidden="true">MM</span></div><div class="txn__text"><div class="txn__name">Multimeter #2</div><div class="alarm__since">sejak 13.58</div></div></li></ul>
+        <p class="alarm__text">Alat diambil tanpa sesi KTM. Kembalikan alat, atau tempelkan KTM dalam 30 detik untuk mencatat peminjaman. Alarm tetap tercatat untuk Pak Indra.</p>
+        <div class="alarm__admin">
+            <button type="button" class="btn btn--primary">Tutup</button>
+            <button type="button" class="btn btn--secondary">Admin</button>
+        </div>
+    </div>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1360, "height": 768}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

@@ -2,41 +2,42 @@ import app as app_module
 
 FORM = {
     "name": "Budi",
-    "nim": "12345678",
+    "nim": "13312345",
     "email": "budi@example.com",
     "phone": "08123456789",
     "rfid_uid": "01020304",
 }
 
 
-def test_register_student_without_photo(client):
+def test_register_student_without_photo(client, reg_admin):
     token = client.post("/api/nfc/registration/start").get_json()["token"]
     app_module.nfc_reader.simulate_scan("01020304")
     resp = client.post("/api/register", data=dict(FORM, nfc_token=token))
     assert resp.status_code == 200
     body = resp.get_json()
     assert body["success"] is True
-    assert body["student"]["nim"] == "12345678"
+    assert body["student"]["nim"] == "13312345"
     assert "student_id" in body["student"]
 
 
-def test_register_missing_field(client):
+def test_register_missing_nim(client, reg_admin):
     data = dict(FORM)
-    del data["email"]
+    del data["nim"]
     resp = client.post("/api/register", data=data)
     assert resp.status_code == 400
     assert resp.get_json()["success"] is False
 
 
-def test_register_invalid_nim(client):
+def test_register_invalid_nim(client, reg_admin):
     resp = client.post("/api/register", data=dict(FORM, nim="12"))
     assert resp.status_code == 400
 
 
-def test_register_duplicate_nim_and_uid(client, student):
+def test_register_duplicate_nim_and_uid(client, reg_admin, database):
+    database.create_student(dict(FORM, rfid_uid="STU-002"))
     resp = client.post("/api/register", data=dict(FORM, rfid_uid="OTHER"))
     assert resp.status_code == 400
-    resp = client.post("/api/register", data=dict(FORM, nim="99999999"))
+    resp = client.post("/api/register", data=dict(FORM, nim="13311111"))
     assert resp.status_code == 409
 
 
@@ -82,7 +83,7 @@ def test_student_photo_missing(client, student):
     assert client.get(f"/api/student/{student['student_id']}/photo").status_code == 404
 
 
-def test_register_requires_fresh_card(client):
+def test_register_requires_fresh_card(client, reg_admin):
     assert client.post("/api/register", data=FORM).status_code == 409
     token = client.post("/api/nfc/registration/start").get_json()["token"]
     assert (

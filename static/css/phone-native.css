@@ -5,8 +5,8 @@
  * Design D stays: square corners, hairlines, ITB blue, the dark bar.
  */
 
-/* Markup that exists only for the phone variants. */
-.topbar__back, .topbar__title { display: none; }
+/* Markup that exists only on the phone. */
+.psheet:not([open]) { display: none; }
 
 @media (max-width: 600px) {
   html[data-variant] {
@@ -17,20 +17,59 @@
   html[data-variant] .app { min-height: 100dvh; }
   html[data-variant] body { font-size: 17px; line-height: 1.35; }
 
-  /* ----- Bar: 44px + safe area, wordmark swaps to the page title once the h1 has scrolled away ----- */
-  html[data-variant] .topbar--admin { height: calc(44px + env(safe-area-inset-top, 0px)); gap: 12px; -webkit-user-select: none; user-select: none; }
-  html[data-variant] .topbar--admin .brandbar__logos img { height: 26px; }
-  html[data-variant] .topbar--admin .topbar__brand { flex: 1; min-width: 0; gap: 8px; }
-  html[data-variant] .brand-short, html[data-variant] .topbar__title { font-size: 17px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  /* ----- Title bar: logos or back on the left, page title centred, one action on the right ----- */
+  html[data-variant] .ptop {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px;
+    height: calc(48px + env(safe-area-inset-top, 0px)); -webkit-user-select: none; user-select: none;
+  }
+  html[data-variant] .ptop__left { display: flex; justify-self: start; align-items: center; gap: 8px; min-width: 0; }
+  html[data-variant] .ptop__left .brandbar__logos { gap: 8px; }
+  html[data-variant] .ptop__left img { height: 24px; width: auto; }
+  html[data-variant] .ptop__left .kbrand__rule { height: 20px; }
+  html[data-variant] .ptop__title { max-width: 13rem; overflow: hidden; color: #fff; font-size: 17px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  html[data-variant] .ptop__right { display: flex; justify-self: end; align-items: center; min-width: 0; }
+  html[data-variant] .ptop__action { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: #fff; font: inherit; font-size: 17px; cursor: pointer; }
+  html[data-variant] .ptop__action:hover { color: #fff; text-decoration: none; }
   html[data-variant] .topbar__back { display: inline-flex; flex: none; align-items: center; gap: 4px; min-height: 44px; color: #ffffff; font-size: 17px; }
   html[data-variant] .topbar__back span { font-size: 30px; line-height: 1; margin-top: -4px; }
   html[data-variant] .topbar__back:hover { color: #ffffff; text-decoration: none; }
-  html.is-scrolled[data-variant] .topbar__title { display: block; }
-  html.is-scrolled[data-variant] .topbar--admin .brand-short { display: none; }
-  html[data-variant] .back { display: none; }
+  /* The title lives in the bar, so the page h1 is for screen readers only. */
+  html[data-variant] .page--admin .page-head h1, html[data-variant] .dash-hero .hero { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  html[data-variant] .page-head + .field__hint { display: none; }
+  /* Tambah alat and Perekaman UHF have no way in from the phone (the pages stay). */
+  html[data-variant] .no-phone { display: none !important; }
+
+  /* ----- Bottom sheets: Lainnya, Ekspor (native <dialog>) ----- */
+  html[data-variant] .psheet { position: fixed; inset: auto 0 0; width: 100%; max-width: none; max-height: none; margin: 0; padding: 0 0 calc(16px + env(safe-area-inset-bottom, 0px)); border: 0; border-top: 1px solid var(--c-ink); background: var(--c-surface); color: var(--c-ink); }
+  html[data-variant] .psheet::backdrop { background: rgb(18 22 27 / 0.45); }
+  html[data-variant] .psheet .sheet__title { padding: 4px 16px 8px; }
+  html[data-variant] .psheet__list { margin: 0; padding: 0; list-style: none; border-top: var(--hairline); }
+  html[data-variant] .psheet__list a, html[data-variant] .psheet__list button {
+    display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 52px; padding: 0 16px;
+    border: 0; background: var(--inset-line); color: var(--c-ink); font: 400 17px / 1.2 var(--font-sans); text-align: left; cursor: pointer;
+  }
+  html[data-variant] .psheet__list a:hover { text-decoration: none; }
+  html[data-variant] .psheet__list a::after, html[data-variant] .psheet__list button::after { content: ""; width: 20px; height: 20px; background: var(--chev); }
+  html[data-variant] .psheet__list a[aria-current="page"] { color: var(--c-brand); font-weight: 600; }
+  html[data-variant] .psheet__list .psheet__out { color: var(--c-danger); font-weight: 600; background: none; }
+  html[data-variant] .psheet__list .psheet__out::after { display: none; }
+  html[data-variant] .psheet__list li.psheet__gap { margin-top: 8px; border-top: var(--hairline); }
+
+  /* ----- Pushed screens (Daftar mahasiswa): no tab bar, the main action is a full-width bar at the bottom ----- */
+  html[data-variant] .app--pushed .site-nav { display: none; }
+  html[data-variant] .app--pushed .reg-submit { position: sticky; bottom: 0; z-index: 5; margin: 16px -16px 0; padding: 12px 16px; background: var(--c-surface); border-top: var(--hairline); }
+  html[data-variant] .app--pushed .reg-submit .form__actions { flex-direction: row-reverse; justify-content: space-between; align-items: center; }
+  html[data-variant] .app--pushed .reg-submit .btn--primary { flex: 1; }
+  html[data-variant] .app--pushed .reg-submit .form__actions > a { padding: 0 16px; }
+  /* Daftar mahasiswa: the three steps stack; photo frame beside its text. */
+  html[data-variant] .reg-grid--steps { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  html[data-variant] .reg-grid--steps .reg-photo__row { flex-direction: row; gap: 12px; }
+  html[data-variant] .reg-grid--steps .reg-photo__frame { width: 7rem; }
+  html[data-variant] .page-head .card-kind { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  html[data-variant] .page-head .card-kind__opt small { display: none; }
 
   /* ----- Page and type ----- */
-  html[data-variant] .page--admin { padding: 12px 16px 24px; }
+  html[data-variant] .page--admin { padding: 16px 16px 24px; }
   html[data-variant] .page-head { gap: 8px 12px; margin-bottom: 12px; }
   html[data-variant] .page-head p { display: none; }
   html[data-variant] .page-head h1, html[data-variant] .dash-hero .hero, html[data-variant] .login .menu-hero h1 {
@@ -52,7 +91,7 @@
 
   /* ----- Tab bar ----- */
   html[data-variant] .site-nav { -webkit-user-select: none; user-select: none; }
-  html[data-variant] .site-nav > ul > li > a, html[data-variant] .site-nav .switcher summary { min-height: 50px; font-size: 11px; font-weight: 600; }
+  html[data-variant] .site-nav > ul > li > a { min-height: 50px; font-size: 11px; font-weight: 600; }
 
   /* ----- Segmented panes (built by phone-native.js) ----- */
   html[data-variant] .seg { display: flex; position: sticky; top: 0; z-index: 4; margin: 0 -16px 8px; padding: 6px 16px; background: var(--c-surface); -webkit-user-select: none; user-select: none; }
@@ -166,11 +205,13 @@
   html[data-variant] #students-body td[data-label="Pinjaman aktif"] { grid-column: 2; grid-row: 1; justify-self: end; text-align: right; max-width: 11rem; }
   html[data-variant] #students-body td[data-label="Pinjaman aktif"]:has(> .muted) { display: none; }
   html[data-variant] #students-body td[data-label="Pinjaman aktif"] strong { color: var(--c-ink); font-weight: 600; }
-  html[data-variant] #students-body td[data-label="Kontak"] { grid-row: 2; display: flex; flex-wrap: wrap; gap: 0 8px; }
-  html[data-variant] #students-body td[data-label="Kontak"] .sub { display: inline; }
-  html[data-variant] #students-body td[data-label="KTM"] { grid-row: 3; }
-  html[data-variant] #students-body td[data-label="KTM"]::before { display: inline; content: "KTM: "; }
-  html[data-variant] #students-body td[data-label="Pinjaman aktif"]::before, html[data-variant] #students-body td[data-label="Kontak"]::before { display: none; }
+  html[data-variant] #students-body td[data-label="Email"] { grid-row: 2; }
+  html[data-variant] #students-body td[data-label="Kartu"] { grid-row: 3; }
+  html[data-variant] #students-body td[data-label="Kartu"]::before { display: inline; content: "Kartu: "; }
+  html[data-variant] #students-body td[data-label="Kartu"] .sub { display: inline; margin-left: 6px; }
+  html[data-variant] #students-body td[data-label="Pinjaman aktif"]::before, html[data-variant] #students-body td[data-label="Email"]::before { display: none; }
+  /* Mahasiswa first as a segment; the Daftar NIM is the second. */
+  html[data-variant] .students-layout { display: block; }
   html[data-variant] #students-body td[data-label="Tindakan"] { grid-column: 3; grid-row: 1 / span 3; align-self: stretch; display: flex; }
   html[data-variant] #students-body td[data-label="Tindakan"] > .rowmenu__button { flex: 1; }
   html[data-variant] #students-body td[data-label="Mahasiswa"] .person-cell img, html[data-variant] #students-body td[data-label="Mahasiswa"] .person-cell__blank { display: none; }
@@ -188,17 +229,17 @@
   html[data-variant] #history-body td[data-label="Kembali"] { grid-column: 3; grid-row: 3; font-size: 13px; margin-top: 4px; }
 
   /* ----- Dashboard ----- */
-  html[data-variant] .dash-hero { min-height: 96px; height: 96px; margin: -12px -16px 12px; padding: 12px 16px; justify-content: flex-end; }
+  /* Ringkasan: no photo banner; date, then the to-do as a full-width red row. */
+  html[data-variant] .dash-hero { height: auto; min-height: 0; margin: 0 0 12px; padding: 0; background: none; color: var(--c-ink); }
   html[data-variant] .dash-hero .eyebrow { display: none; }
-  html[data-variant] .dash-hero .hero-sub { font-size: 15px; }
+  html[data-variant] .dash-hero .hero-sub { color: var(--c-text-muted); font-size: 15px; }
   html[data-variant] .stats { gap: 8px; margin-bottom: 16px; }
   html[data-variant] .stat { min-height: 72px; padding: 8px 12px; justify-content: center; gap: 0; }
   html[data-variant] .stat__num { font-size: 28px; }
   html[data-variant] .stat__label { font-size: 15px; }
-  html[data-variant] .dash-hero__cta { top: 12px; right: 16px; min-height: 36px; height: 36px; padding: 0 12px; font-size: 15px; }
+  html[data-variant] .dash-hero__cta { position: static; justify-content: space-between; width: 100%; min-height: 48px; height: 48px; margin-top: 12px; padding: 0 16px; font-size: 17px; }
   html[data-variant] .menu-label { margin-top: 0; }
   html[data-variant] .devices, html[data-variant] .menu { margin: 0 -16px; border-top: var(--hairline); border-bottom: var(--hairline); }
-  html[data-variant] .menu--dash { margin-bottom: 16px; }
   html[data-variant] .menu li, html[data-variant] .devices > div { border: 0; background: var(--inset-line); }
   html[data-variant] .menu li:last-child, html[data-variant] .devices > div:last-child { background-image: none; }
   html[data-variant] .menu__link {

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Kiosk · Header admin</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/d4e2939cc3c033f75e54c16c62f1dc85">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<header class="topbar topbar--admin topbar--kiosk">
+    <a class="topbar__brand kbrand" href="#">
+        <img class="kbrand__logo" src="/_blob/58fd655799cd713a49a361742b66ed29" alt="Institut Teknologi Bandung">
+        <span class="kbrand__rule" aria-hidden="true"></span>
+        <img class="kbrand__logo" src="/_blob/8f721171e2ef0f87ce3a3da17eb1be03" alt="Teknik Fisika ITB">
+        <span class="kbrand__text"><span>Lab Fabrikasi</span><span>TF ITB</span></span>
+    </a>
+    <sc-if value="{{anyOpen}}" hint-placeholder-val="{{false}}">
+        <div class="knav__scrim" onClick="{{closeAll}}" aria-hidden="true"></div>
+    </sc-if>
+    <nav class="knav" aria-label="Menu admin">
+        <sc-for list="{{menus}}" as="m" hint-placeholder-count="3">
+            <details class="{{m.cls}}" open="{{m.open}}">
+                <summary onClick="{{m.toggle}}">{{m.label}}</summary>
+                <div class="knav__panel">
+                    <sc-for list="{{m.items}}" as="it" hint-placeholder-count="2">
+                        <a href="#" aria-current="{{it.cur}}" onClick="{{closeAll}}">{{it.label}}</a>
+                    </sc-for>
+                </div>
+            </details>
+        </sc-for>
+    </nav>
+    <span class="topbar__clock num">14.32</span>
+    <a class="kback" href="#"><span aria-hidden="true">‹</span> Kembali</a>
+    <a class="btn btn--danger topbar__exit" href="#">Keluar</a>
+</header>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"page":{"editor":"enum","options":["","Alat di rak","Tambah alat","Mahasiswa","Daftar mahasiswa","Riwayat","Keamanan","Perekaman UHF"],"default":""},"openMenu":{"editor":"enum","options":["","Alat","Mahasiswa","Lainnya"],"default":""},"$preview":{"width":1360,"height":360}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { open: null };
+  }
+  renderVals() {
+    const self = this;
+    const page = this.props.page ?? '';
+    // Only one dropdown open at a time; tapping anywhere else (the scrim) closes it.
+    const open = this.state.open === null ? (this.props.openMenu ?? '') : this.state.open;
+    const groups = [
+      ['Alat', ['Alat di rak', 'Tambah alat']],
+      ['Mahasiswa', ['Mahasiswa', 'Daftar mahasiswa']],
+      ['Lainnya', ['Riwayat', 'Keamanan', 'Perekaman UHF']]
+    ];
+    return {
+      anyOpen: !!open,
+      closeAll: function () { self.setState({ open: '' }); },
+      menus: groups.map(function (g) {
+        const current = g[1].indexOf(page) !== -1;
+        return {
+          label: g[0],
+          open: open === g[0],
+          cls: 'knav__item' + (current ? ' is-current' : ''),
+          toggle: function (e) {
+            if (e && e.preventDefault) e.preventDefault();
+            self.setState({ open: open === g[0] ? '' : g[0] });
+          },
+          items: g[1].map(function (p) { return { label: p, cur: p === page ? 'page' : undefined }; })
+        };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

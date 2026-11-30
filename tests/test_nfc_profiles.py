@@ -6,7 +6,8 @@ from __future__ import annotations
 import pytest
 
 import app as app_module
-from tests.test_nfc_policy import EMONEY, FORM, KTM, admin_session, policy_with_db
+from tests.conftest import add_roster, admin_session
+from tests.test_nfc_policy import EMONEY, FORM, KTM, policy_with_db
 from utils.models import NFCCardProfile
 
 PHONE_UID = "ff:4e:8e:f9"
@@ -44,6 +45,7 @@ def phone_register(client, uid=PHONE_UID, **form):
 
 
 def test_phone_capture_admin_only_validated_and_pending(client, database, policy):
+    add_roster(FORM["nim"])
     url = "/api/admin/nfc/phone-capture"
     assert client.post(url, json={"uid": PHONE_UID}).status_code == 401
     admin_session(client)
@@ -71,9 +73,7 @@ def test_phone_token_binds_an_existing_student(client, database, policy):
     assert row().completed_at is None
 
 
-def test_admin_reader_accepts_non_ktm_and_stores_complete_profile(
-    client, database, policy
-):
+def test_admin_reader_accepts_non_ktm_and_stores_complete_profile(client, reg_admin, database, policy):
     admin_session(client)
     token = client.post("/api/admin/cards/start").get_json()["token"]
     app_module.nfc_reader.simulate_scan(UID, EMONEY)
@@ -88,8 +88,8 @@ def test_admin_reader_accepts_non_ktm_and_stores_complete_profile(
     assert tap(UID, EMONEY)["state"] == "session"
 
 
-def test_self_registration_still_refuses_non_ktm(client, database, policy):
-    admin_session(client)  # a lingering admin session does not relax /register
+def test_kiosk_registration_still_refuses_non_ktm(client, reg_admin, database, policy):
+    # An admin session does not relax the KTM check of /api/nfc/registration/start.
     token = client.post("/api/nfc/registration/start").get_json()["token"]
     app_module.nfc_reader.simulate_scan(UID, EMONEY)
     assert not client.get("/api/nfc/registration").get_json()["ready"]
@@ -105,7 +105,7 @@ def test_self_registration_still_refuses_non_ktm(client, database, policy):
     assert row().source == "kiosk" and row().completed_at is not None
 
 
-def test_pending_card_opens_with_any_chip_then_locks(client, database, policy, caplog):
+def test_pending_card_opens_with_any_chip_then_locks(client, reg_admin, database, policy, caplog):
     admin_session(client)
     phone_register(client)
     assert tap(UID, EMONEY)["state"] == "session"
@@ -118,7 +118,7 @@ def test_pending_card_opens_with_any_chip_then_locks(client, database, policy, c
     assert tap(UID, EMONEY)["state"] == "session"
 
 
-def test_card_without_ats_compares_what_was_stored(client, database, policy):
+def test_card_without_ats_compares_what_was_stored(client, reg_admin, database, policy):
     no_ats = dict(EMONEY, ats="")
     admin_session(client)
     phone_register(client)
@@ -140,7 +140,7 @@ def test_legacy_card_keeps_todays_policy_then_learns(client, database, policy):
     assert tap(UID, dict(KTM, sak=0x20))["reason"] == "card_mismatch"
 
 
-def test_reset_profile_admin_only_and_relearns(client, database, policy):
+def test_reset_profile_admin_only_and_relearns(client, reg_admin, database, policy):
     admin_session(client)
     phone_register(client)
     tap(UID, EMONEY)
@@ -160,7 +160,7 @@ def test_reset_profile_admin_only_and_relearns(client, database, policy):
     assert client.post("/api/admin/students/999/nfc/reset").status_code == 404
 
 
-def test_soft_delete_drops_the_profile(client, database, policy):
+def test_soft_delete_drops_the_profile(client, reg_admin, database, policy):
     admin_session(client)
     phone_register(client)
     student = database.get_student_by_nfc(UID)

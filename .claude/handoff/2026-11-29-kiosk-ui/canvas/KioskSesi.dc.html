@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Kiosk · Sesi</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/d4b112f7a03da1e09b96501e8604dd02">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#005aab}a:hover{color:#003f7a}
+</style>
+</helmet>
+<div class="app" style="width: 1360px; height: 768px; min-height: 0; overflow: hidden; position: relative;">
+<div id="banners"></div>
+<main class="app-main" style="height: 100%;">
+<div class="kiosk" data-state="session" style="height: 100%;">
+<section class="screen screen--session">
+        <div class="side side--narrow">
+            <div class="brandbar"><span class="brandbar__brand kbrand"><img class="kbrand__logo" src="/_blob/58fd655799cd713a49a361742b66ed29" alt="Institut Teknologi Bandung"><span class="kbrand__rule" aria-hidden="true"></span><img class="kbrand__logo" src="/_blob/8f721171e2ef0f87ce3a3da17eb1be03" alt="Teknik Fisika ITB"><span class="kbrand__text"><span>Lab Fabrikasi</span><span>TF ITB</span></span></span><span class="brandbar__clock num">16.00</span></div>
+            <p class="side__copy">Sesi KTM</p>
+            <div class="stack-xs"><span class="side__name">Siti Rahmawati</span><span class="side__nim num">13322007</span></div>
+            <p class="side__copy">Ambil alat dari rak untuk meminjam. Letakkan kembali untuk mengembalikan.</p><div class="side__bottom"><p class="side__countdown num">Sesi selesai otomatis dalam <strong>1.45</strong></p><button type="button" class="btn btn--on-dark btn--lg btn--block">Selesai</button><button type="button" class="btn btn--on-dark-secondary btn--block">Bukan saya</button></div>
+        </div>
+        <div class="session-main">
+            <div class="session-lists" aria-live="polite"><h1 class="txn-group__title">Riwayat sesi</h1><ul class="txn-list"><li class="txn"><div class="tool-photo tool-photo--lg"><span class="tool-photo__initials" aria-hidden="true">JS</span></div><div class="txn__text"><div class="txn__name">Jangka sorong #1</div><div class="txn__meta">Diambil · kembalikan paling lambat Senin 30 November, 16.00</div></div><span class="txn__time num">16.00</span></li><li class="txn"><div class="tool-photo tool-photo--lg"><span class="tool-photo__initials" aria-hidden="true">MM</span></div><div class="txn__text"><div class="txn__name">Multimeter #1</div><div class="txn__meta txn__meta--muted">Dikembalikan</div></div><span class="txn__time num">15.58</span></li></ul></div>
+            <div class="rack-grid-wrap">
+                <div class="section-head section-head--sm"><h2>Di rak</h2><span class="section-head__meta">15 dari 18 unit</span></div>
+                <ul class="rack-grid"><li class="rack-tile"><div class="tool-photo tool-photo--md"><span class="tool-photo__initials" aria-hidden="true">OP</span></div><div class="rack-tile__name">Obeng plus</div><div class="units units--sm"><span class="unit-mark unit-mark--present" role="img" aria-label="Obeng plus: di rak"></span><span class="unit-mark unit-mark--present" role="img" aria-label="Obeng plus: di rak"></span><span class="unit-mark unit-mark--present" role="img" aria-label="Obeng plus: di rak"></span></div></li><li class="rack-tile"><div class="tool-photo tool-photo--md"><span class="tool-photo__initials" aria-hidden="true">TP</span></div><div class="rack-tile__name">Tang potong</div><div class="units units--sm"><span class="unit-mark unit-mark--present" role="img" aria-label="Tang potong: di rak"></span><span class="unit-mark unit-mark--borrowed" role="img" aria-label="Tang potong: dipinjam"></span><span class="unit-mark unit-mark--present" role="img" aria-label="Tang potong: di rak"></span></div></li><li class="rack-tile"><div class="tool-photo tool-photo--md"><span class="tool-photo__initials" aria-hidden="true">MM</span></div><div class="rack-tile__name">Multimeter</div><div class="units units--sm"><span class="unit-mark unit-mark--present" role="img" aria-label="Multimeter: di rak"></span><span class="unit-mark unit-mark--missing" role="img" aria-label="Multimeter: hilang"></span></div></li><li class="rack-tile"><div class="tool-photo tool-photo--md"><span class="tool-photo__initials" aria-hidden="true">JS</span></div><div class="rack-tile__name">Jangka sorong</div><div class="units units--sm"><span class="unit-mark unit-mark--borrowed" role="img" aria-label="Jangka sorong: dipinjam"></span><span class="unit-mark unit-mark--present" role="img" aria-label="Jangka sorong: di rak"></span><span class="unit-mark unit-mark--present" role="img" aria-label="Jangka sorong: di rak"></span></div></li><li class="rack-tile"><div class="tool-photo tool-photo--md"><span class="tool-photo__initials" aria-hidden="true">SO</span></div><div class="rack-tile__name">Solder</div><div class="units units--sm"><span class="unit-mark unit-mark--present" role="img" aria-label="Solder: di rak"></span><span class="unit-mark unit-mark--present" role="img" aria-label="Solder: di rak"></span><span class="unit-mark unit-mark--present" role="img" aria-label="Solder: di rak"></span></div></li><li class="rack-tile"><div class="tool-photo tool-photo--md"><span class="tool-photo__initials" aria-hidden="true">KL</span></div><div class="rack-tile__name">Kunci L set</div><div class="units units--sm"><span class="unit-mark unit-mark--present" role="img" aria-label="Kunci L set: di rak"></span><span class="unit-mark unit-mark--present" role="img" aria-label="Kunci L set: di rak"></span><span class="unit-mark unit-mark--present" role="img" aria-label="Kunci L set: di rak"></span><span class="unit-mark unit-mark--present" role="img" aria-label="Kunci L set: di rak"></span></div></li></ul>
+                <div class="session-foot"><div class="legend"><span class="legend__item"><span class="unit-mark unit-mark--present" aria-hidden="true"></span>di rak</span><span class="legend__item"><span class="unit-mark unit-mark--borrowed" aria-hidden="true"></span>dipinjam</span><span class="legend__item"><span class="unit-mark unit-mark--missing" aria-hidden="true"></span>hilang</span></div></div>
+            </div>
+        </div>
+    </section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1360, "height": 768}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

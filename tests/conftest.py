@@ -15,6 +15,7 @@ from werkzeug.security import generate_password_hash  # noqa: E402
 
 import app as app_module  # noqa: E402
 from utils import db  # noqa: E402
+from utils.models import RosterStudent  # noqa: E402
 
 app_module.app.config["TESTING"] = True
 app_module.app.config["WTF_CSRF_ENABLED"] = False
@@ -71,4 +72,24 @@ def tool(database):
 @pytest.fixture()
 def admin_client(client, monkeypatch):
     monkeypatch.setattr(app_module, "ADMIN_PIN_HASH", generate_password_hash(TEST_PIN))
+    return client
+
+
+def add_roster(*nims, name="Sintetis"):
+    for nim in nims:
+        db.session.add(RosterStudent(nim=nim, name=name))
+    db.session.commit()
+
+
+def admin_session(client):
+    with client.session_transaction() as sess:
+        sess["admin_logged_in"] = True
+        sess["admin_until"] = 9999999999
+
+
+@pytest.fixture()
+def reg_admin(client):
+    """Admin session on the kiosk client plus the roster rows the tests register."""
+    add_roster("13387654", "13387655", "13311111", "13312345", "13323018")
+    admin_session(client)
     return client

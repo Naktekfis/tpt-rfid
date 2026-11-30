@@ -1,8 +1,8 @@
 import app as app_module
-from tests.conftest import TEST_PIN
+from tests.conftest import TEST_PIN, admin_session
 
 FORM = dict(
-    name="Sintetis", nim="87654321", email="test@example.com", phone="08123456789"
+    name="Sintetis", nim="13387654", email="test@example.com", phone="08123456789"
 )
 
 
@@ -12,7 +12,7 @@ def capture(client, uid="01020304"):
     return token
 
 
-def test_capture_routes_without_leaking_uid(client, database):
+def test_capture_routes_without_leaking_uid(client, reg_admin, database):
     token = capture(client)
     state = client.get("/api/nfc/registration").get_json()
     assert state["ready"] and "uid" not in state
@@ -25,7 +25,7 @@ def test_capture_routes_without_leaking_uid(client, database):
     assert not database.get_student_by_nfc("FFFFFFFF")
     assert (
         client.post(
-            "/api/register", data=dict(FORM, nim="99999999", nfc_token=token)
+            "/api/register", data=dict(FORM, nim="13311111", nfc_token=token)
         ).status_code
         == 409
     )
@@ -34,9 +34,10 @@ def test_capture_routes_without_leaking_uid(client, database):
     assert client.post("/api/nfc/registration/start").status_code == 409
 
 
-def test_capture_owner_and_unknown_card(client, app):
+def test_capture_owner_and_unknown_card(client, reg_admin, app):
     token = capture(client)
     other = app.test_client()
+    admin_session(other)  # a second admin browser, not the owner of the capture
     assert other.get("/api/nfc/registration").get_json()["ready"] is False
     assert other.post("/api/nfc/registration/start").status_code == 409
     assert (
@@ -49,7 +50,7 @@ def test_capture_owner_and_unknown_card(client, app):
     assert app_module.kiosk.state_dict()["state"] == "unknown_card"
 
 
-def test_expired_capture_and_old_event(client, monkeypatch):
+def test_expired_capture_and_old_event(client, reg_admin, monkeypatch):
     now = [10.0]
     monkeypatch.setattr(app_module.nfc_service, "clock", lambda: now[0])
     app_module.nfc_reader.simulate_scan("01020304")
@@ -67,9 +68,9 @@ def test_expired_capture_and_old_event(client, monkeypatch):
 def test_admin_can_bind_only_unbound_student(client, database):
     student = database.create_student(dict(FORM, rfid_uid=None))
     url = "/api/admin/students/" + student["student_id"] + "/nfc"
-    token = capture(client)
-    assert client.post(url, json=dict(nfc_token=token)).status_code == 401
+    assert client.post(url, json=dict(nfc_token="x")).status_code == 401
     client.post("/api/admin/login", json={"pin": TEST_PIN})
+    token = capture(client)
     assert client.post(url, json=dict(nfc_token=token)).status_code == 200
     token = capture(client, "AABBCCDD")
     assert client.post(url, json=dict(nfc_token=token)).status_code == 409
@@ -78,14 +79,14 @@ def test_admin_can_bind_only_unbound_student(client, database):
     )
 
 
-def test_duplicate_card_not_rebound(client, database):
+def test_duplicate_card_not_rebound(client, reg_admin, database):
     database.create_student(dict(FORM, nfc_uid="01020304"))
     token = capture(client)
     response = client.post(
-        "/api/register", data=dict(FORM, nim="11111111", nfc_token=token)
+        "/api/register", data=dict(FORM, nim="13311111", nfc_token=token)
     )
     assert response.status_code == 409
-    assert not database.get_student_by_nim("11111111")
+    assert not database.get_student_by_nim("13311111")
 
 
 def test_face_not_registered_and_camera_retained(client, app):
@@ -105,7 +106,7 @@ def test_old_uhf_binding_preserved(client, database):
     assert database.get_students_admin()[0]["has_nfc"]
 
 
-def test_old_cancel_does_not_cancel_new_capture(client):
+def test_old_cancel_does_not_cancel_new_capture(client, reg_admin):
     first = client.post("/api/nfc/registration/start").get_json()["token"]
     second = capture(client)
     client.post("/api/nfc/registration/cancel", json={"nfc_token": first})

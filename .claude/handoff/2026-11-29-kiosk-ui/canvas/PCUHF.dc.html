@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>PC · Perekaman UHF</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/d4e2939cc3c033f75e54c16c62f1dc85">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#005aab}a:hover{color:#003f7a}
+</style>
+</helmet>
+<div class="app" style="width: 1440px;">
+<dc-import name="KioskHeader" page="Perekaman UHF" hint-size="1360px,80px"></dc-import>
+<div id="banners"></div>
+<main class="app-main">
+<div class="page page--admin" data-tab-root="">
+<div class="page-head">
+    <div><h1>Perekaman UHF</h1><p>Setiap putaran inventory tiap reader dicatat ke file JSONL per sesi.</p></div>
+    <div class="page-head__actions"><button type="button" class="btn btn--secondary" id="experiment-on">Mode eksperimen…</button></div>
+</div>
+
+<section class="section rec-session" aria-labelledby="sesi-h">
+    <div class="rec-session__head">
+        <div class="rec-session__title">
+            <span class="rec-dot" id="rec-dot" aria-hidden="true"></span>
+            <h2 id="sesi-h" class="num">Tidak merekam</h2>
+            <span class="section-head__meta" id="rec-meta">6 alat di rak</span>
+        </div>
+        <button type="button" class="btn btn--primary" id="rec-toggle">Mulai rekaman</button>
+    </div>
+    <div class="rec-grid">
+        <div class="field">
+            <label class="field__label" for="rec-label">Label kondisi</label>
+            <input class="input" id="rec-label" maxlength="200" placeholder="mis. rak penuh, tanpa orang">
+        </div>
+        <div class="field">
+            <label class="field__label" for="rec-note">Catatan</label>
+            <input class="input" id="rec-note" maxlength="200">
+        </div>
+    </div>
+</section>
+
+<section class="section" aria-labelledby="rak-h">
+    <div class="section-head">
+        <div><h2 id="rak-h">Tata letak rak</h2><p class="field__hint">Seret titik merah ke posisi alat. 0 = kiri, 1 = kanan, dilihat dari depan.</p></div>
+        <div class="toolbar">
+            <div class="field"><label class="field__label" for="rack-width">Lebar rak (cm)</label><input class="input input--sm rec-num" id="rack-width" type="number" value="60" min="1" max="1000" step="1"></div>
+            <div class="field"><label class="field__label" for="row-gap">Jarak antar baris (cm)</label><input class="input input--sm rec-num" id="row-gap" type="number" value="10" min="0" max="1000" step="1"></div>
+        </div>
+    </div>
+    <div class="table-scroll rack">
+        <div class="rack__inner">
+            <div class="rack__reader">Reader B · atas</div>
+            <div id="rack-rows"><div class="rack__row"><div class="rack__label"><strong>Baris 1</strong><span>10 cm ke reader atas</span><span>40 cm ke reader bawah</span></div><div class="rack__shelf"></div></div><div class="rack__row"><div class="rack__label"><strong>Baris 2</strong><span>20 cm ke reader atas</span><span>30 cm ke reader bawah</span></div><div class="rack__shelf"><button type="button" class="rack__chip" style="left: 15%;" aria-label="Multimeter #1, posisi 0,15">Multimeter #1 <span>0,15</span></button><button type="button" class="rack__chip" style="left: 60%;" aria-label="Multimeter #2, posisi 0,60">Multimeter #2 <span>0,60</span></button></div></div><div class="rack__row"><div class="rack__label"><strong>Baris 3</strong><span>30 cm ke reader atas</span><span>20 cm ke reader bawah</span></div><div class="rack__shelf"><button type="button" class="rack__chip" style="left: 25%;" aria-label="Obeng plus #1, posisi 0,25">Obeng plus #1 <span>0,25</span></button><button type="button" class="rack__chip" style="left: 70%;" aria-label="Obeng plus #3, posisi 0,70">Obeng plus #3 <span>0,70</span></button></div></div><div class="rack__row"><div class="rack__label"><strong>Baris 4</strong><span>40 cm ke reader atas</span><span>10 cm ke reader bawah</span></div><div class="rack__shelf"><button type="button" class="rack__chip" style="left: 30%;" aria-label="Solder #1, posisi 0,30">Solder #1 <span>0,30</span></button><button type="button" class="rack__chip" style="left: 75%;" aria-label="Kunci L set #1, posisi 0,75">Kunci L set #1 <span>0,75</span></button></div></div></div>
+            <div class="rack__scale"><span></span><div><span>0</span><span>0,25</span><span>0,5</span><span>0,75</span><span>1</span></div></div>
+            <div class="rack__reader">Reader A · bawah</div>
+        </div>
+    </div>
+</section>
+
+<section class="section" aria-labelledby="alat-h">
+    <div class="section-head">
+        <h2 id="alat-h">Daftar alat</h2>
+        <div class="toolbar">
+            <button type="button" class="btn btn--secondary btn--sm" id="all-on">Centang semua</button>
+            <button type="button" class="btn btn--secondary btn--sm" id="all-off">Kosongkan semua</button>
+            <div class="field"><label class="field__label" for="tool-search">Cari</label><input class="input input--sm" id="tool-search" type="search" placeholder="nama alat atau EPC"></div>
+        </div>
+    </div>
+    <div class="table-scroll">
+        <table class="table table--compact"><thead><tr>
+            <th scope="col">Di rak</th><th scope="col">Alat</th><th scope="col">Baris</th><th scope="col">Posisi</th><th scope="col">EPC</th>
+            <th scope="col" class="num">Terlihat reader A</th><th scope="col" class="num">Terlihat reader B</th><th scope="col" class="num">Terakhir terlihat</th>
+        </tr></thead><tbody id="tools-body"><tr><td><input type="checkbox" aria-label="Di rak: Jangka sorong #1"></td><td><strong>Jangka sorong #1</strong></td><td><div class="rows-pick" role="radiogroup" aria-label="Baris untuk Jangka sorong #1"><button type="button" role="radio" aria-checked="true">1</button><button type="button" role="radio" aria-checked="false">2</button><button type="button" role="radio" aria-checked="false">3</button><button type="button" role="radio" aria-checked="false">4</button></div></td><td class="num">–</td><td><code>E28068940000501234AB0011</code></td><td class="num">0</td><td class="num">0</td><td class="num">belum pernah</td></tr><tr><td><input type="checkbox" aria-label="Di rak: Tang potong #2"></td><td><strong>Tang potong #2</strong></td><td><div class="rows-pick" role="radiogroup" aria-label="Baris untuk Tang potong #2"><button type="button" role="radio" aria-checked="true">1</button><button type="button" role="radio" aria-checked="false">2</button><button type="button" role="radio" aria-checked="false">3</button><button type="button" role="radio" aria-checked="false">4</button></div></td><td class="num">–</td><td><code>E28068940000501234AB0022</code></td><td class="num">0</td><td class="num">0</td><td class="num">belum pernah</td></tr><tr><td><input type="checkbox" aria-label="Di rak: Multimeter #1" checked="checked"></td><td><strong>Multimeter #1</strong></td><td><div class="rows-pick" role="radiogroup" aria-label="Baris untuk Multimeter #1"><button type="button" role="radio" aria-checked="false">1</button><button type="button" role="radio" aria-checked="true">2</button><button type="button" role="radio" aria-checked="false">3</button><button type="button" role="radio" aria-checked="false">4</button></div></td><td class="num">0,15</td><td><code>E28068940000501234AB0031</code></td><td class="num">1.204</td><td class="num">312</td><td class="num">0,4 s</td></tr><tr><td><input type="checkbox" aria-label="Di rak: Multimeter #2" checked="checked"></td><td><strong>Multimeter #2</strong></td><td><div class="rows-pick" role="radiogroup" aria-label="Baris untuk Multimeter #2"><button type="button" role="radio" aria-checked="false">1</button><button type="button" role="radio" aria-checked="true">2</button><button type="button" role="radio" aria-checked="false">3</button><button type="button" role="radio" aria-checked="false">4</button></div></td><td class="num">0,60</td><td><code>E28068940000501234AB0032</code></td><td class="num">0</td><td class="num">0</td><td class="num">belum pernah</td></tr><tr><td><input type="checkbox" aria-label="Di rak: Obeng plus #1" checked="checked"></td><td><strong>Obeng plus #1</strong></td><td><div class="rows-pick" role="radiogroup" aria-label="Baris untuk Obeng plus #1"><button type="button" role="radio" aria-checked="false">1</button><button type="button" role="radio" aria-checked="false">2</button><button type="button" role="radio" aria-checked="true">3</button><button type="button" role="radio" aria-checked="false">4</button></div></td><td class="num">0,25</td><td><code>E28068940000501234AB0041</code></td><td class="num">988</td><td class="num">1.150</td><td class="num">0,2 s</td></tr><tr><td><input type="checkbox" aria-label="Di rak: Obeng plus #3" checked="checked"></td><td><strong>Obeng plus #3</strong></td><td><div class="rows-pick" role="radiogroup" aria-label="Baris untuk Obeng plus #3"><button type="button" role="radio" aria-checked="false">1</button><button type="button" role="radio" aria-checked="false">2</button><button type="button" role="radio" aria-checked="true">3</button><button type="button" role="radio" aria-checked="false">4</button></div></td><td class="num">0,70</td><td><code>E28068940000501234AB0043</code></td><td class="num">1.020</td><td class="num">1.098</td><td class="num">0,3 s</td></tr><tr><td><input type="checkbox" aria-label="Di rak: Solder #1" checked="checked"></td><td><strong>Solder #1</strong></td><td><div class="rows-pick" role="radiogroup" aria-label="Baris untuk Solder #1"><button type="button" role="radio" aria-checked="false">1</button><button type="button" role="radio" aria-checked="false">2</button><button type="button" role="radio" aria-checked="false">3</button><button type="button" role="radio" aria-checked="true">4</button></div></td><td class="num">0,30</td><td><code>E28068940000501234AB0051</code></td><td class="num">245</td><td class="num">1.310</td><td class="num">0,6 s</td></tr><tr><td><input type="checkbox" aria-label="Di rak: Kunci L set #1" checked="checked"></td><td><strong>Kunci L set #1</strong></td><td><div class="rows-pick" role="radiogroup" aria-label="Baris untuk Kunci L set #1"><button type="button" role="radio" aria-checked="false">1</button><button type="button" role="radio" aria-checked="false">2</button><button type="button" role="radio" aria-checked="false">3</button><button type="button" role="radio" aria-checked="true">4</button></div></td><td class="num">0,75</td><td><code>E28068940000501234AB0061</code></td><td class="num">190</td><td class="num">1.276</td><td class="num">0,5 s</td></tr></tbody></table>
+    </div>
+</section>
+
+<section class="section" aria-labelledby="kejadian-h">
+    <h2 id="kejadian-h">Penanda kejadian</h2>
+    <form class="toolbar" id="event-form" autocomplete="off">
+        <div class="field field--grow"><label class="field__label" for="event-text">Apa yang terjadi sekarang</label>
+            <input class="input" id="event-text" maxlength="200" placeholder="mis. orang berdiri di depan rak bawah"></div>
+        <button type="submit" class="btn btn--primary">Catat sekarang</button>
+    </form>
+    <ul class="rec-events" id="event-list"></ul>
+</section>
+
+<div class="rec-details">
+    <details>
+        <summary>Metadata reader dan app</summary>
+        <p class="field__hint">Dibaca saat rekaman mulai dan tiap reader reconnect (balasan 0x21).</p>
+        <div class="table-scroll"><table class="table table--compact"><thead><tr>
+            <th scope="col">Reader</th><th scope="col">Port</th><th scope="col">Firmware</th><th scope="col">Tipe</th><th scope="col">Protokol</th><th scope="col" class="num">Daya</th><th scope="col">Band (min–max)</th><th scope="col" class="num">Scan time</th>
+        </tr></thead><tbody id="meta-body"></tbody></table></div>
+        <dl class="rec-dl">
+            <div><dt>Mode scan</dt><dd>Simultan, satu thread per reader</dd></div>
+            <div><dt>Command inventory</dt><dd>0x01 (Answer Mode)</dd></div>
+            <div><dt>Jam</dt><dd>monotonic + UTC per baris</dd></div>
+            <div><dt>Versi app dan config</dt><dd>di baris header file</dd></div>
+        </dl>
+    </details>
+    <details>
+        <summary>Hitungan putaran</summary>
+        <div class="table-scroll"><table class="table table--compact"><thead><tr>
+            <th scope="col">Reader</th><th scope="col" class="num">Total</th><th scope="col" class="num">0x01 selesai</th><th scope="col" class="num">0x02 waktu habis</th><th scope="col" class="num">0x03 berlanjut</th><th scope="col" class="num">0x04 buffer penuh</th><th scope="col" class="num">0xFB tanpa tag</th><th scope="col" class="num">Lainnya</th><th scope="col" class="num">Tanpa balasan</th><th scope="col" class="num">Reconnect</th>
+        </tr></thead><tbody id="counts-body"></tbody></table></div>
+        <p class="field__hint" id="unregistered"></p>
+    </details>
+    <details>
+        <summary>Baris terakhir di file</summary>
+        <pre class="rec-tail" id="tail"></pre>
+    </details>
+    <details>
+        <summary>Isi file (JSONL)</summary>
+        <div class="table-scroll"><table class="table table--compact"><thead><tr><th scope="col">Baris</th><th scope="col">Kapan</th><th scope="col">Isi</th></tr></thead><tbody>
+            <tr><td><code>header</code></td><td>sekali, di awal</td><td class="rec-wrap">label, catatan, lebar rak, jarak antar baris, alat yang dicentang + baris + posisi 0–1, EPC → alat, metadata reader dan app, config aktif</td></tr>
+            <tr><td><code>round</code></td><td>tiap putaran tiap reader</td><td class="rec-wrap">t0/t1 monotonic, UTC, reader, status mentah, EPC terbaca (hanya alat terdaftar)</td></tr>
+            <tr><td><code>reader</code></td><td>tiap reconnect / info baru</td><td class="rec-wrap">balasan 0x21, port</td></tr>
+            <tr><td><code>event</code></td><td>penanda kejadian, perubahan label / centang / baris / posisi</td><td class="rec-wrap">waktu, teks atau perubahan</td></tr>
+            <tr><td><code>footer</code></td><td>sekali, saat berhenti</td><td class="rec-wrap">waktu selesai, jumlah baris, alasan berhenti</td></tr>
+        </tbody></table></div>
+    </details>
+</div>
+
+<section class="section" aria-labelledby="arsip-h">
+    <h2 id="arsip-h">Sesi tersimpan</h2>
+    <div class="table-scroll"><table class="table table--compact"><thead><tr>
+        <th scope="col">File</th><th scope="col">Label</th><th scope="col">Mulai (WIB)</th><th scope="col" class="num">Durasi</th><th scope="col" class="num">Baris</th><th scope="col" class="num">Ukuran</th><th scope="col">Berhenti karena</th><th scope="col"><span class="visually-hidden">Aksi</span></th>
+    </tr></thead><tbody id="sessions-body"><tr><td>uhf_20261128_101502.jsonl</td><td>rak penuh, tanpa orang</td><td>28 Nov 10.15</td><td class="num">00:30:00</td><td class="num">36.412</td><td class="num">18,4 MB</td><td>Stop</td><td><a href="#" download="uhf_20261128_101502.jsonl">Unduh</a></td></tr><tr><td>uhf_20261127_143010.jsonl</td><td>orang di depan rak bawah</td><td>27 Nov 14.30</td><td class="num">00:12:41</td><td class="num">15.380</td><td class="num">7,6 MB</td><td>Stop</td><td><a href="#" download="uhf_20261127_143010.jsonl">Unduh</a></td></tr><tr><td>uhf_20261126_090005.jsonl</td><td>—</td><td>26 Nov 09.00</td><td class="num">00:04:12</td><td class="num">5.090</td><td class="num">2,5 MB</td><td>terhenti (restart)</td><td><a href="#" download="uhf_20261126_090005.jsonl">Unduh</a></td></tr></tbody></table></div>
+</section>
+
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":768}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

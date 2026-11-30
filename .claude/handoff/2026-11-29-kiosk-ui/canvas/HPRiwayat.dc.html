@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>HP · Riwayat</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/d4e2939cc3c033f75e54c16c62f1dc85">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#005aab}a:hover{color:#003f7a}
+</style>
+</helmet>
+<div class="app"><header class="topbar topbar--admin ptop"><span class="ptop__left"><span class="brandbar__logos"><img src="/_blob/58fd655799cd713a49a361742b66ed29" alt="Institut Teknologi Bandung"><span class="kbrand__rule" aria-hidden="true"></span><img src="/_blob/8f721171e2ef0f87ce3a3da17eb1be03" alt="Teknik Fisika ITB"></span></span><span class="ptop__title">Riwayat</span><span class="ptop__right"><a class="ptop__action" href="#" aria-label="Ekspor riwayat">Ekspor</a></span></header><nav class="site-nav site-nav--4" aria-label="Menu admin"><ul><li><a href="#"><svg class="tab__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5"></path></svg><span>Ringkasan</span></a></li><li><a href="#"><svg class="tab__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg><span>Alat</span></a></li><li><a href="#"><svg class="tab__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"></path></svg><span>Mahasiswa</span></a></li><li class="site-nav__lainnya"><a href="#" aria-current="page" aria-haspopup="dialog"><svg class="tab__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"></path></svg><span>Lainnya</span></a></li></ul></nav><div id="banners"></div><main class="app-main"><div class="page page--admin" data-tab-root="">
+<div class="page-head">
+    <div>
+        <h1>Riwayat Peminjaman</h1>
+        <p>Rekap peminjaman alat per periode. Unduh sebagai CSV atau Excel, atau kirim lewat email.</p>
+    </div>
+    
+</div>
+
+<div class="seg" role="tablist"><button type="button" role="tab" id="tab-0" aria-controls="pane-0" aria-selected="true" tabindex="0"><span>Riwayat</span><span class="seg__n num"> (2026)</span></button><button type="button" role="tab" id="tab-1" aria-controls="pane-1" aria-selected="false" tabindex="-1"><span>Email pengingat</span><span class="seg__n num"></span></button></div><button type="button" class="sheet-open" aria-haspopup="dialog" data-pane="Riwayat" data-pane-count="history-count" id="pane-0">Filter · 31/10/26 – 29/11/26</button><!--sheet--><form class="toolbar history-filter" id="filter-form" novalidate="" data-sheet="" role="tabpanel" aria-labelledby="tab-0">
+    <div class="field">
+        <label class="field__label" for="start-date">Dari</label>
+        <input class="input input--sm" id="start-date" type="date" value="2026-10-31">
+    </div>
+    <div class="field">
+        <label class="field__label" for="end-date">Sampai</label>
+        <input class="input input--sm" id="end-date" type="date" value="2026-11-29">
+    </div>
+    <button type="submit" class="btn btn--secondary btn--sm">Terapkan</button>
+    <div class="quick-ranges" role="group" aria-label="Periode cepat">
+        <button type="button" class="linkbtn" data-range="7">7 hari</button>
+        <button type="button" class="linkbtn" data-range="30">30 hari</button>
+        <button type="button" class="linkbtn" data-range="365">1 tahun</button>
+        <button type="button" class="linkbtn" data-range="all">Semua</button>
+    </div>
+    <span class="section-head__meta history-count num" id="history-count">6 peminjaman · 31 Okt – 29 Nov 2026</span>
+</form>
+
+<div class="table-scroll" tabindex="0" role="tabpanel" aria-label="Riwayat Peminjaman. Geser ke samping untuk melihat seluruh kolom." aria-labelledby="tab-0"><table data-page-size="15" class="table history-table">
+    <thead>
+        <tr>
+            <th scope="col">Dipinjam</th>
+            <th scope="col">Mahasiswa</th>
+            <th scope="col">Alat</th>
+            <th scope="col">Batas kembali</th>
+            <th scope="col">Kembali</th>
+            <th scope="col">Status</th>
+        </tr>
+    </thead>
+    <tbody id="history-body">
+        <tr><td class="num" data-label="Dipinjam">29 Nov 2026, 16.00</td><td data-label="Mahasiswa"><span>Siti Rahmawati</span><span class="sub num">13322007</span></td><td data-label="Alat"><strong>Jangka sorong #1</strong></td><td class="num" data-label="Batas kembali">30 Nov 2026, 16.00</td><td class="num" data-label="Kembali">-</td><td data-label="Status"><span class="status">Dipinjam</span></td></tr><tr><td class="num" data-label="Dipinjam">28 Nov 2026, 10.15</td><td data-label="Mahasiswa"><span>Ahmad Fauzi</span><span class="sub num">13321045</span></td><td data-label="Alat"><strong>Obeng plus #3</strong></td><td class="num" data-label="Batas kembali">29 Nov 2026, 10.15</td><td class="num" data-label="Kembali">29 Nov 2026, 11.20</td><td data-label="Status"><span class="status status--muted">Dikembalikan</span><span class="sub status status--warn">belum diverifikasi</span></td></tr><tr><td class="num" data-label="Dipinjam">27 Nov 2026, 12.00</td><td data-label="Mahasiswa"><span>Dimas Pratama</span><span class="sub num">13323110</span></td><td data-label="Alat"><strong>Tang potong #2</strong></td><td class="num status status--warn" data-label="Batas kembali">28 Nov 2026, 12.00</td><td class="num" data-label="Kembali">-</td><td data-label="Status"><span class="status status--warn">Terlambat</span></td></tr><tr><td class="num" data-label="Dipinjam">26 Nov 2026, 09.40</td><td data-label="Mahasiswa"><span>Nadia Putri</span><span class="sub num">13324058</span></td><td data-label="Alat"><strong>Solder #1</strong></td><td class="num" data-label="Batas kembali">27 Nov 2026, 09.40</td><td class="num" data-label="Kembali">26 Nov 2026, 15.05</td><td data-label="Status"><span class="status status--muted">Dikembalikan</span></td></tr><tr><td class="num" data-label="Dipinjam">25 Nov 2026, 13.30</td><td data-label="Mahasiswa"><span>Dimas Pratama</span><span class="sub num">13323110</span></td><td data-label="Alat"><strong>Multimeter #1</strong></td><td class="num" data-label="Batas kembali">26 Nov 2026, 13.30</td><td class="num" data-label="Kembali">26 Nov 2026, 08.50</td><td data-label="Status"><span class="status status--muted">Dikembalikan</span><span class="sub">oleh Ahmad Fauzi</span></td></tr><tr><td class="num" data-label="Dipinjam">24 Nov 2026, 08.10</td><td data-label="Mahasiswa"><span>Siti Rahmawati</span><span class="sub num">13322007</span></td><td data-label="Alat"><strong>Kunci L set #1</strong></td><td class="num" data-label="Batas kembali">25 Nov 2026, 08.10</td><td class="num" data-label="Kembali">24 Nov 2026, 16.45</td><td data-label="Status"><span class="status status--muted">Dikembalikan</span></td></tr>
+    </tbody>
+</table></div><div class="pager" hidden="" role="tabpanel" aria-labelledby="tab-0"><span class="pager__info num">1–6 dari 6</span><span class="pager__buttons"><button type="button" class="btn btn--secondary btn--sm" disabled="">‹ Sebelumnya</button><button type="button" class="btn btn--secondary btn--sm" disabled="">Berikutnya ›</button></span></div>
+
+<section class="section is-pane-off" aria-labelledby="tab-1" data-pane="Email pengingat" id="pane-1" role="tabpanel">
+    <div class="section-head"><h2 id="emails-title">Email pengingat</h2><span class="section-head__meta">100 email terakhir · waktu WIB</span></div>
+    <p class="field__hint">Otomatis saat batas waktu tiba dan 1 hari setelahnya, ditambah peringatan yang dikirim admin.</p>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Email pengingat. Geser ke samping untuk melihat seluruh kolom."><table data-page-size="10" class="table"><thead><tr>
+        <th scope="col">Waktu</th><th scope="col">Jenis</th><th scope="col">Mahasiswa</th><th scope="col">Alat</th><th scope="col">Hasil</th>
+    </tr></thead><tbody id="emails-body"><tr><td class="num" data-label="Waktu">29 Nov 2026, 12.00</td><td data-label="Jenis">Terlambat</td><td data-label="Mahasiswa"><span>Dimas Pratama</span><span class="sub">13323110@mahasiswa.itb.ac.id</span></td><td data-label="Alat">Tang potong #2</td><td data-label="Hasil"><span class="status status--brand">Terkirim</span></td></tr><tr><td class="num" data-label="Waktu">28 Nov 2026, 12.00</td><td data-label="Jenis">Batas waktu</td><td data-label="Mahasiswa"><span>Dimas Pratama</span><span class="sub">13323110@mahasiswa.itb.ac.id</span></td><td data-label="Alat">Tang potong #2</td><td data-label="Hasil"><span class="status status--brand">Terkirim</span></td></tr><tr><td class="num" data-label="Waktu">27 Nov 2026, 09.40</td><td data-label="Jenis">Batas waktu</td><td data-label="Mahasiswa"><span>Nadia Putri</span><span class="sub">13324058@mahasiswa.itb.ac.id</span></td><td data-label="Alat">Solder #1</td><td data-label="Hasil"><span class="status status--danger">Gagal</span></td></tr><tr><td class="num" data-label="Waktu">25 Nov 2026, 14.02</td><td data-label="Jenis">Manual admin</td><td data-label="Mahasiswa"><span>Dimas Pratama</span><span class="sub">13323110@mahasiswa.itb.ac.id</span></td><td data-label="Alat">Multimeter #1</td><td data-label="Hasil"><span class="status status--brand">Terkirim</span></td></tr></tbody></table></div><div class="pager" hidden=""><span class="pager__info num">1–4 dari 4</span><span class="pager__buttons"><button type="button" class="btn btn--secondary btn--sm" disabled="">‹ Sebelumnya</button><button type="button" class="btn btn--secondary btn--sm" disabled="">Berikutnya ›</button></span></div>
+</section>
+
+</div>
+</main></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

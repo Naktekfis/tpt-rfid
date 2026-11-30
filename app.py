@@ -35,7 +35,6 @@ from config import get_config
 from utils import (
     DatabaseHandler,
     db,
-    validate_nim,
     sanitize_input,
     validate_record_id,
     create_rfid_reader,
@@ -57,6 +56,7 @@ from utils.tool_presence import ToolPresenceService
 from utils.experiment_mode import ExperimentMode
 from utils.security import SecurityService
 from utils.loan_reminders import LoanReminderService, log_email
+from utils import roster
 
 # Configure logging
 logging.basicConfig(
@@ -348,8 +348,13 @@ app.register_blueprint(
         camera,
         admin_required,
         app.config["ALLOWED_EXTENSIONS"],
+        card_policy,
     )
 )
+
+from routes.roster_routes import create_roster_blueprint  # noqa: E402
+
+app.register_blueprint(create_roster_blueprint(database, admin_required))
 
 
 def _serialize_borrow_timestamps(tools_data):
@@ -370,8 +375,11 @@ def _serialize_borrow_timestamps(tools_data):
 
 @app.context_processor
 def inject_cv_availability():
-    """Make CV_BENCHMARK_AVAILABLE available in all templates"""
-    return {"cv_benchmark_available": CV_BENCHMARK_AVAILABLE}
+    """CV_BENCHMARK_AVAILABLE, and on_kiosk (the kiosk screen, not a remote PC/phone)."""
+    return {
+        "cv_benchmark_available": CV_BENCHMARK_AVAILABLE,
+        "on_kiosk": is_kiosk_request(request),
+    }
 
 
 # ==================== Page Routes ====================
@@ -386,18 +394,20 @@ def index():
 @app.route("/register")
 @app.route("/daftar")
 def register():
-    """NFC self-registration at the kiosk: the KTM flow only, no admin options."""
+    """Registration is admin-only (2026-11-29): old links go to the admin page or the kiosk."""
+    if not session.get("admin_logged_in"):
+        return redirect(url_for("kiosk_page"))
     raw = request.args.get("student_id", "")
-    if session.get("admin_logged_in") and raw.isdigit():  # old bind links
+    if raw.isdigit():  # old bind links
         return redirect(url_for("admin_register", student_id=raw))
-    return render_template("register.html", enroll_student=None, admin_mode=False)
+    return redirect(url_for("admin_register"))
 
 
 @app.route("/admin/register")
 @admin_required
 def admin_register():
-    """Admin registration: a new student or a card for an unbound one, with an
-    optional card exception (refused KTM, or another card tied to the NIM)."""
+    """Admin registration: a new student from the roster (NIM, photo, card), or a
+    card for an unbound account. Card: KTM, or another card tied to the NIM."""
     enroll_student = None
     raw = request.args.get("student_id", "")
     if raw.isdigit():
@@ -405,7 +415,6 @@ def admin_register():
     return render_template(
         "register.html",
         enroll_student=enroll_student,
-        admin_mode=True,
         # Off the kiosk the photo comes from this device's camera, not the kiosk's.
         remote_photo=not is_kiosk_request(request),
     )
@@ -526,59 +535,50 @@ def check_rfid():
         return jsonify({"success": False, "error": "Failed to check RFID"}), 500
 
 
-@app.route("/api/register/nim")
-@limiter.limit("30 per minute")
-def api_register_nim():
-    """Whether a NIM is already registered (checked while the form is filled)."""
-    nim = sanitize_input(request.args.get("nim", ""))
-    taken = bool(validate_nim(nim) and database.get_student_by_nim(nim))
-    return jsonify(success=True, taken=taken)
-
-
 @app.route("/api/register", methods=["POST"])
+@admin_required
 @limiter.limit("10 per minute")
 def api_register():
-    """Register a student using a fresh server-side NFC capture."""
+    """Register a student from the roster with a fresh server-side NFC capture.
+    Admin only; name from the roster, email from the NIM, no phone number."""
     try:
-        # Get form data
-        name = sanitize_input(request.form.get("name", ""))
         nim = sanitize_input(request.form.get("nim", ""))
-        email = sanitize_input(request.form.get("email", ""))
-        phone = sanitize_input(request.form.get("phone", ""))
         nfc_token = request.form.get("nfc_token", "")
-        # Card exception made in the same submit: admins only, never the kiosk.
+        # "" = KTM; "other" = no KTM, another card tied to this NIM.
         card_exception = request.form.get("card_exception", "")
         if card_exception:
-            if not session.get("admin_logged_in"):
-                return jsonify(success=False, error="Unauthorized"), 403
-            if card_exception not in ("ktm", "other"):
+            if card_exception != "other":
                 return jsonify(success=False, error="Jenis kartu tidak valid"), 400
             if not card_policy.can_hash:
                 return jsonify(success=False, error=PEPPER_MISSING), 409
 
-        # Validate required fields
-        if not all([name, nim, email, phone]):
-            return jsonify({"success": False, "error": "Semua field harus diisi"}), 400
-
-        # Validate NIM format
-        if not validate_nim(nim):
-            return jsonify({"success": False, "error": "Format NIM tidak valid"}), 400
-
-        # Check if NIM already exists
-        existing_student = database.get_student_by_nim(nim)
-        if existing_student:
+        if not roster.valid_nim(nim):
+            return jsonify(
+                success=False, error="NIM harus 8 digit angka dan diawali 133"
+            ), 400
+        name = roster.name_for(nim)
+        if name is None:
+            return jsonify(
+                success=False, error=f"NIM {nim} belum ada di Daftar NIM"
+            ), 400
+        if database.get_student_by_nim(nim):
             return jsonify({"success": False, "error": "NIM sudah terdaftar"}), 400
 
-        student_data = {"name": name, "nim": nim, "email": email, "phone": phone}
+        student_data = {
+            "name": name,
+            "nim": nim,
+            "email": roster.student_email(nim),
+            "phone": "",
+        }
 
         # Face photo taken on the server by the guided capture (a student can
         # never upload one); required whenever the kiosk camera can take it.
         photo_jpeg = None
         photo_token = request.form.get("photo_token", "")
         # A remote admin uploads it from its own camera (same token); for them
-        # the photo is optional (user decision 2026-11-24: a device without a
-        # usable camera must still be able to register).
-        remote_admin = session.get("admin_logged_in") and not is_kiosk_request(request)
+        # the server cannot tell a phone from a PC, so the phone's "required"
+        # is checked in the browser (user decision 2026-11-29: optional on PC).
+        remote_admin = not is_kiosk_request(request)
         needs_photo = photo_capture.available and not remote_admin
         if needs_photo or (photo_token and remote_admin):
             # Peek now, consume only after the account exists, so a failed

@@ -14,7 +14,7 @@
 </head>
 
 <body>
-    <div class="app">
+    <div class="app{% block app_class %}{% endblock %}">
         {# Pages with their own top bar (the kiosk) override this block. #}
         {% block header %}
         <header class="app-header">

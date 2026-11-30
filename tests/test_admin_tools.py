@@ -197,7 +197,7 @@ def test_students_list_has_face_flag(admin, database, student):
 
 def test_monitor_destinations_are_separate(admin):
     menu = admin.get("/admin").get_data(as_text=True)
-    assert "Monitor Alat" in menu and "Monitor Mahasiswa" in menu
+    assert "Alat di rak" in menu and "Daftar mahasiswa" in menu  # header dropdowns
     assert "/admin/students" in menu and "/admin/security" in menu
     tools_page = admin.get("/admin/monitor").get_data(as_text=True)
     assert 'id="loans-body"' in tools_page

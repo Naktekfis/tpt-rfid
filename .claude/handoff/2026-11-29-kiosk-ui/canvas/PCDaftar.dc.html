@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>PC · Daftar mahasiswa</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/d4e2939cc3c033f75e54c16c62f1dc85">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#005aab}a:hover{color:#003f7a}
+</style>
+</helmet>
+<div class="app" style="width: 1440px;"><dc-import name="KioskHeader" page="Daftar mahasiswa" hint-size="1440px,72px"></dc-import><div id="banners"></div><main class="app-main"><div class="page page--admin">
+    <section class="reg-step">
+        <form class="form reg-form" autocomplete="off" novalidate>
+            <div class="page-head">
+                <div><h1>Daftar mahasiswa</h1><p>Ketik NIM, lalu tempelkan kartu di kiosk. Foto boleh dilewati.</p></div>
+                <fieldset class="card-kind">
+                    <legend class="field__label">Kartu</legend>
+                    <label class="card-kind__opt"><input type="radio" name="card_kind" value="" checked="checked"><span><strong>Punya KTM</strong><small>Tempel KTM ke pembaca</small></span></label>
+                    <label class="card-kind__opt"><input type="radio" name="card_kind" value="other"><span><strong>Tidak punya KTM</strong><small>Kartu NFC lain</small></span></label>
+                </fieldset>
+            </div>
+            <div class="reg-grid reg-grid--steps">
+                <div class="reg-col">
+                    <h2 class="reg-step__title is-done"><span class="reg-step__no"><span>1</span></span> NIM</h2>
+                    <div class="field">
+                        <label class="field__label" for="nim">NIM mahasiswa</label>
+                        <div class="keypad-anchor">
+                            <input class="input input--nim" id="nim" name="nim" type="text" inputmode="numeric" maxlength="8" value="13321045" aria-describedby="nim-hint nim-match">
+                            
+                        </div>
+                        <span class="field__hint" id="nim-hint">8 digit, diawali 133.</span>
+                    </div>
+                    <div id="nim-match" role="status" aria-live="polite">
+                        
+                            <div class="nim-match"><strong>Ahmad Fauzi</strong><span class="sub num">13321045@mahasiswa.itb.ac.id</span></div>
+                        
+                        
+                        
+                    </div>
+                </div>
+                <div class="reg-col reg-photo">
+                    <h2 class="reg-step__title is-next"><span class="reg-step__no"><span>2</span></span> Foto wajah <span class="reg-step__req">opsional</span></h2>
+                    <div class="reg-photo__row">
+                        <div class="reg-photo__frame">
+                            
+                            <span class="reg-photo__empty" aria-hidden="true">Belum ada foto</span>
+                        </div>
+                        <div class="reg-photo__side">
+                            <p class="reg-photo__instruction" role="status">Perangkat ini tidak punya kamera. Foto boleh dilewati.</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="reg-col reg-card">
+                    <h2 class="reg-step__title {{cardStep}}"><span class="reg-step__no"><span>3</span></span> <span>KTM</span></h2>
+                    <p role="status">Tekan Baca KTM, lalu minta mahasiswa menempelkan KTM ke pembaca di kiosk.</p><div class="form__actions"><button type="button" class="btn btn--secondary">Baca KTM</button></div>
+                    <div class="reg-submit">
+                        <p class="form-error" role="alert"></p>
+                        <div class="form__actions">
+                            <button type="button" class="btn btn--primary btn--lg" disabled="disabled">Daftar</button>
+                            <a href="#">Batal</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </section>
+</div>
+</main></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

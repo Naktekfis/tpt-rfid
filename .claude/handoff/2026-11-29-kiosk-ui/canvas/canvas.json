@@ -1,0 +1,498 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "HPAlat.dc.html": {
+      "h": 844,
+      "page": "porting",
+      "title": "HP · Alat (segmen Alarm)",
+      "w": 390,
+      "x": 1880,
+      "y": 1920
+    },
+    "HPAlatDaftar.dc.html": {
+      "h": 844,
+      "page": "porting",
+      "title": "HP · Alat (segmen Alat)",
+      "w": 390,
+      "x": 2350,
+      "y": 1920
+    },
+    "HPDaftar.dc.html": {
+      "h": 893,
+      "page": "porting",
+      "title": "HP · Daftar mahasiswa (tanpa tab bar, tombol Daftar di bawah)",
+      "w": 390,
+      "x": 470,
+      "y": 1920
+    },
+    "HPKeamanan.dc.html": {
+      "h": 844,
+      "page": "porting",
+      "title": "HP · Keamanan",
+      "w": 390,
+      "x": 3760,
+      "y": 1920
+    },
+    "HPLainnya.dc.html": {
+      "h": 844,
+      "page": "porting",
+      "title": "HP · Lainnya (lembar dari bawah)",
+      "w": 390,
+      "x": 1410,
+      "y": 1920
+    },
+    "HPLogin.dc.html": {
+      "h": 844,
+      "page": "porting",
+      "title": "HP · Login (PIN saja)",
+      "w": 390,
+      "x": 4700,
+      "y": 1920
+    },
+    "HPMahasiswa.dc.html": {
+      "h": 844,
+      "page": "porting",
+      "title": "HP · Mahasiswa (+ Daftar di bar)",
+      "w": 390,
+      "x": 0,
+      "y": 1920
+    },
+    "HPRingkasan.dc.html": {
+      "h": 844,
+      "page": "porting",
+      "title": "HP · Ringkasan",
+      "w": 390,
+      "x": 940,
+      "y": 1920
+    },
+    "HPRiwayat.dc.html": {
+      "h": 934,
+      "page": "porting",
+      "title": "HP · Riwayat (Ekspor di bar)",
+      "w": 390,
+      "x": 3290,
+      "y": 1920
+    },
+    "KioskAlarm.dc.html": {
+      "h": 768,
+      "page": "kiosk",
+      "title": "Alarm: alat diambil tanpa KTM",
+      "w": 1360,
+      "x": 7200,
+      "y": 6410
+    },
+    "KioskAlat.dc.html": {
+      "h": 1200,
+      "page": "kiosk",
+      "title": "Alat di rak (halaman digulir)",
+      "w": 1360,
+      "x": 2880,
+      "y": 3500
+    },
+    "KioskDaftarKeypad.dc.html": {
+      "h": 768,
+      "page": "kiosk",
+      "title": "Daftar · NIM dipencet",
+      "w": 1360,
+      "x": 1440,
+      "y": 1128
+    },
+    "KioskDitutup.dc.html": {
+      "h": 768,
+      "page": "kiosk",
+      "title": "Peminjaman ditutup (mode eksperimen)",
+      "w": 1360,
+      "x": 5760,
+      "y": 6410
+    },
+    "KioskHeader.dc.html": {
+      "h": 360,
+      "is_interactive": true,
+      "page": "kiosk",
+      "title": "Komponen · Header (satu dropdown terbuka)",
+      "w": 1360,
+      "x": 0,
+      "y": 4388
+    },
+    "KioskHome.dc.html": {
+      "h": 768,
+      "is_interactive": true,
+      "page": "kiosk",
+      "title": "Home (siaga) · ketuk alat untuk detail",
+      "w": 1360,
+      "x": 0,
+      "y": 6410
+    },
+    "KioskHomeDetail.dc.html": {
+      "h": 768,
+      "page": "kiosk",
+      "title": "Home · alat diketuk (detail unit)",
+      "w": 1360,
+      "x": 4320,
+      "y": 6410
+    },
+    "KioskKeamanan.dc.html": {
+      "h": 1210,
+      "page": "kiosk",
+      "title": "Keamanan (halaman digulir)",
+      "w": 1360,
+      "x": 5760,
+      "y": 3500
+    },
+    "KioskLogin.dc.html": {
+      "h": 768,
+      "is_interactive": true,
+      "page": "kiosk",
+      "title": "Login · awal",
+      "w": 1360,
+      "x": 0,
+      "y": 0
+    },
+    "KioskLoginFace.dc.html": {
+      "h": 768,
+      "page": "kiosk",
+      "title": "Login · masuk dengan wajah",
+      "w": 1360,
+      "x": 2880,
+      "y": 0
+    },
+    "KioskLoginPin.dc.html": {
+      "h": 768,
+      "page": "kiosk",
+      "title": "Login · PIN dipencet",
+      "w": 1360,
+      "x": 1440,
+      "y": 0
+    },
+    "KioskMahasiswa.dc.html": {
+      "h": 1110,
+      "is_interactive": true,
+      "page": "kiosk",
+      "title": "Mahasiswa + Daftar NIM (halaman digulir)",
+      "w": 1360,
+      "x": 1440,
+      "y": 3500
+    },
+    "KioskMenu.dc.html": {
+      "h": 768,
+      "page": "kiosk",
+      "title": "Daftar · Menu terbuka",
+      "w": 1360,
+      "x": 2880,
+      "y": 1128
+    },
+    "KioskRingkasan.dc.html": {
+      "h": 768,
+      "is_interactive": true,
+      "page": "kiosk",
+      "title": "Ringkasan (tujuan Kembali)",
+      "w": 1360,
+      "x": 0,
+      "y": 3500
+    },
+    "KioskRiwayat.dc.html": {
+      "h": 1150,
+      "page": "kiosk",
+      "title": "Riwayat (halaman digulir)",
+      "w": 1360,
+      "x": 4320,
+      "y": 3500
+    },
+    "KioskSelesai.dc.html": {
+      "h": 768,
+      "page": "kiosk",
+      "title": "Sesi selesai",
+      "w": 1360,
+      "x": 2880,
+      "y": 6410
+    },
+    "KioskSesi.dc.html": {
+      "h": 768,
+      "page": "kiosk",
+      "title": "Sesi KTM terbuka",
+      "w": 1360,
+      "x": 1440,
+      "y": 6410
+    },
+    "KioskTambah.dc.html": {
+      "h": 870,
+      "page": "kiosk",
+      "title": "Tambah alat (halaman digulir)",
+      "w": 1360,
+      "x": 7200,
+      "y": 3500
+    },
+    "KioskUHF.dc.html": {
+      "h": 2390,
+      "page": "kiosk",
+      "title": "Perekaman UHF (halaman digulir)",
+      "w": 1360,
+      "x": 8640,
+      "y": 3500
+    },
+    "KioskUnknown.dc.html": {
+      "h": 768,
+      "page": "kiosk",
+      "title": "Kartu belum terdaftar (juga untuk kartu tidak cocok)",
+      "w": 1360,
+      "x": 0,
+      "y": 2256
+    },
+    "Main.dc.html": {
+      "h": 768,
+      "is_interactive": true,
+      "page": "kiosk",
+      "title": "Daftar mahasiswa · awal",
+      "w": 1360,
+      "x": 0,
+      "y": 1128
+    },
+    "PCAlat.dc.html": {
+      "h": 1160,
+      "page": "porting",
+      "title": "PC · Alat di rak",
+      "w": 1440,
+      "x": 4560,
+      "y": 0
+    },
+    "PCDaftar.dc.html": {
+      "h": 900,
+      "page": "porting",
+      "title": "PC · Daftar mahasiswa (tanpa kamera: foto opsional)",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "PCKeamanan.dc.html": {
+      "h": 1050,
+      "page": "porting",
+      "title": "PC · Keamanan (daftar wajah hanya di kiosk)",
+      "w": 1440,
+      "x": 9120,
+      "y": 0
+    },
+    "PCLogin.dc.html": {
+      "h": 900,
+      "page": "porting",
+      "title": "PC · Login (PIN saja)",
+      "w": 1440,
+      "x": 12160,
+      "y": 0
+    },
+    "PCMahasiswa.dc.html": {
+      "h": 1080,
+      "page": "porting",
+      "title": "PC · Mahasiswa + Daftar NIM",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "PCRingkasan.dc.html": {
+      "h": 900,
+      "page": "porting",
+      "title": "PC · Ringkasan",
+      "w": 1440,
+      "x": 3040,
+      "y": 0
+    },
+    "PCRiwayat.dc.html": {
+      "h": 1110,
+      "page": "porting",
+      "title": "PC · Riwayat",
+      "w": 1440,
+      "x": 7600,
+      "y": 0
+    },
+    "PCTambah.dc.html": {
+      "h": 840,
+      "page": "porting",
+      "title": "PC · Tambah alat (reader USB di PC)",
+      "w": 1440,
+      "x": 6080,
+      "y": 0
+    },
+    "PCUHF.dc.html": {
+      "h": 2345,
+      "page": "porting",
+      "title": "PC · Perekaman UHF",
+      "w": 1440,
+      "x": 10640,
+      "y": 0
+    },
+    "HPRiwayatEkspor.dc.html": {
+      "x": 2820,
+      "y": 1920,
+      "w": 390,
+      "h": 844,
+      "page": "porting",
+      "title": "HP · Riwayat, lembar Ekspor"
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-11-29T15:00:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "page": "kiosk",
+    "view": "canvas"
+  },
+  "noteOrder": [
+    "row-kiosk",
+    "row-pc",
+    "row-hp",
+    "n-flow",
+    "n-nfc",
+    "n-edge",
+    "row-daftar",
+    "row-mhs",
+    "row-admin",
+    "row-mhs2"
+  ],
+  "notes": {
+    "n-edge": {
+      "fill": "gray",
+      "page": "kiosk",
+      "size": 24,
+      "text": "Edge case (dicatat, belum ditangani)\nMahasiswa luar TF (NIM bukan 133) belum bisa didaftarkan.\n\nMigrasi saat deploy: data mahasiswa lama dihapus, kartu pengecualian lama jadi Kartu lain, backup dulu, konfirmasi ulang.",
+      "w": 360,
+      "x": 1440,
+      "y": 2256
+    },
+    "n-flow": {
+      "fill": "blue",
+      "page": "kiosk",
+      "size": 24,
+      "text": "Alur baru\n1. Pak Indra unggah Daftar NIM (NIM + Nama).\n2. Login: wajah, atau PIN lewat keypad yang muncul saat kotak PIN diketuk.\n3. Daftar: ketuk NIM → keypad muncul → nama dari Daftar NIM.\n4. Foto wajib bila perangkat punya kamera (kiosk, HP). Opsional hanya di perangkat tanpa kamera (PC).\n5. Punya KTM / Tidak punya KTM → tempel kartu → Daftar.\n\nHeader: Alat ▾ / Mahasiswa ▾ / Lainnya ▾ (satu dropdown terbuka, ketuk di luar menutup). Kembali (ke Ringkasan) + Keluar merah di kanan atas.\nPinjaman 1 hari, email di H dan H+1.",
+      "w": 360,
+      "x": 4320,
+      "y": 0
+    },
+    "n-nfc": {
+      "fill": "orange",
+      "page": "kiosk",
+      "size": 24,
+      "text": "Kartu\n• Cek chip KTM asli saat daftar: dihapus (Tendik memeriksa langsung). Pilihan KTM ditolak ikut hilang.\n• Tidak punya KTM: kartu NFC lain, ditandai Kartu lain di Mahasiswa. Daftar Kartu pengecualian dihapus.\n• Kunci sidik chip saat pinjam: tetap (anti salin UID).\n• NIM wajib 133xxxxx dan ada di daftar.",
+      "w": 360,
+      "x": 4320,
+      "y": 760
+    },
+    "row-admin": {
+      "kind": "title1",
+      "maxW": 8000,
+      "page": "kiosk",
+      "text": "Halaman admin",
+      "w": 240,
+      "x": 0,
+      "y": 3240
+    },
+    "row-daftar": {
+      "kind": "title1",
+      "maxW": 4240,
+      "page": "kiosk",
+      "text": "Daftar mahasiswa",
+      "w": 240,
+      "x": 0,
+      "y": 868
+    },
+    "row-hp": {
+      "kind": "title1",
+      "maxW": 5090,
+      "page": "porting",
+      "text": "HP admin (390) · tab: Ringkasan, Alat, Mahasiswa, Lainnya (Tambah alat & Perekaman UHF disembunyikan)",
+      "w": 240,
+      "x": 0,
+      "y": 1660
+    },
+    "row-kiosk": {
+      "kind": "title1",
+      "maxW": 4240,
+      "page": "kiosk",
+      "text": "Login Tendik",
+      "w": 240,
+      "x": 0,
+      "y": -260
+    },
+    "row-mhs": {
+      "kind": "title1",
+      "maxW": 1360,
+      "page": "kiosk",
+      "text": "Layar mahasiswa",
+      "w": 240,
+      "x": 0,
+      "y": 1996
+    },
+    "row-mhs2": {
+      "kind": "title1",
+      "maxW": 8000,
+      "page": "kiosk",
+      "text": "Layar mahasiswa (semua keadaan)",
+      "w": 240,
+      "x": 0,
+      "y": 6150
+    },
+    "row-pc": {
+      "kind": "title1",
+      "maxW": 8000,
+      "page": "porting",
+      "text": "PC admin (1440)",
+      "w": 240,
+      "x": 0,
+      "y": -260
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "KioskLogin.dc.html",
+    "KioskLoginPin.dc.html",
+    "KioskLoginFace.dc.html",
+    "KioskDaftarKeypad.dc.html",
+    "KioskMenu.dc.html",
+    "KioskUnknown.dc.html",
+    "PCMahasiswa.dc.html",
+    "PCDaftar.dc.html",
+    "HPMahasiswa.dc.html",
+    "HPDaftar.dc.html",
+    "KioskRingkasan.dc.html",
+    "KioskMahasiswa.dc.html",
+    "KioskHeader.dc.html",
+    "KioskAlat.dc.html",
+    "KioskRiwayat.dc.html",
+    "KioskKeamanan.dc.html",
+    "KioskTambah.dc.html",
+    "KioskUHF.dc.html",
+    "KioskHome.dc.html",
+    "KioskSesi.dc.html",
+    "KioskSelesai.dc.html",
+    "KioskDitutup.dc.html",
+    "KioskAlarm.dc.html",
+    "KioskHomeDetail.dc.html",
+    "PCRingkasan.dc.html",
+    "HPRingkasan.dc.html",
+    "HPLainnya.dc.html",
+    "PCAlat.dc.html",
+    "PCTambah.dc.html",
+    "HPAlat.dc.html",
+    "HPAlatDaftar.dc.html",
+    "PCRiwayat.dc.html",
+    "PCKeamanan.dc.html",
+    "PCUHF.dc.html",
+    "HPRiwayat.dc.html",
+    "HPKeamanan.dc.html",
+    "PCLogin.dc.html",
+    "HPLogin.dc.html",
+    "HPRiwayatEkspor.dc.html"
+  ],
+  "pages": [
+    {
+      "id": "kiosk",
+      "name": "Kiosk (acuan)"
+    },
+    {
+      "id": "porting",
+      "name": "PC & HP admin"
+    }
+  ],
+  "title": "Daftar KTM lewat Tendik"
+}

@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>HP · Alat</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/d4e2939cc3c033f75e54c16c62f1dc85">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#005aab}a:hover{color:#003f7a}
+</style>
+</helmet>
+<div class="app"><header class="topbar topbar--admin ptop"><span class="ptop__left"><span class="brandbar__logos"><img src="/_blob/58fd655799cd713a49a361742b66ed29" alt="Institut Teknologi Bandung"><span class="kbrand__rule" aria-hidden="true"></span><img src="/_blob/8f721171e2ef0f87ce3a3da17eb1be03" alt="Teknik Fisika ITB"></span></span><span class="ptop__title">Alat</span><span class="ptop__right"></span></header><nav class="site-nav site-nav--4" aria-label="Menu admin"><ul><li><a href="#"><svg class="tab__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5"></path></svg><span>Ringkasan</span></a></li><li><a href="#" aria-current="page"><svg class="tab__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg><span>Alat</span></a></li><li><a href="#"><svg class="tab__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"></path></svg><span>Mahasiswa</span></a></li><li class="site-nav__lainnya"><a href="#" aria-haspopup="dialog"><svg class="tab__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"></path></svg><span>Lainnya</span></a></li></ul></nav><div id="banners"></div><main class="app-main"><div class="page page--admin" data-tab-root="">
+<div class="page-head">
+    <div>
+        <h1>Monitor Alat</h1>
+        <p>Status rak, pengembalian, peminjaman, dan pengelolaan alat.</p>
+    </div>
+    <div class="page-head__actions">
+        <span class="section-head__meta num" id="updated">Diperbarui 14.32</span>
+        
+    </div>
+</div>
+
+
+
+<div class="admin-queues">
+<div class="seg" role="tablist"><button type="button" role="tab" id="tab-0" aria-controls="pane-0" aria-selected="true" tabindex="0"><span>Alarm</span><span class="seg__n num"> (1)</span></button><button type="button" role="tab" id="tab-1" aria-controls="pane-1" aria-selected="false" tabindex="-1"><span>Belum verifikasi</span><span class="seg__n num"> (1)</span></button><button type="button" role="tab" id="tab-2" aria-controls="pane-2" aria-selected="false" tabindex="-1"><span>Alat</span><span class="seg__n num"> (8)</span></button></div><section class="section" aria-labelledby="tab-0" data-pane="Alarm" data-pane-count="alarms-count" id="pane-0" role="tabpanel">
+    <div class="section-head" id="alarms-head">
+        <h2 id="alarms-title">Alarm terbuka</h2>
+        <span class="section-head__meta" id="alarms-count">1 alarm</span>
+    </div>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Alarm terbuka. Geser ke samping untuk melihat seluruh kolom."><table data-page-size="5" class="table">
+        <thead>
+            <tr>
+                <th scope="col">Alat</th>
+                <th scope="col">Sejak</th>
+                <th scope="col"><span class="visually-hidden">Tindakan</span></th>
+            </tr>
+        </thead>
+        <tbody id="alarms-body">
+            <tr><td data-label="Alat"><strong>Multimeter #2</strong></td><td class="num" data-label="Sejak">29 Nov 2026, 13.58</td><td class="actions" data-label="Tindakan"><button type="button" class="btn btn--danger btn--sm">Matikan alarm</button></td></tr>
+        </tbody>
+    </table></div><div class="pager" hidden=""><span class="pager__info num">1–1 dari 1</span><span class="pager__buttons"><button type="button" class="btn btn--secondary btn--sm" disabled="">‹ Sebelumnya</button><button type="button" class="btn btn--secondary btn--sm" disabled="">Berikutnya ›</button></span></div>
+</section>
+
+<section class="section is-pane-off" aria-labelledby="tab-1" data-pane="Belum verifikasi" data-pane-count="unverified-count" id="pane-1" role="tabpanel">
+    <div class="section-head">
+        <h2 id="unverified-title">Dikembalikan, belum diverifikasi</h2>
+        <span class="section-head__meta" id="unverified-count">1 alat</span>
+    </div>
+    <p class="field__hint">Alat kembali ke rak tanpa sesi KTM. Periksa alatnya, lalu verifikasi.</p>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Dikembalikan, belum diverifikasi. Geser ke samping untuk melihat seluruh kolom."><table data-page-size="5" class="table">
+        <thead>
+            <tr>
+                <th scope="col">Alat</th>
+                <th scope="col">Peminjam</th>
+                <th scope="col">Kembali</th>
+                <th scope="col"><span class="visually-hidden">Tindakan</span></th>
+            </tr>
+        </thead>
+        <tbody id="unverified-body">
+            <tr><td data-label="Alat"><strong>Obeng plus #3</strong></td><td data-label="Peminjam">Ahmad Fauzi</td><td class="num" data-label="Kembali">29 Nov 2026, 11.20</td><td class="actions" data-label="Tindakan"><button type="button" class="btn btn--secondary btn--sm">Verifikasi</button></td></tr>
+        </tbody>
+    </table></div><div class="pager" hidden=""><span class="pager__info num">1–1 dari 1</span><span class="pager__buttons"><button type="button" class="btn btn--secondary btn--sm" disabled="">‹ Sebelumnya</button><button type="button" class="btn btn--secondary btn--sm" disabled="">Berikutnya ›</button></span></div>
+</section>
+
+</div>
+
+<section class="section is-pane-off" aria-labelledby="tab-2" data-pane="Alat" data-pane-count="loans-count" id="pane-2" role="tabpanel">
+    <div class="section-head">
+        <h2 id="loans-title">Alat dan peminjaman</h2>
+        <span class="section-head__meta" id="loans-count">2 dipinjam · 1 terlambat · 8 alat</span>
+    </div>
+    <div class="toolbar">
+        <div class="field field--grow">
+            <label class="field__label" for="loan-search">Cari</label>
+            <input class="input input--sm" id="loan-search" type="search" placeholder="Nama alat, peminjam, atau NIM">
+        </div>
+        <button type="button" class="sheet-open" aria-haspopup="dialog">Filter</button><!--sheet--><div class="field field--half" data-sheet="">
+            <label class="field__label" for="loan-status">Status</label>
+            <select class="input input--sm" id="loan-status">
+                <option value="all">Semua alat</option>
+                <option value="borrowed">Dipinjam</option>
+                <option value="overdue">Terlambat</option>
+            </select>
+        </div>
+        <!--sheet--><div class="field field--half" data-sheet="">
+            <label class="field__label" for="loan-date">Dipinjam</label>
+            <select class="input input--sm" id="loan-date">
+                <option value="">Kapan saja</option>
+                <option value="yesterday">Kemarin</option>
+                <option value="7">7 hari terakhir</option>
+                <option value="30">30 hari terakhir</option>
+            </select>
+        </div>
+    </div>
+    <p class="field__hint">Tombol Kelola di tiap baris: kirim pengingat, ubah unit atau jenis alat, dan hapus unit.</p>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Alat dan peminjaman. Geser ke samping untuk melihat seluruh kolom."><table data-page-size="15" class="table">
+        <thead>
+            <tr>
+                <th scope="col">Alat</th>
+                <th scope="col">Peminjam</th>
+                <th scope="col">Dipinjam</th>
+                <th scope="col">Batas kembali</th>
+                <th scope="col">Status</th>
+                <th scope="col"><span class="visually-hidden">Tindakan</span></th>
+            </tr>
+        </thead>
+        <tbody id="loans-body">
+            <tr><td data-label="Alat"><strong>Jangka sorong #1</strong><span class="sub num">E28068940000501234AB0011</span></td><td data-label="Peminjam"><div class="person-cell"><img src="/_blob/72e77d581a30860e6cba3c5ac173bd39" alt=""><div><span>Siti Rahmawati</span><span class="sub">13322007</span></div></div></td><td class="num" data-label="Dipinjam">29 Nov, 16.00</td><td class="num" data-label="Batas kembali">30 Nov, 16.00</td><td data-label="Status"><span class="legend__item"><span class="unit-mark unit-mark--borrowed" aria-hidden="true"></span><span class="status ">Dipinjam</span></span></td><td class="actions" data-label="Tindakan"><button type="button" class="btn btn--secondary btn--sm rowmenu__button" aria-haspopup="menu" aria-expanded="false">Kelola <span class="rowmenu__caret" aria-hidden="true">▾</span></button></td></tr><tr><td data-label="Alat"><strong>Tang potong #2</strong><span class="sub num">E28068940000501234AB0022</span></td><td data-label="Peminjam"><div class="person-cell"><img src="/_blob/72e77d581a30860e6cba3c5ac173bd39" alt=""><div><span>Dimas Pratama</span><span class="sub">13323110</span></div></div></td><td class="num" data-label="Dipinjam">27 Nov, 12.00</td><td class="num status status--warn" data-label="Batas kembali">28 Nov, 12.00</td><td data-label="Status"><span class="legend__item"><span class="unit-mark unit-mark--overdue" aria-hidden="true"></span><span class="status status--warn">Terlambat</span></span></td><td class="actions" data-label="Tindakan"><button type="button" class="btn btn--secondary btn--sm rowmenu__button" aria-haspopup="menu" aria-expanded="false">Kelola <span class="rowmenu__caret" aria-hidden="true">▾</span></button></td></tr><tr><td data-label="Alat"><strong>Multimeter #2</strong><span class="sub num">E28068940000501234AB0032</span></td><td data-label="Peminjam"><span class="muted">-</span></td><td class="num" data-label="Dipinjam"></td><td class="num" data-label="Batas kembali"></td><td data-label="Status"><span class="legend__item"><span class="unit-mark unit-mark--missing" aria-hidden="true"></span><span class="status status--danger">Hilang</span></span></td><td class="actions" data-label="Tindakan"><button type="button" class="btn btn--secondary btn--sm rowmenu__button" aria-haspopup="menu" aria-expanded="false">Kelola <span class="rowmenu__caret" aria-hidden="true">▾</span></button></td></tr><tr><td data-label="Alat"><strong>Multimeter #1</strong><span class="sub num">E28068940000501234AB0031</span></td><td data-label="Peminjam"><span class="muted">-</span></td><td class="num" data-label="Dipinjam"></td><td class="num" data-label="Batas kembali"></td><td data-label="Status"><span class="legend__item"><span class="unit-mark unit-mark--present" aria-hidden="true"></span><span class="status ">Di rak</span></span></td><td class="actions" data-label="Tindakan"><button type="button" class="btn btn--secondary btn--sm rowmenu__button" aria-haspopup="menu" aria-expanded="false">Kelola <span class="rowmenu__caret" aria-hidden="true">▾</span></button></td></tr><tr><td data-label="Alat"><strong>Obeng plus #1</strong><span class="sub num">E28068940000501234AB0041</span></td><td data-label="Peminjam"><span class="muted">-</span></td><td class="num" data-label="Dipinjam"></td><td class="num" data-label="Batas kembali"></td><td data-label="Status"><span class="legend__item"><span class="unit-mark unit-mark--present" aria-hidden="true"></span><span class="status ">Di rak</span></span></td><td class="actions" data-label="Tindakan"><button type="button" class="btn btn--secondary btn--sm rowmenu__button" aria-haspopup="menu" aria-expanded="false">Kelola <span class="rowmenu__caret" aria-hidden="true">▾</span></button></td></tr><tr><td data-label="Alat"><strong>Obeng plus #3</strong><span class="sub num">E28068940000501234AB0043</span></td><td data-label="Peminjam"><span class="muted">-</span></td><td class="num" data-label="Dipinjam"></td><td class="num" data-label="Batas kembali"></td><td data-label="Status"><span class="legend__item"><span class="unit-mark unit-mark--present" aria-hidden="true"></span><span class="status ">Di rak</span></span></td><td class="actions" data-label="Tindakan"><button type="button" class="btn btn--secondary btn--sm rowmenu__button" aria-haspopup="menu" aria-expanded="false">Kelola <span class="rowmenu__caret" aria-hidden="true">▾</span></button></td></tr><tr><td data-label="Alat"><strong>Solder #1</strong><span class="sub num">E28068940000501234AB0051</span></td><td data-label="Peminjam"><span class="muted">-</span></td><td class="num" data-label="Dipinjam"></td><td class="num" data-label="Batas kembali"></td><td data-label="Status"><span class="legend__item"><span class="unit-mark unit-mark--present" aria-hidden="true"></span><span class="status ">Di rak</span></span></td><td class="actions" data-label="Tindakan"><button type="button" class="btn btn--secondary btn--sm rowmenu__button" aria-haspopup="menu" aria-expanded="false">Kelola <span class="rowmenu__caret" aria-hidden="true">▾</span></button></td></tr><tr><td data-label="Alat"><strong>Kunci L set #1</strong><span class="sub num">E28068940000501234AB0061</span></td><td data-label="Peminjam"><span class="muted">-</span></td><td class="num" data-label="Dipinjam"></td><td class="num" data-label="Batas kembali"></td><td data-label="Status"><span class="legend__item"><span class="unit-mark unit-mark--present" aria-hidden="true"></span><span class="status ">Di rak</span></span></td><td class="actions" data-label="Tindakan"><button type="button" class="btn btn--secondary btn--sm rowmenu__button" aria-haspopup="menu" aria-expanded="false">Kelola <span class="rowmenu__caret" aria-hidden="true">▾</span></button></td></tr>
+        </tbody>
+    </table></div><div class="pager" hidden=""><span class="pager__info num">1–8 dari 8</span><span class="pager__buttons"><button type="button" class="btn btn--secondary btn--sm" disabled="">‹ Sebelumnya</button><button type="button" class="btn btn--secondary btn--sm" disabled="">Berikutnya ›</button></span></div>
+</section>
+
+
+</div>
+</main></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

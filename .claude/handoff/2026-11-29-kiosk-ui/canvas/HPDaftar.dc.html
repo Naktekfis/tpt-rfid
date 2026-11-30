@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>HP · Daftar mahasiswa</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/d4e2939cc3c033f75e54c16c62f1dc85">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#005aab}a:hover{color:#003f7a}
+</style>
+</helmet>
+<div class="app app--pushed"><header class="topbar topbar--admin ptop"><span class="ptop__left"><a class="topbar__back" href="#"><span aria-hidden="true">‹</span> Mahasiswa</a></span><span class="ptop__title">Daftar mahasiswa</span><span class="ptop__right"></span></header><nav class="site-nav site-nav--4" aria-label="Menu admin"><ul><li><a href="#"><svg class="tab__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5"></path></svg><span>Ringkasan</span></a></li><li><a href="#"><svg class="tab__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg><span>Alat</span></a></li><li><a href="#" aria-current="page"><svg class="tab__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"></path></svg><span>Mahasiswa</span></a></li><li class="site-nav__lainnya"><a href="#" aria-haspopup="dialog"><svg class="tab__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"></path></svg><span>Lainnya</span></a></li></ul></nav><div id="banners"></div><main class="app-main"><div class="page page--admin">
+    <section class="reg-step">
+        <form class="form reg-form" autocomplete="off" novalidate="">
+            <div class="page-head">
+                <div><h1>Daftar mahasiswa</h1><p>Ketik NIM, foto wajah, lalu tempelkan kartu.</p></div>
+                <fieldset class="card-kind">
+                    <legend class="field__label">Kartu</legend>
+                    <label class="card-kind__opt"><input type="radio" name="card_kind" value="" checked="checked"><span><strong>Punya KTM</strong><small>Tempel KTM ke pembaca</small></span></label>
+                    <label class="card-kind__opt"><input type="radio" name="card_kind" value="other"><span><strong>Tidak punya KTM</strong><small>Kartu NFC lain</small></span></label>
+                </fieldset>
+            </div>
+            <div class="reg-grid reg-grid--steps">
+                <div class="reg-col">
+                    <h2 class="reg-step__title is-done"><span class="reg-step__no"><span>1</span></span> NIM</h2>
+                    <div class="field">
+                        <label class="field__label" for="nim">NIM mahasiswa</label>
+                        <div class="keypad-anchor">
+                            <input class="input input--nim" id="nim" name="nim" type="text" inputmode="numeric" maxlength="8" value="13321045" aria-describedby="nim-hint nim-match">
+                            
+                        </div>
+                        <span class="field__hint" id="nim-hint">8 digit, diawali 133.</span>
+                    </div>
+                    <div id="nim-match" role="status" aria-live="polite">
+                        
+                            <div class="nim-match"><strong>Ahmad Fauzi</strong><span class="sub num">13321045@mahasiswa.itb.ac.id</span></div>
+                        
+                        
+                        
+                    </div>
+                </div>
+                <div class="reg-col reg-photo">
+                    <h2 class="reg-step__title is-next"><span class="reg-step__no"><span>2</span></span> Foto wajah <span class="reg-step__req">wajib</span></h2>
+                    <div class="reg-photo__row">
+                        <div class="reg-photo__frame">
+                            
+                            <span class="reg-photo__empty" aria-hidden="true">Belum ada foto</span>
+                        </div>
+                        <div class="reg-photo__side">
+                            <p class="reg-photo__instruction" role="status">Tekan Ambil foto, lalu arahkan kamera HP ke wajah mahasiswa.</p>
+                            <div class="form__actions">
+                                <button type="button" class="btn btn--secondary">Ambil foto</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="reg-col reg-card">
+                    <h2 class="reg-step__title {{cardStep}}"><span class="reg-step__no"><span>3</span></span> <span>KTM</span></h2>
+                    <p role="status">Tempelkan KTM ke belakang HP ini, atau tekan Baca di kiosk dan tempelkan ke pembaca kiosk.</p><div class="form__actions"><button type="button" class="btn btn--secondary">Baca dengan HP ini</button><button type="button" class="btn btn--secondary">Baca di kiosk</button></div><p class="field__hint">Baca dengan HP butuh Chrome di Android dengan NFC.</p>
+                    <div class="reg-submit">
+                        <p class="form-error" role="alert"></p>
+                        <div class="form__actions">
+                            <button type="button" class="btn btn--primary btn--lg" disabled="disabled">Daftar</button>
+                            <a href="#">Batal</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </section>
+</div>
+</main></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
