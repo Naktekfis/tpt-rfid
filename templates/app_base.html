@@ -1,6 +1,6 @@
 {% extends "kiosk_base.html" %}
 {#
-  Shell for every page except the kiosk: admin pages get the one-row header (dropdowns, Kembali, Keluar)
+  Shell for every page except the kiosk: admin pages get the one-row header (dropdowns, Keluar); "‹ Kembali" sits above the page title
   or, on phones, a title bar + bottom tab bar; register/monitor keep the thin top bar with breadcrumb. Child templates set
   `crumbs` = [(label, url or None), ...] before their blocks.
 #}
@@ -71,7 +71,6 @@
         {% endfor %}
     </nav>
     <span class="topbar__clock num" data-clock>--.--</span>
-    <a class="kback" href="{{ url_for('admin_menu') }}"><span aria-hidden="true">‹</span> Kembali</a>
     <a class="btn btn--danger topbar__exit" href="{{ url_for('admin_logout') }}">Keluar</a>
 </header>
 <header class="topbar topbar--admin ptop">
@@ -130,6 +129,10 @@
 
 {% block content %}
 <div class="page{% if admin_area %} page--admin{% endif %} {% block page_class %}{% endblock %}"{% if tab_root %} data-tab-root{% endif %}>
+    {% if admin_area and request.path != '/admin' %}
+    {# Back sits above the page title as plain text, away from Keluar (2026-11-30). Phone uses its tabs. #}
+    <a class="pback no-phone" href="{{ url_for('admin_menu') }}"><span aria-hidden="true">‹</span> Kembali</a>
+    {% endif %}
     {% block page %}{% endblock %}
 </div>
 {% endblock %}

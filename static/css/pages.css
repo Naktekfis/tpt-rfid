@@ -1403,3 +1403,22 @@ input[type="date"].input {
 .login--kiosk .login__panel { margin: var(--sp-10) auto 0; }
 .login__panel .keypad-pop { width: 100%; }
 .keypad .btn--ok { font-size: var(--fs-lg); }
+
+/* Back above the page title: plain text, not a box (2026-11-30). */
+.pback { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 48px; margin-bottom: var(--sp-2); color: var(--c-brand); font-size: var(--fs-lg); font-weight: 600; }
+.pback span { font-size: 1.75rem; line-height: 1; margin-top: -3px; }
+.pback:hover { text-decoration: none; }
+
+/* Kiosk touchscreen: controls 25% bigger (44px -> 55px). The header and the number pads keep their size. */
+.on-kiosk .btn, .on-kiosk .btn--sm, .on-kiosk .input, .on-kiosk .input--sm { min-height: 55px; height: 3.4375rem; }
+.on-kiosk .btn { padding: 0 var(--sp-6); font-size: 1.125rem; }
+.on-kiosk .btn--sm { padding: 0 var(--sp-4); }
+.on-kiosk .btn--lg { height: 4.375rem; font-size: var(--fs-lg); }
+.on-kiosk .linkbtn, .on-kiosk .rowmenu__item { min-height: 55px; }
+.on-kiosk .check input { width: 1.5625rem; height: 1.5625rem; }
+.on-kiosk .topbar .btn { min-height: 48px; height: 2.75rem; padding: 0 var(--sp-5); font-size: var(--fs-base); }
+.on-kiosk .keypad .btn { padding: 0; font-size: var(--fs-2xl); }
+.on-kiosk .keypad .btn--fn { font-size: var(--fs-xl); }
+.on-kiosk .keypad .btn--ok { font-size: var(--fs-lg); }
+.on-kiosk .page-head .card-kind__opt { min-height: 3.4375rem; padding: var(--sp-3) var(--sp-4); }
+.on-kiosk .card-kind__opt input { width: 1.5625rem; height: 1.5625rem; margin-top: 0.1em; }
