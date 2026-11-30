@@ -17,6 +17,9 @@
         const start = $('face-start');
         start.addEventListener('click', async function () {
             start.hidden = true;
+            // Kiosk CSS moves the camera into the dark hero and hides the PIN form meanwhile.
+            const page = document.querySelector('.page.login');
+            page.classList.add('is-face');
             const a = await window.FaceAttempt.run('/api/admin/face/login/start', {}, {
                 live: $('face-live'),
                 stream: $('face-stream'),
@@ -25,6 +28,7 @@
                 error: $('face-error'),
                 cancel: $('face-cancel'),
             });
+            page.classList.remove('is-face');
             if (a && a.state === 'passed') {
                 window.location.href = '/admin';
                 return;

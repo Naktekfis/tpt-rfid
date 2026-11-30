@@ -1422,3 +1422,10 @@ input[type="date"].input {
 .on-kiosk .keypad .btn--ok { font-size: var(--fs-lg); }
 .on-kiosk .page-head .card-kind__opt { min-height: 3.4375rem; padding: var(--sp-3) var(--sp-4); }
 .on-kiosk .card-kind__opt input { width: 1.5625rem; height: 1.5625rem; margin-top: 0.1em; }
+
+/* Kiosk face login (canvas KioskLogin, mode face): camera fills the dark hero, the panel keeps only the instructions. */
+.login__cam { display: none; }
+.login--kiosk.is-face .login__cam { display: flex; flex: 1; min-height: 0; margin: 0 var(--sp-8) var(--sp-8); }
+.login--kiosk.is-face .login__photo, .login--kiosk.is-face .login__hero-text,
+.login--kiosk.is-face .login-form, .login--kiosk.is-face .face-login .menu-label { display: none; }
+.login--kiosk .face-login__instruction { font-size: var(--fs-3xl); }
