@@ -28,6 +28,13 @@
         </div>
         {% endif %}
         <div class="login__photo"></div>
+        {% if on_kiosk %}
+        <div class="camera-panel camera-panel--mirror login__cam">
+            <img class="camera-panel__img" id="face-stream" alt="">
+            <span class="camera-panel__label">Kamera rak peminjaman</span>
+            <svg class="camera-panel__guide" viewBox="0 0 300 380" aria-hidden="true"><ellipse cx="150" cy="190" rx="130" ry="170"></ellipse></svg>
+        </div>
+        {% endif %}
         <div class="login__hero-text">
             <p class="eyebrow">Admin</p>
             <p class="hero">Kelola peminjaman alat</p>
@@ -55,14 +62,16 @@
             <h2 class="visually-hidden" id="face-title">Masuk dengan wajah</h2>
             <button type="button" class="btn btn--primary btn--lg" id="face-start">Masuk dengan wajah</button>
             <div class="face-login__live" id="face-live" hidden>
+                {% if not on_kiosk %}
                 <div class="camera-panel camera-panel--mirror face-login__camera">
                     <img class="camera-panel__img" id="face-stream" alt="">
                     <span class="camera-panel__label">Kamera rak peminjaman</span>
                 </div>
+                {% endif %}
                 <p class="face-login__instruction" id="face-instruction" role="status" aria-live="polite"></p>
                 <p class="field__hint" id="face-hint"></p>
                 <div class="form__actions">
-                    <button type="button" class="btn btn--secondary" id="face-cancel">Batal</button>
+                    <button type="button" class="btn btn--secondary" id="face-cancel">{% if on_kiosk %}Batal, pakai PIN{% else %}Batal{% endif %}</button>
                 </div>
             </div>
             <p class="form-error" id="face-error" role="alert"></p>
