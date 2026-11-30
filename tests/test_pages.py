@@ -194,3 +194,12 @@ def test_nfc_test_page_needs_an_admin_session(client, admin_client):
     admin_client.post("/api/admin/login", json={"pin": TEST_PIN})
     html = admin_client.get("/admin/nfc-test").get_data(as_text=True)
     assert "Tes NFC HP" in html and "admin_nfc_test.js" in html
+
+
+def test_login_pin_pad_only_on_kiosk(client):
+    kiosk = client.get("/admin/login").get_data(as_text=True)
+    assert 'id="pin-pad"' in kiosk and 'inputmode="none"' in kiosk
+    remote = client.get(
+        "/admin/login", environ_base={"REMOTE_ADDR": "10.42.0.1"}
+    ).get_data(as_text=True)
+    assert 'id="pin-pad"' not in remote and 'inputmode="numeric"' in remote

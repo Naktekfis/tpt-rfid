@@ -5,8 +5,20 @@
 {% block header %}{% endblock %}
 
 {% block content %}
-<div class="page login">
-    <aside class="login__hero" aria-hidden="true">
+<div class="page login{% if on_kiosk %} login--kiosk{% endif %}">
+    <aside class="login__hero"{% if not on_kiosk %} aria-hidden="true"{% endif %}>
+        {% if on_kiosk %}
+        <div class="login__top">
+            <a class="kback" href="{{ url_for('kiosk_page') }}"><span aria-hidden="true">‹</span> Home</a>
+            <div class="brandbar__brand" aria-hidden="true">
+                <span class="brandbar__logos">
+                    <img src="{{ url_for('static', filename='assets/Logo_ITB_white.png') }}" alt="">
+                    <img src="{{ url_for('static', filename='assets/Logo_Teknik_Fisika_white.png') }}" alt="">
+                </span>
+                <span>Lab Fabrikasi · TF ITB</span>
+            </div>
+        </div>
+        {% else %}
         <div class="brandbar__brand">
             <span class="brandbar__logos">
                 <img src="{{ url_for('static', filename='assets/Logo_ITB_white.png') }}" alt="Institut Teknologi Bandung">
@@ -14,6 +26,7 @@
             </span>
             <span>Lab Fabrikasi · Teknik Fisika ITB</span>
         </div>
+        {% endif %}
         <div class="login__photo"></div>
         <div class="login__hero-text">
             <p class="eyebrow">Admin</p>
@@ -30,8 +43,12 @@
             <span>Lab Fabrikasi · TF ITB</span>
         </div>
         <div class="menu-hero">
+            {% if on_kiosk %}
+            <h1>Mode Admin</h1>
+            {% else %}
             <h1>Akses Admin</h1>
             <p>Masukkan PIN admin, lalu tekan Enter.</p>
+            {% endif %}
         </div>
 
         <section class="face-login" id="face-login" hidden aria-labelledby="face-title">
@@ -55,13 +72,29 @@
         <form class="form login-form" id="login-form" autocomplete="off" novalidate>
             <div class="field">
                 <label class="field__label" for="pin">PIN</label>
+                {% if on_kiosk %}
+                {# Kiosk touchscreen: no system keyboard; a PIN pad opens while the field is tapped. #}
+                <div class="keypad-anchor">
+                    <input class="input input--pin" id="pin" name="pin" type="password" inputmode="none" maxlength="12"
+                        autocomplete="off" readonly required aria-describedby="pin-hint pin-error" aria-haspopup="true" aria-expanded="false">
+                    <div class="keypad-pop" id="pin-pad" role="group" aria-label="Papan angka PIN" hidden>
+                        <div class="keypad">
+                            {% for k in ['1', '2', '3', '4', '5', '6', '7', '8', '9'] %}<button type="button" class="btn btn--secondary" data-key="{{ k }}">{{ k }}</button>{% endfor %}
+                            <button type="button" class="btn btn--secondary btn--fn" data-key="B" aria-label="Hapus satu angka">⌫</button>
+                            <button type="button" class="btn btn--secondary" data-key="0">0</button>
+                            <button type="submit" class="btn btn--primary btn--ok">Masuk</button>
+                        </div>
+                    </div>
+                </div>
+                <span class="field__hint" id="pin-hint">Ketuk kotak untuk mengetik PIN.</span>
+                {% else %}
                 <input class="input input--pin" id="pin" name="pin" type="password" inputmode="numeric" maxlength="12"
                     autocomplete="off" autofocus required aria-describedby="pin-error">
+                {% endif %}
             </div>
             <p class="form-error" id="pin-error" role="alert"></p>
             <div class="form__actions">
                 <button type="submit" class="btn btn--primary" id="login-btn">Masuk</button>
-                {% if on_kiosk %}<a href="{{ url_for('kiosk_page') }}">Kembali ke Home</a>{% endif %}
             </div>
         </form>
     </div>
@@ -80,10 +113,32 @@
             err.textContent = '';
             pin.removeAttribute('aria-invalid');
         });
+        // Kiosk: PIN pad opens on tap, closes on Masuk or a tap elsewhere.
+        const pad = document.getElementById('pin-pad');
+        const openPad = function (open) {
+            if (!pad) return;
+            pad.hidden = !open;
+            pin.classList.toggle('is-typing', open);
+            pin.setAttribute('aria-expanded', open ? 'true' : 'false');
+        };
+        if (pad) {
+            pin.addEventListener('click', function () { openPad(true); });
+            document.addEventListener('click', function (e) {
+                if (!pad.hidden && !pad.contains(e.target) && e.target !== pin) openPad(false);
+            });
+            pad.addEventListener('click', function (e) {
+                const key = e.target.closest('[data-key]');
+                if (!key) return;
+                const k = key.dataset.key;
+                pin.value = k === 'B' ? pin.value.slice(0, -1) : (pin.value + k).slice(0, 12);
+                pin.dispatchEvent(new Event('input'));
+            });
+        }
         form.addEventListener('submit', async function (ev) {
             ev.preventDefault();
+            openPad(false);
             if (!pin.value) {
-                pin.focus();
+                if (pad) openPad(true); else pin.focus();
                 return;
             }
             btn.disabled = true;

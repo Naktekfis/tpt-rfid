@@ -1396,3 +1396,10 @@ input[type="date"].input {
 .students-layout > .roster-section { order: -1; margin-top: 0; margin-bottom: var(--sp-8); }
 .roster__note { margin: 0 0 var(--sp-2); }
 .roster__sample + .roster__note { margin: var(--sp-2) 0 0; }
+
+/* Kiosk login (canvas KioskLogin): back top-left on the dark side, panel from the top so the PIN pad fits 800 px. */
+.login__top { display: flex; align-items: center; gap: var(--sp-5); padding: var(--sp-4) var(--sp-8); }
+.login__top .brandbar__brand { padding: 0; }
+.login--kiosk .login__panel { margin: var(--sp-10) auto 0; }
+.login__panel .keypad-pop { width: 100%; }
+.keypad .btn--ok { font-size: var(--fs-lg); }
