@@ -1,7 +1,7 @@
 """
 Kiosk API: one polled state (session state + tool board + alarms +
 unverified returns), tool type photos for the board, end/cancel a session,
-admin verification of returns.
+admin verification of returns, and a hidden exit to the desktop.
 
 Kiosk, database and the admin decorator are passed in by app.py so this
 module does not import app. Not CSRF-exempt: the UI must send the token.
@@ -9,7 +9,11 @@ module does not import app. Not CSRF-exempt: the UI must send the token.
 
 from __future__ import annotations
 
-from flask import Blueprint, Response, jsonify
+import subprocess
+
+from flask import Blueprint, Response, jsonify, request
+
+from utils.helpers import is_kiosk_request
 
 
 def create_kiosk_blueprint(
@@ -57,6 +61,18 @@ def create_kiosk_blueprint(
         if kiosk.end():
             return jsonify({"success": True})
         return jsonify({"success": False, "error": "Tidak ada sesi aktif"}), 409
+
+    @bp.route("/api/kiosk/exit-desktop", methods=["POST"])
+    def api_kiosk_exit_desktop():
+        """Close the kiosk browser (secret corner taps); the desktop icon reopens it.
+
+        Open to anyone at the kiosk screen by the owner's choice; never remotely.
+        """
+        if not is_kiosk_request(request):
+            return jsonify({"success": False, "error": "Hanya dari layar kiosk"}), 403
+        # Only the browser started with --kiosk (kiosk.sh); a dev browser is left alone.
+        subprocess.Popen(["pkill", "-f", "chromium.*--kiosk"])
+        return jsonify({"success": True})
 
     @bp.route("/api/kiosk/cancel", methods=["POST"])
     def api_kiosk_cancel():
