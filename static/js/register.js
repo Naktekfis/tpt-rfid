@@ -554,14 +554,19 @@
             document.addEventListener('click', function (e) {
                 if (!pad.hidden && !pad.contains(e.target) && e.target !== $('nim')) openPad(false);
             });
-            pad.addEventListener('click', function (e) {
+            // Keys react on touch-down; click stays for keyboard users.
+            const press = function (e) {
                 const key = e.target.closest('[data-key]');
                 if (!key) return;
+                if (e.type === 'pointerdown') e.preventDefault();
+                else if (e.detail !== 0) return;  // pointer click already handled on pointerdown
                 const v = $('nim').value;
                 const k = key.dataset.key;
                 $('nim').value = k === 'C' ? '' : k === 'B' ? v.slice(0, -1) : (v + k).slice(0, 8);
                 $('nim').dispatchEvent(new Event('input'));
-            });
+            };
+            pad.addEventListener('pointerdown', press);
+            pad.addEventListener('click', press);
         }
     }
     resetCapture(idleText());

@@ -19,12 +19,14 @@
             </div>
         </div>
         {% else %}
-        <div class="brandbar__brand">
-            <span class="brandbar__logos">
-                <img src="{{ url_for('static', filename='assets/Logo_ITB_white.png') }}" alt="Institut Teknologi Bandung">
-                <img src="{{ url_for('static', filename='assets/Logo_Teknik_Fisika_white.png') }}" alt="Teknik Fisika ITB">
-            </span>
-            <span>Lab Fabrikasi · Teknik Fisika ITB</span>
+        {# PC and phone (canvas HPLogin): lockup A. #}
+        <div class="login__top">
+            <div class="brandbar__brand kbrand">
+                <img class="kbrand__logo" src="{{ url_for('static', filename='assets/Logo_ITB_white.png') }}" alt="Institut Teknologi Bandung">
+                <span class="kbrand__rule" aria-hidden="true"></span>
+                <img class="kbrand__logo" src="{{ url_for('static', filename='assets/Logo_Teknik_Fisika_white.png') }}" alt="Teknik Fisika ITB">
+                <span class="kbrand__text"><span>Lab Fabrikasi</span><span>TF ITB</span></span>
+            </div>
         </div>
         {% endif %}
         <div class="login__photo"></div>
@@ -50,12 +52,7 @@
             <span>Lab Fabrikasi · TF ITB</span>
         </div>
         <div class="menu-hero">
-            {% if on_kiosk %}
             <h1>Mode Admin</h1>
-            {% else %}
-            <h1>Akses Admin</h1>
-            <p>Masukkan PIN admin, lalu tekan Enter.</p>
-            {% endif %}
         </div>
 
         <section class="face-login" id="face-login" hidden aria-labelledby="face-title">
@@ -98,7 +95,8 @@
                 <span class="field__hint" id="pin-hint">Ketuk kotak untuk mengetik PIN.</span>
                 {% else %}
                 <input class="input input--pin" id="pin" name="pin" type="password" inputmode="numeric" maxlength="12"
-                    autocomplete="off" autofocus required aria-describedby="pin-error">
+                    autocomplete="off" autofocus required aria-describedby="pin-hint pin-error">
+                <span class="field__hint" id="pin-hint">Masuk dengan wajah hanya ada di layar kiosk.</span>
                 {% endif %}
             </div>
             <p class="form-error" id="pin-error" role="alert"></p>
@@ -135,13 +133,20 @@
             document.addEventListener('click', function (e) {
                 if (!pad.hidden && !pad.contains(e.target) && e.target !== pin) openPad(false);
             });
-            pad.addEventListener('click', function (e) {
+            // Keys react on touch-down (no wait for the finger to lift); click stays for keyboard users.
+            const press = function (e) {
                 const key = e.target.closest('[data-key]');
-                if (!key) return;
+                if (!key || btn.disabled) return;
+                if (e.type === 'pointerdown') e.preventDefault();
+                else if (e.detail !== 0) return;  // pointer click already handled on pointerdown
                 const k = key.dataset.key;
                 pin.value = k === 'B' ? pin.value.slice(0, -1) : (pin.value + k).slice(0, 12);
                 pin.dispatchEvent(new Event('input'));
-            });
+                // The admin PIN is 6 digits: send it as soon as the 6th is in.
+                if (k !== 'B' && pin.value.length === 6) form.dispatchEvent(new Event('submit', { cancelable: true }));
+            };
+            pad.addEventListener('pointerdown', press);
+            pad.addEventListener('click', press);
         }
         form.addEventListener('submit', async function (ev) {
             ev.preventDefault();

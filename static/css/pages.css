@@ -1177,6 +1177,8 @@ input[type="date"].input {
     display: flex;
     flex-direction: column;
     justify-content: center;
+    align-items: center;
+    text-align: center;
     gap: 2px;
     min-height: 56px;
     width: 100%;
@@ -1429,3 +1431,7 @@ input[type="date"].input {
 .login--kiosk.is-face .login__photo, .login--kiosk.is-face .login__hero-text,
 .login--kiosk.is-face .login-form, .login--kiosk.is-face .face-login .menu-label { display: none; }
 .login--kiosk .face-login__instruction { font-size: var(--fs-3xl); }
+/* Number pads: instant pressed state on touch, no double-tap zoom wait. */
+.keypad .btn { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.keypad .btn--secondary:active { background: var(--c-fill); }
+.keypad .btn--primary:active { filter: brightness(0.85); }

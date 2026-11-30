@@ -23,8 +23,21 @@ if command -v unclutter >/dev/null; then
     unclutter -idle 0.5 -root &
 fi
 
-# No system on-screen keyboard: the app has its own NIM/PIN pads (and no
-# Alt+F4 key to escape the kiosk). Onboard was tried on 2026-11-30.
+# Onboard on-screen keyboard for the desktop only (e.g. the WiFi password
+# dialog): it pops up on GTK text fields. Chromium runs with
+# --disable-renderer-accessibility so it never shows over the kiosk (the app has
+# its own NIM/PIN pads, and no Alt+F4 key there), and it never shrinks the
+# work area (that pushed the kiosk off screen on 2026-11-30).
+if command -v onboard >/dev/null; then
+    gsettings set org.gnome.desktop.interface toolkit-accessibility true || true
+    gsettings set org.onboard.auto-show enabled true || true
+    gsettings set org.onboard.window docking-enabled true || true
+    gsettings set org.onboard.window docking-shrink-workarea false || true
+    gsettings set org.onboard.window force-to-top true || true
+    gsettings set org.onboard start-minimized true || true
+    gsettings set org.onboard show-status-icon false || true
+    pgrep -u "$(id -u)" -f /usr/bin/onboard >/dev/null || onboard &
+fi
 
 for browser in chromium-browser chromium; do
     if command -v "$browser" >/dev/null; then
@@ -36,7 +49,7 @@ for browser in chromium-browser chromium; do
             --disable-background-timer-throttling \
             --disable-renderer-backgrounding \
             --disable-backgrounding-occluded-windows \
-            --disable-gpu-compositing \
+            --disable-gpu-compositing --disable-renderer-accessibility \
             --password-store=basic \
             --disable-session-crashed-bubble --disable-infobars \
             --disable-translate --check-for-update-interval=31536000 "$URL"
