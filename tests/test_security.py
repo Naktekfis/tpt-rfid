@@ -286,3 +286,63 @@ def test_covered_camera_beeps_seven_times(service):
     service.camera.read.return_value = np.zeros((64, 64, 3), dtype="uint8")
     settle(service, 0)
     service.reader.beep.assert_called_once_with(active=2, silent=2, times=7)
+
+
+class Tick:
+    def __init__(self):
+        self.t = 0.0
+
+    def __call__(self):
+        return self.t
+
+
+def test_clip_keeps_frames_before_and_after_the_event(frame):
+    pytest.importorskip("cv2")
+    from utils.security import ClipRecorder
+
+    camera = Mock()
+    camera.read.return_value = frame
+    clock = Tick()
+    clips = ClipRecorder(camera, clock=clock, pre=2, post=1)
+    for step in range(30):  # 3 s of frames at 10 Hz; only the last 2 s stay
+        clock.t = step / 10
+        assert clips.tick() == []
+    clips.begin("a" * 32)
+    done = []
+    for step in range(30, 41):
+        clock.t = step / 10
+        done += clips.tick()
+    (event_id, frames), = done
+    offsets = [offset for offset, _ in frames]
+    assert event_id == "a" * 32
+    assert offsets[0] == pytest.approx(-2.0) and offsets[-1] == pytest.approx(1.0)
+    assert all(b > a for a, b in zip(offsets, offsets[1:]))
+
+
+def test_full_storage_deletes_oldest_clip_only(tmp_path):
+    store = EvidenceStore(tmp_path / "security", max_storage_bytes=250)
+    old, new = "b" * 32, "c" * 32
+    for event_id, started in ((old, "2026-01-01T00:00:00Z"), (new, "2026-01-02T00:00:00Z")):
+        store.save({"event_id": event_id, "kind": "tool_alarm", "started_at": started,
+                    "clip": {"status": "recording"}})
+    store.add_photo(store.get(old), b"p" * 50)
+    store.add_clip(old, [(-1.0, b"x" * 100), (0.0, b"y" * 50)])
+    assert store.get(old)["clip"]["status"] == "captured"
+    assert store.clip_frame_path(old, 1).read_bytes() == b"y" * 50
+    store.add_clip(new, [(0.0, b"z" * 120)])  # 200 + 120 > 250: old clip goes
+    assert store.get(old)["clip"]["status"] == "deleted_for_space"
+    assert store.clip_frame_path(old, 0) is None
+    assert store.photo_path(old) is not None  # photos are never deleted
+    assert store.get(new)["clip"]["offsets"] == [0.0]
+    store.save({"event_id": new, "kind": "tool_alarm",  # stale "recording" save
+                "started_at": "2026-01-02T00:00:00Z", "clip": {"status": "recording"}})
+    assert store.get(new)["clip"]["status"] == "captured"
+    store.add_clip(old, [(0.0, b"w" * 300)])  # bigger than the limit
+    assert store.get(old)["clip"]["status"] == "storage_full"
+
+
+def test_tool_alarm_starts_a_clip(service):
+    service.record_tool_alarm({"alarm_id": 1, "tool_id": 2, "tool_name": "Obeng"})
+    event_id = service.clips._pending[0][0]
+    event, _ = service._queue.get_nowait()
+    assert event["event_id"] == event_id and event["clip"] == {"status": "recording"}

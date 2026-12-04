@@ -61,8 +61,8 @@ def run_loss_case(name):
         )
 
     class TracedMonitor(PresenceMonitor):
-        def update(self, epcs):
-            events = super().update(epcs)
+        def update(self, epcs, source=0):
+            events = super().update(epcs, source)
             for event in events:
                 if event.kind == "left":
                     mark("missing_event")

@@ -4,6 +4,13 @@ Tool presence from repeated inventory rounds.
 Pure logic, no hardware or database: feed it the EPCs seen in each round and
 it reports tags that left the reader field, came back, or appeared for the
 first time since start. The consumer decides what an EPC means.
+
+Adapted from SMURF/WSTD-style RFID cleaning (see the "RFID Adaptive Presence
+Engine" note): a round says "seen" or "not seen" only for the reader that ran
+it, a tag leaves only when every reader that covers it has had a round past
+the tag's own deadline, the deadline grows with the tag's observed miss bursts
+(up to a ceiling), and a missing tag must be read twice in three rounds to
+count as back.
 """
 
 from __future__ import annotations
@@ -12,17 +19,30 @@ import threading
 import time
 from collections import deque
 from dataclasses import dataclass
-from typing import Callable, Dict, Iterable, List
+from typing import Callable, Dict, Iterable, List, Optional, Set, Tuple
 
 from .rfid_diagnostics import SAMPLE_LIMIT, timing_summary
 
 PRESENT = "present"
 MISSING = "missing"
 
+# A gap between two reads of a tag at least this long (s) is a miss burst
+# worth learning; reads normally come every ~50 ms.
+BURST_MIN = 0.5
+BURST_SAMPLES = 20  # newest bursts kept per tag
+BURST_FACTOR = 1.5  # deadline = factor x longest recent burst
+# A missing tag counts as back after RETURN_HITS reads within RETURN_ROUNDS
+# rounds, so one stray read of a carried tool does not end its absence.
+RETURN_HITS = 2
+RETURN_ROUNDS = 3
+# One reader without a round this long (s) while others still read: its tags
+# are "lost" (unknown), not missing. > the longest VX6336 round (25.5 s).
+READER_STALL_AFTER = 30.0
+
 
 @dataclass(frozen=True)
 class PresenceEvent:
-    kind: str  # "left" | "back" | "new"
+    kind: str  # "left" | "back" | "new" | "lost"
     epc: str
     at: float  # monitor clock time
 
@@ -30,56 +50,159 @@ class PresenceEvent:
 class PresenceMonitor:
     """
     Track per-EPC presence. An EPC is MISSING once it has not been seen for
-    more than `missing_after` seconds. An EPC never seen since start has no
-    state, so nothing is reported as "left" on boot.
+    longer than its deadline: `missing_after`, raised per tag by its learned
+    miss bursts up to `max_missing_after` (default: no learning). An EPC never
+    seen since start has no state, so nothing is reported as "left" on boot.
     """
 
     def __init__(
         self,
         missing_after: float = 5.0,
         clock: Callable[[], float] = time.monotonic,
+        max_missing_after: Optional[float] = None,
+        reader_stall_after: float = READER_STALL_AFTER,
     ):
         self.missing_after = missing_after
+        self.max_missing_after = max(missing_after, max_missing_after or 0.0)
+        self.reader_stall_after = reader_stall_after
         self._clock = clock
         self._lock = threading.Lock()
         self._last_seen: Dict[str, float] = {}
         self._state: Dict[str, str] = {}
+        self._covered: Dict[str, Set[int]] = {}  # epc -> readers that read it
+        self._reader_round: Dict[int, float] = {}  # reader -> last round time
+        self._returning: Dict[str, List[float]] = {}  # epc -> [hits, rounds, first]
+        self._bursts: Dict[str, deque] = {}  # epc -> recent miss bursts (s)
         self._sighting_gaps = deque(maxlen=SAMPLE_LIMIT)
         self._departure_delays = deque(maxlen=SAMPLE_LIMIT)
 
-    def update(self, epcs: Iterable[str]) -> List[PresenceEvent]:
-        """Record one inventory round (may be empty); return the events."""
+    def _limit(self, epc: str) -> float:
+        bursts = self._bursts.get(epc)
+        if not bursts:
+            return self.missing_after
+        return min(
+            self.max_missing_after,
+            max(self.missing_after, BURST_FACTOR * max(bursts)),
+        )
+
+    def _unreliable(self, epc: str) -> bool:
+        bursts = self._bursts.get(epc)
+        return bool(
+            bursts
+            and self.max_missing_after > self.missing_after
+            and BURST_FACTOR * max(bursts) >= self.max_missing_after
+        )
+
+    def _learn(self, epc: str, gap: float) -> None:
+        if BURST_MIN <= gap <= self.max_missing_after:
+            self._bursts.setdefault(epc, deque(maxlen=BURST_SAMPLES)).append(gap)
+
+    def _forget(self, epc: str) -> None:
+        for table in (self._last_seen, self._state, self._covered, self._returning):
+            table.pop(epc, None)
+
+    def update(self, epcs: Iterable[str], source: int = 0) -> List[PresenceEvent]:
+        """Record one complete inventory round of reader `source` (may be
+        empty); return the events."""
         now = self._clock()
         events: List[PresenceEvent] = []
         seen_now = set(epcs)
         with self._lock:
+            self._reader_round[source] = now
+            events.extend(self._drop_stalled_readers(now))
             # Departures first, judged against the time before this round.
             for epc, seen in self._last_seen.items():
-                if (
-                    self._state[epc] == PRESENT
-                    and epc not in seen_now
-                    and now - seen > self.missing_after
+                if self._state[epc] != PRESENT or epc in seen_now:
+                    continue
+                limit = self._limit(epc)
+                deadline = seen + limit
+                # Every reader covering the tag must have looked past the
+                # deadline: a silent reader is no evidence the tag left.
+                if now - seen > limit and all(
+                    self._reader_round.get(r, float("-inf")) > deadline
+                    for r in self._covered[epc]
                 ):
                     self._state[epc] = MISSING
                     self._departure_delays.append(now - seen)
                     events.append(PresenceEvent("left", epc, now))
+            for epc in list(self._returning):
+                if epc not in seen_now:
+                    pending = self._returning[epc]
+                    pending[1] += 1
+                    if pending[1] >= RETURN_ROUNDS:
+                        del self._returning[epc]
             for epc in sorted(seen_now):
+                self._covered.setdefault(epc, set()).add(source)
                 previous = self._state.get(epc)
-                if epc in self._last_seen:
-                    self._sighting_gaps.append(now - self._last_seen[epc])
                 if previous is None:
                     events.append(PresenceEvent("new", epc, now))
                 elif previous == MISSING:
+                    pending = self._returning.setdefault(epc, [0, 0, now])
+                    pending[0] += 1
+                    pending[1] += 1
+                    if pending[0] < RETURN_HITS:
+                        continue
+                    del self._returning[epc]
+                    self._learn(epc, pending[2] - self._last_seen[epc])
                     events.append(PresenceEvent("back", epc, now))
+                else:
+                    gap = now - self._last_seen[epc]
+                    self._sighting_gaps.append(gap)
+                    self._learn(epc, gap)
                 self._state[epc] = PRESENT
                 self._last_seen[epc] = now
         return events
 
+    def _drop_stalled_readers(self, now: float) -> List[PresenceEvent]:
+        stalled = [
+            r
+            for r, at in self._reader_round.items()
+            if now - at > self.reader_stall_after
+        ]
+        lost = []
+        for reader in stalled:
+            del self._reader_round[reader]
+            for epc, covered in list(self._covered.items()):
+                covered.discard(reader)
+                if not covered:
+                    self._forget(epc)
+                    lost.append(PresenceEvent("lost", epc, now))
+        return lost
+
     def reset(self) -> None:
-        """Forget every EPC, as on start (after the reader stopped reading)."""
+        """Forget every EPC, as on start (after the reader stopped reading).
+        Learned miss bursts are kept: they describe the tag, not the run."""
         with self._lock:
             self._last_seen.clear()
             self._state.clear()
+            self._covered.clear()
+            self._reader_round.clear()
+            self._returning.clear()
+
+    def limit_for(self, epc: str) -> Tuple[float, bool]:
+        """(deadline in s, at the ceiling) for one EPC."""
+        with self._lock:
+            return self._limit(epc), self._unreliable(epc)
+
+    def profiles(self) -> Dict[str, List[float]]:
+        with self._lock:
+            return {epc: list(b) for epc, b in self._bursts.items() if b}
+
+    def load_profiles(self, data) -> None:
+        """Restore `profiles()` output; malformed entries are skipped."""
+        if not isinstance(data, dict):
+            return
+        with self._lock:
+            for epc, bursts in data.items():
+                if not isinstance(epc, str) or not isinstance(bursts, list):
+                    continue
+                values = [
+                    float(b)
+                    for b in bursts
+                    if isinstance(b, (int, float)) and BURST_MIN <= b <= 3600
+                ]
+                if values:
+                    self._bursts[epc] = deque(values, maxlen=BURST_SAMPLES)
 
     def diagnostics(self) -> dict:
         """Aggregate observed gaps; never expose the EPC-keyed tracking maps."""
@@ -87,10 +210,16 @@ class PresenceMonitor:
         with self._lock:
             return {
                 "missing_after_s": self.missing_after,
+                "max_missing_after_s": self.max_missing_after,
                 "sample_limit": SAMPLE_LIMIT,
                 "tracked_tags": len(self._state),
                 "present_tags": sum(state == PRESENT for state in self._state.values()),
                 "missing_tags": sum(state == MISSING for state in self._state.values()),
+                "readers": len(self._reader_round),
+                "adaptive_tags": sum(
+                    self._limit(epc) > self.missing_after for epc in self._bursts
+                ),
+                "unreliable_tags": sum(self._unreliable(epc) for epc in self._bursts),
                 "oldest_sighting_age_s": round(
                     max(
                         (max(0, now - seen) for seen in self._last_seen.values()),
@@ -105,6 +234,10 @@ class PresenceMonitor:
     def snapshot(self) -> Dict[str, Dict[str, object]]:
         with self._lock:
             return {
-                epc: {"state": self._state[epc], "last_seen": seen}
+                epc: {
+                    "state": self._state[epc],
+                    "last_seen": seen,
+                    "limit": self._limit(epc),
+                }
                 for epc, seen in self._last_seen.items()
             }

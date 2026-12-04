@@ -13,6 +13,65 @@
         storage_full: 'Penyimpanan foto penuh', capture_failed: 'Pengambilan foto gagal',
         queue_full: 'Antrean foto penuh',
     };
+    const clips = {
+        recording: 'Klip sedang direkam', camera_unavailable: 'Klip: kamera tidak tersedia',
+        storage_full: 'Klip: penyimpanan penuh', deleted_for_space: 'Klip dihapus (penyimpanan penuh)',
+    };
+    let player = null;
+    // Clip player: frames are JPEGs at the offsets (s) from the event, played
+    // in real time; the slider seeks. Negative time is before the alarm.
+    function playClip(event, caption) {
+        const offsets = event.clip.offsets;
+        const base = '/api/admin/security/events/' + event.event_id + '/clip/';
+        if (!player) {
+            player = {
+                img: h('img', { class: 'lightbox__img', alt: '' }),
+                toggle: h('button', { type: 'button', class: 'btn btn--on-dark-secondary btn--sm' }),
+                seek: h('input', { type: 'range', min: '0', step: '1', 'aria-label': 'Posisi klip', style: 'flex:1' }),
+                time: h('span', { class: 'num' }),
+                caption: h('span', { class: 'lightbox__caption' }),
+            };
+            player.dialog = h('dialog', { class: 'lightbox', 'aria-label': 'Klip video' },
+                h('div', { class: 'lightbox__bar' }, player.caption,
+                    h('button', { type: 'button', class: 'btn btn--on-dark-secondary btn--sm', text: 'Tutup',
+                        onclick: function () { player.dialog.close(); } })),
+                h('div', { class: 'lightbox__body' }, player.img),
+                h('div', { class: 'lightbox__bar' }, player.toggle, player.seek, player.time));
+            player.dialog.addEventListener('close', function () { clearTimeout(player.timer); player.img.removeAttribute('src'); });
+            player.toggle.addEventListener('click', function () { player.playing ? stop() : play(); });
+            player.seek.addEventListener('input', function () { stop(); show(Number(player.seek.value)); });
+            document.body.appendChild(player.dialog);
+        }
+        function show(i) {
+            player.index = i;
+            player.img.src = player.base + i;
+            player.seek.value = String(i);
+            const t = player.offsets[i];
+            player.time.textContent = (t < 0 ? '−' : '+') + Math.abs(t).toFixed(1).replace('.', ',') + ' s';
+        }
+        function stop() { player.playing = false; clearTimeout(player.timer); player.toggle.textContent = 'Putar'; }
+        function play() {
+            if (player.index >= player.offsets.length - 1) show(0);
+            player.playing = true;
+            player.toggle.textContent = 'Jeda';
+            (function next() {
+                const i = player.index + 1;
+                if (!player.playing || i >= player.offsets.length) return stop();
+                player.timer = setTimeout(function () { show(i); next(); },
+                    (player.offsets[i] - player.offsets[i - 1]) * 1000);
+            })();
+        }
+        stop();
+        player.offsets = offsets;
+        player.base = base;
+        player.caption.textContent = caption + ' · waktu relatif terhadap kejadian';
+        player.img.alt = caption;
+        player.seek.max = String(offsets.length - 1);
+        offsets.forEach(function (_, i) { new Image().src = base + i; });  // preload
+        show(0);
+        player.dialog.showModal();
+        play();
+    }
     function date(value) {
         if (!value) return '—';
         return new Date(value).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' });
@@ -41,6 +100,15 @@
                 if (event.photo_status === 'captured') {
                     photo = h('a', { href: '/api/admin/security/events/' + event.event_id + '/photo', 'data-lightbox': title + ' · ' + date(event.started_at), text: 'Lihat foto' });
                 }
+                const clip = event.clip || {};
+                let clipCell = null;
+                if (clip.status === 'captured' && clip.offsets && clip.offsets.length) {
+                    clipCell = h('button', { type: 'button', class: 'btn btn--secondary btn--sm', text: 'Putar klip' });
+                    clipCell.addEventListener('click', function () { playClip(event, title + ' · ' + date(event.started_at)); });
+                } else if (clips[clip.status]) {
+                    clipCell = h('span', { class: 'muted', text: clips[clip.status] });
+                }
+                if (clipCell) photo = h('div', { class: 'toolbar', style: 'align-items:center' }, photo, clipCell);
                 const resolved = alarm ? (alarm.ended_at ? 'Selesai · ' + (alarm.ended_by || '') + ' · ' + alarmDate(alarm.ended_at) : 'Alarm alat terbuka')
                     : (event.recovered_at ? (event.recovery_reason === 'healthy' ? 'Kamera pulih · ' : 'Kondisi berubah · ') + date(event.recovered_at) : 'Gangguan masih aktif');
                 const action = event.acknowledged_at ? h('span', { text: 'Diperiksa · ' + date(event.acknowledged_at) })

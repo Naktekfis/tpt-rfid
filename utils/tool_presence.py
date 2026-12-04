@@ -13,23 +13,25 @@ inventory round.
 
 from __future__ import annotations
 
+import json
 import logging
+import os
 import queue
 import threading
 import time
 from datetime import datetime
 from typing import Callable, Dict, Iterable, List, Optional, Set
 
-from .presence import PresenceEvent, PresenceMonitor
+from .presence import READER_STALL_AFTER, PresenceEvent, PresenceMonitor
 from .rfid_diagnostics import LossDiagnostics
 
 logger = logging.getLogger(__name__)
 
 LAST_SEEN_WRITE_INTERVAL = 10.0  # s between last_seen_at writes per tool
 WORKER_IDLE_CHECK = 0.5  # s; pending alarms still fire if rounds stop
-# No inventory round for this long (s): the reader is gone, so presence is
-# unknown until it reads again (then judged afresh, as on start).
-READER_STALL_AFTER = 30.0  # > the longest VX6336 round (ScanTime 255 = 25.5 s)
+# READER_STALL_AFTER (from presence): no inventory round of any reader for
+# this long means presence is unknown until reading resumes (judged afresh).
+PROFILE_SAVE_INTERVAL = 60.0  # s between writes of the learned miss bursts
 
 
 class ToolPresenceService:
@@ -46,6 +48,7 @@ class ToolPresenceService:
         alarm_confirm_seconds: float = 0.0,
         background: bool = False,
         experiment=None,
+        profile_path: Optional[str] = None,
     ):
         self.app = app
         self.database = database
@@ -84,12 +87,53 @@ class ToolPresenceService:
                 name="tool-presence",
                 daemon=True,
             ).start()
-        reader.add_round_listener(self.on_round)
+        # Learned per-tag miss bursts survive restarts in a small JSON file.
+        self.profile_path = profile_path
+        self._saved_profiles: Dict = {}
+        self._next_profile_save = 0.0
+        self._load_profiles()
+        # One listener per physical reader, so presence knows which reader
+        # ran each round (a MultiReader exposes its readers as `.readers`).
+        for index, child in enumerate(getattr(reader, "readers", None) or [reader]):
+            child.add_round_listener(
+                lambda epcs, index=index: self.on_round(epcs, index)
+            )
 
     def _experiment_active(self) -> bool:
         return self.experiment is not None and self.experiment.is_active()
 
-    def on_round(self, epcs: Iterable[str]) -> None:
+    def _load_profiles(self) -> None:
+        if not self.profile_path:
+            return
+        try:
+            with open(self.profile_path) as handle:
+                data = json.load(handle)
+        except FileNotFoundError:
+            return
+        except (OSError, ValueError):
+            logger.exception("Presence: cannot read %s", self.profile_path)
+            return
+        self.monitor.load_profiles(data)
+        self._saved_profiles = self.monitor.profiles()
+
+    def _save_profiles(self, now: float) -> None:
+        if not self.profile_path or now < self._next_profile_save:
+            return
+        self._next_profile_save = now + PROFILE_SAVE_INTERVAL
+        profiles = self.monitor.profiles()
+        if profiles == self._saved_profiles:
+            return
+        temp = self.profile_path + ".tmp"
+        try:
+            with open(temp, "w") as handle:
+                json.dump(profiles, handle)
+            os.replace(temp, self.profile_path)
+        except OSError:
+            logger.exception("Presence: cannot write %s", self.profile_path)
+            return
+        self._saved_profiles = profiles
+
+    def on_round(self, epcs: Iterable[str], source: int = 0) -> None:
         now = self._clock()
         if self._experiment_active():
             with self._lock:
@@ -104,7 +148,7 @@ class ToolPresenceService:
             # on boot, so tools moved meanwhile raise no alarm.
             self.monitor.reset()
         epcs = list(epcs)
-        events = self.monitor.update(epcs)
+        events = self.monitor.update(epcs, source)
         if self._queue is not None:
             self._queue.put((events, epcs, now, resume))
         else:
@@ -115,6 +159,8 @@ class ToolPresenceService:
         work, self._queue = self._queue, None
         if work is not None:
             work.put(None)
+        self._next_profile_save = 0.0
+        self._save_profiles(self._clock())
 
     def _work(self, work: queue.Queue) -> None:
         while True:
@@ -152,6 +198,7 @@ class ToolPresenceService:
                 finally:
                     self._diagnostics.record("event_handler", self._clock() - started)
             self._fire_due_alarms(self._clock())
+            self._save_profiles(now)
             if epcs is not None:
                 self._last_round_at = now
                 self._touch_last_seen(epcs, now)
@@ -202,6 +249,17 @@ class ToolPresenceService:
 
     def _handle(self, event: PresenceEvent, now: float) -> None:
         epc = event.epc
+        if event.kind == "lost":
+            # Its reader stopped while others read on: unknown, no alarm.
+            self._pending.pop(epc, None)
+            with self._lock:
+                self._unknown.discard(epc)
+                self._last_write.pop(epc, None)
+                tool_id = self._known.pop(epc, None)
+            if tool_id is not None:
+                logger.warning("Presence: reader of tool %s stopped; unknown", tool_id)
+                self.database.set_tool_presence(tool_id, "unknown")
+            return
         if event.kind in ("new", "back"):
             if self._pending.pop(epc, None) is not None:
                 self._diagnostics.increment("alarms_cancelled_total")

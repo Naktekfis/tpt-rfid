@@ -103,6 +103,7 @@ def tool_left(service, clock, uids_present=()):
 def tool_back(service, clock, uid):
     clock.t += 1
     service.on_round([uid])
+    service.on_round([uid])  # back needs two reads within three rounds
 
 
 # ---- NFC identity ----
@@ -294,6 +295,7 @@ def test_session_start_verifies_own_unverified_returns(
     clock.t += 6
     service.on_round([])
     clock.t += 1
+    service.on_round(["T1", "T2"])
     service.on_round(["T1", "T2"])
     assert len(database.get_unverified_returns()) == 2
     start_session(kiosk, clock, alice)

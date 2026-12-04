@@ -71,6 +71,8 @@ def test_back_closes_alarm(env, database):
     service.on_round([])
     clock.t = 7
     service.on_round(["T1"])
+    assert len(service.open_alarms()) == 1  # one read is not a return yet
+    service.on_round(["T1"])
     assert service.open_alarms() == []
     assert Tool.query.filter_by(rfid_uid="T1").one().presence == "present"
 
@@ -368,3 +370,55 @@ def test_reader_stall_sets_unknown_then_resumed_rounds_judge_afresh(env, databas
         service.on_round(["STALL-HERE"])
     assert presence(here) == "present" and presence(gone) == "missing"
     assert service.open_alarms() == [] and reader.beeps == 0
+
+
+class FakeMultiReader(FakeReader):
+    def __init__(self):
+        super().__init__()
+        self.readers = [FakeReader(), FakeReader()]
+
+
+def test_stopped_reader_makes_its_tools_unknown_without_alarm(app, database):
+    clock = Clock()
+    reader = FakeMultiReader()
+    service = ToolPresenceService(
+        app, database, reader, PresenceMonitor(1.5, clock=clock), True, clock=clock
+    )
+    top, bottom = (r.listeners[0] for r in reader.readers)
+    assert reader.listeners == []  # presence listens to each reader itself
+    make_tool(database, "TOP")
+    make_tool(database, "LOW")
+    top(["TOP"])
+    bottom(["LOW"])
+    for t in range(1, 32):  # the bottom reader stops, the top one reads on
+        clock.t = t
+        top(["TOP"])
+    assert service.open_alarms() == [] and reader.beeps == 0
+    assert Tool.query.filter_by(rfid_uid="LOW").one().presence == "unknown"
+    assert Tool.query.filter_by(rfid_uid="TOP").one().presence == "present"
+
+
+def test_learned_gaps_are_saved_and_loaded(app, database, tmp_path):
+    path = str(tmp_path / "profiles.json")
+    clock = Clock()
+    service = ToolPresenceService(
+        app,
+        database,
+        FakeReader(),
+        PresenceMonitor(1.5, clock=clock, max_missing_after=4.5),
+        clock=clock,
+        profile_path=path,
+    )
+    service.on_round(["T1"])
+    clock.t = 3.0  # a 3 s gap ended by a read: 1.5 x 3 s hits the 4.5 s ceiling
+    service.on_round(["T1"])
+    service.stop()
+    again = ToolPresenceService(
+        app,
+        database,
+        FakeReader(),
+        PresenceMonitor(1.5, clock=clock, max_missing_after=4.5),
+        clock=clock,
+        profile_path=path,
+    )
+    assert again.monitor.limit_for("T1") == (4.5, True)

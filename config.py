@@ -70,6 +70,11 @@ class Config:
     # An unborrowed tool must stay gone this much longer (s) before the alarm,
     # so weak reads at the edge of the field do not raise false alarms.
     RFID_ALARM_CONFIRM_SECONDS = float(os.getenv("RFID_ALARM_CONFIRM_SECONDS", "0.5"))
+    # Tags with long read gaps get a longer per-tag deadline (learned), but
+    # the alarm never comes later than this (s) after the last read.
+    RFID_ALARM_MAX_SECONDS = float(os.getenv("RFID_ALARM_MAX_SECONDS", "5"))
+    # JSON file of the learned per-tag read gaps; unset = instance/, "" = off.
+    RFID_PRESENCE_PROFILES = os.getenv("RFID_PRESENCE_PROFILES")
     # Beep the reader when an unborrowed tool leaves.
     RFID_ALARM_ENABLED = os.getenv("RFID_ALARM_ENABLED", "true").lower() == "true"
 
@@ -85,10 +90,11 @@ class Config:
     # Camera remains available for tool photography.
     CAMERA_ENABLED = os.getenv("CAMERA_ENABLED", "false").lower() == "true"
     CAMERA_INDEX = int(os.getenv("CAMERA_INDEX", "0"))
-    # Private alarm evidence; no automatic deletion of older captures.
+    # Private alarm evidence (photos, records and clips). When full, the oldest
+    # clips are deleted; photos and records are never deleted automatically.
     SECURITY_STORAGE_DIR = os.getenv("SECURITY_STORAGE_DIR")
     SECURITY_MAX_STORAGE_BYTES = int(
-        os.getenv("SECURITY_MAX_STORAGE_BYTES", "209715200")
+        os.getenv("SECURITY_MAX_STORAGE_BYTES", str(2 * 1024**3))
     )
     CAMERA_OBSTRUCTION_SECONDS = float(os.getenv("CAMERA_OBSTRUCTION_SECONDS", "5"))
     CAMERA_RECOVERY_SECONDS = float(os.getenv("CAMERA_RECOVERY_SECONDS", "3"))

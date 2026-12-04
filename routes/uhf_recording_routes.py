@@ -21,8 +21,16 @@ def _text(data: dict, key: str):
 
 
 def create_uhf_recording_blueprint(
-    recorder, experiment, kiosk, database, verify_pin, admin_required, limiter
+    recorder,
+    experiment,
+    kiosk,
+    database,
+    verify_pin,
+    admin_required,
+    limiter,
+    presence_limit=lambda epc: (0.0, False),
 ):
+    """`presence_limit(epc)` -> (missing deadline s, unreliable) for the table."""
     bp = Blueprint("uhf_recording", __name__)
 
     def bad(message: str, code: int = 400):
@@ -55,6 +63,9 @@ def create_uhf_recording_blueprint(
             dict(t, **recorder.layout.tool(t["tool_id"]))
             for t in database.get_tool_tags()
         ]
+        for item in items:
+            limit, unreliable = presence_limit(item["epc"])
+            item["limit_s"], item["unreliable"] = round(limit, 2), unreliable
         return jsonify(
             success=True,
             rack_width_cm=layout["rack_width_cm"],

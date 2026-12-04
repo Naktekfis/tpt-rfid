@@ -11,14 +11,77 @@ import logging
 import os
 import queue
 import re
+import shutil
 import threading
 import time
 import uuid
+from collections import deque
 from datetime import datetime
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
 EVENT_ID = re.compile(r"^[a-f0-9]{32}$")
+# Event clips: a rolling buffer keeps the last CLIP_PRE_SECONDS of camera
+# frames, so a clip also shows what happened before the alarm.
+CLIP_FPS = 5
+CLIP_PRE_SECONDS = 20.0
+CLIP_POST_SECONDS = 10.0
+CLIP_JPEG_QUALITY = 70
+
+
+def encode_jpeg(frame, quality=80):
+    import cv2
+
+    ok, encoded = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, quality])
+    if not ok:
+        raise ValueError("JPEG encoding failed")
+    return encoded.tobytes()
+
+
+class ClipRecorder:
+    """Rolling JPEG buffer of the camera. `begin(event_id)` takes the buffered
+    past as the start of a clip; `tick()` adds frames and returns the clips
+    whose CLIP_POST_SECONDS have passed, as (event_id, [(offset_s, jpeg)])."""
+
+    def __init__(self, camera, clock=time.monotonic, pre=CLIP_PRE_SECONDS,
+                 post=CLIP_POST_SECONDS):
+        self.camera = camera
+        self.pre = pre
+        self.post = post
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._frames = deque()  # (monotonic time, jpeg)
+        self._pending = []  # [event_id, started, frames]
+
+    def begin(self, event_id):
+        with self._lock:
+            self._pending.append([event_id, self._clock(), list(self._frames)])
+
+    def tick(self):
+        now = self._clock()
+        frame = self.camera.read()
+        jpeg = encode_jpeg(frame, CLIP_JPEG_QUALITY) if frame is not None else None
+        with self._lock:
+            if jpeg is not None:
+                self._frames.append((now, jpeg))
+                for pending in self._pending:
+                    pending[2].append((now, jpeg))
+            while self._frames and self._frames[0][0] < now - self.pre:
+                self._frames.popleft()
+            done = [p for p in self._pending if now - p[1] >= self.post]
+            self._pending = [p for p in self._pending if now - p[1] < self.post]
+        return [self._clip(p) for p in done]
+
+    def flush(self):
+        """Every unfinished clip with the frames it has (on shutdown)."""
+        with self._lock:
+            done, self._pending = self._pending, []
+        return [self._clip(p) for p in done]
+
+    @staticmethod
+    def _clip(pending):
+        event_id, started, frames = pending
+        return event_id, [(round(t - started, 2), jpeg) for t, jpeg in frames]
 
 
 def utc_now():
@@ -128,6 +191,10 @@ class EvidenceStore:
             previous = self.get(event["event_id"])
             if previous and previous.get("acknowledged_at"):
                 event["acknowledged_at"] = previous["acknowledged_at"]
+            # The stored clip outcome wins over a caller's stale "recording".
+            clip = (previous or {}).get("clip")
+            if clip and clip.get("status") != "recording":
+                event["clip"] = clip
             self._atomic(self.directory / (event["event_id"] + ".json"),
                          json.dumps(event, ensure_ascii=False).encode("utf-8"))
 
@@ -157,10 +224,71 @@ class EvidenceStore:
         # Use occurrence time, since acknowledgement changes the file mtime.
         return sorted(result, key=lambda event: event["started_at"], reverse=True)[:limit]
 
+    def _used_bytes(self):
+        return sum(path.stat().st_size for path in self.directory.rglob("*.jpg"))
+
+    def _make_room(self, size, keep=None):
+        """Delete the oldest clips (never photos or records) until `size`
+        bytes fit under the limit; False if they still do not fit."""
+        used = self._used_bytes()
+        if used + size <= self.max_storage_bytes:
+            return True
+        clips = self.directory / "clips"
+        owners = sorted(
+            (event for event in self.events(limit=None)
+             if event["event_id"] != keep and (clips / event["event_id"]).is_dir()),
+            key=lambda event: event["started_at"],
+        )
+        for event in owners:
+            folder = clips / event["event_id"]
+            used -= sum(path.stat().st_size for path in folder.glob("*.jpg"))
+            shutil.rmtree(str(folder))
+            event["clip"] = dict(event.get("clip") or {}, status="deleted_for_space")
+            self._atomic(self.directory / (event["event_id"] + ".json"),
+                         json.dumps(event, ensure_ascii=False).encode("utf-8"))
+            logger.info("Security: oldest clip %s deleted for space", event["event_id"])
+            if used + size <= self.max_storage_bytes:
+                return True
+        return False
+
+    def add_clip(self, event_id, frames):
+        """Store `frames` [(offset_s, jpeg)] as the event's clip."""
+        with self._lock:
+            self._prepare()
+            event = self.get(event_id)
+            if event is None:
+                return
+            clip = {"status": "captured", "fps": CLIP_FPS,
+                    "offsets": [offset for offset, _ in frames]}
+            if not frames:
+                clip = {"status": "camera_unavailable"}
+            elif not self._make_room(sum(len(jpeg) for _, jpeg in frames), keep=event_id):
+                clip = {"status": "storage_full"}
+            else:
+                folder = self.directory / "clips" / event_id
+                temporary = self.directory / "clips" / ("." + event_id)
+                shutil.rmtree(str(temporary), ignore_errors=True)
+                temporary.mkdir(mode=0o700, parents=True)
+                for index, (_, jpeg) in enumerate(frames):
+                    path = temporary / "{:04d}.jpg".format(index)
+                    path.write_bytes(jpeg)
+                    os.chmod(str(path), 0o600)
+                shutil.rmtree(str(folder), ignore_errors=True)
+                os.replace(str(temporary), str(folder))
+            event["clip"] = clip
+            self._atomic(self.directory / (event_id + ".json"),
+                         json.dumps(event, ensure_ascii=False).encode("utf-8"))
+
+    def clip_frame_path(self, event_id, index):
+        event = self.get(event_id)
+        if not event or (event.get("clip") or {}).get("status") != "captured":
+            return None
+        path = self.directory / "clips" / event_id / "{:04d}.jpg".format(index)
+        return path if path.is_file() else None
+
     def add_photo(self, event, jpeg):
         with self._lock:
-            used = sum(path.stat().st_size for path in self.directory.glob("*.jpg"))
-            if used + len(jpeg) > self.max_storage_bytes:
+            if not self._make_room(len(jpeg)):
                 event["photo_status"] = "storage_full"
             else:
                 self._atomic(self.directory / (event["event_id"] + ".jpg"), jpeg)
@@ -209,6 +337,8 @@ class SecurityService:
         self.storage_error = None
         self.condition = "disabled" if not enabled else "warming_up"
         self.detector = ObstructionDetector()
+        self.clips = ClipRecorder(camera)
+        self._clip_thread = None
 
     def start(self):
         if self._thread and self._thread.is_alive():
@@ -216,11 +346,37 @@ class SecurityService:
         self._stop.clear()
         self._thread = threading.Thread(target=self._run, name="security", daemon=True)
         self._thread.start()
+        if self.enabled:
+            self._clip_thread = threading.Thread(
+                target=self._run_clips, name="security-clips", daemon=True)
+            self._clip_thread.start()
 
     def stop(self):
         self._stop.set()
         if self._thread:
             self._thread.join(timeout=3)
+        if self._clip_thread:
+            self._clip_thread.join(timeout=3)
+            self._store_clips(self.clips.flush())
+
+    def _begin_clip(self, event):
+        if self.enabled:
+            event["clip"] = {"status": "recording"}
+            self.clips.begin(event["event_id"])
+
+    def _store_clips(self, done):
+        for event_id, frames in done:
+            try:
+                self.store.add_clip(event_id, frames)
+            except OSError:
+                logger.exception("Cannot store security clip %s", event_id)
+
+    def _run_clips(self):
+        while not self._stop.wait(1.0 / CLIP_FPS):
+            try:
+                self._store_clips(self.clips.tick())
+            except Exception:  # thread boundary: keep buffering after a bad frame
+                logger.exception("Security clip buffer failed")
 
     def _event(self, kind, **fields):
         event = {"event_id": uuid.uuid4().hex, "kind": kind,
@@ -235,6 +391,7 @@ class SecurityService:
         event = self._event("tool_alarm", alarm_id=str(alarm["alarm_id"]),
                             tool_id=alarm.get("tool_id"),
                             tool_name=alarm.get("tool_name"))
+        self._begin_clip(event)
         try:
             frame = self.camera.read()
         except Exception:  # callback boundary: evidence must not suppress the alarm
@@ -255,12 +412,7 @@ class SecurityService:
             self.store.save(event)
             return
         try:
-            import cv2
-
-            ok, encoded = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 80])
-            if not ok:
-                raise ValueError("JPEG encoding failed")
-            self.store.add_photo(event, encoded.tobytes())
+            self.store.add_photo(event, encode_jpeg(frame))
         except Exception:  # worker boundary: an image failure must not stop monitoring
             logger.exception("Security image capture failed")
             event["photo_status"] = "capture_failed"
@@ -309,6 +461,8 @@ class SecurityService:
             if self._active is None:
                 self._active = self._event("camera_" + condition)
                 new_incident = True
+                if condition == "suspected_obstruction":
+                    self._begin_clip(self._active)
                 if self.alarm_enabled:
                     if condition == "suspected_obstruction":
                         # Covered lens: a long run of beeps, unlike a tool alarm.
