@@ -111,7 +111,7 @@
         body.textContent = '';
         const shown = tools.filter(function (t) { return !q || t.name.toLowerCase().indexOf(q) >= 0 || t.epc.toLowerCase().indexOf(q) >= 0; });
         if (!shown.length) {
-            body.appendChild(h('tr', null, h('td', { colspan: '8', class: 'empty', text: tools.length ? 'Tidak ada alat yang cocok.' : 'Belum ada alat terdaftar.' })));
+            body.appendChild(h('tr', null, h('td', { colspan: '9', class: 'empty', text: tools.length ? 'Tidak ada alat yang cocok.' : 'Belum ada alat terdaftar.' })));
             return;
         }
         shown.forEach(function (t) {
@@ -137,7 +137,8 @@
             body.appendChild(h('tr', null,
                 h('td', null, box), h('td', null, h('strong', { text: t.name })), h('td', null, pick),
                 h('td', { class: 'num', id: 'pos-' + t.tool_id, text: t.in_rack ? dec(t.x, 2) : '–' }),
-                h('td', null, h('code', { text: t.epc })), cells[0], cells[1], cells[2]));
+                h('td', null, h('code', { text: t.epc })), cells[0], cells[1], cells[2],
+                h('td', { class: 'num', text: dec(t.limit_s, 1) + ' s' + (t.unreliable ? ' · tidak andal' : '') })));
         });
         renderSeen();
     }

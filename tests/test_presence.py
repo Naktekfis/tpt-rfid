@@ -1,3 +1,5 @@
+import pytest
+
 from utils.presence import PresenceMonitor
 
 
@@ -58,8 +60,71 @@ def test_back_after_missing():
     clock.t = 10
     m.update([])
     clock.t = 11
+    assert m.update(["A"]) == []  # one read: not back yet
+    clock.t = 11.1
     assert kinds(m.update(["A"])) == [("back", "A")]
-    assert m.snapshot()["A"] == {"state": "present", "last_seen": 11}
+    assert m.snapshot()["A"] == {"state": "present", "last_seen": 11.1, "limit": 5.0}
+
+
+def test_one_stray_read_is_not_back():
+    m, clock = make()
+    m.update(["A"])
+    clock.t = 10
+    m.update([])
+    for t in (11, 11.1, 11.2):  # hit, miss, miss
+        clock.t = t
+        assert m.update(["A"] if t == 11 else []) == []
+    clock.t = 12  # a new single read starts counting afresh
+    assert m.update(["A"]) == []
+    clock.t = 12.1
+    assert kinds(m.update(["B", "A"])) == [("back", "A"), ("new", "B")]
+
+
+def test_deadline_learns_miss_bursts_up_to_ceiling():
+    clock = Clock()
+    m = PresenceMonitor(missing_after=1.5, clock=clock, max_missing_after=4.5)
+    m.update(["A"])
+    assert m.limit_for("A") == (1.5, False)
+    clock.t = 1.4  # 1.4 s gap: a burst, the deadline becomes 2.1 s
+    m.update(["A"])
+    assert m.limit_for("A") == (pytest.approx(2.1), False)
+    clock.t = 3.4  # 2.0 s gap no longer leaves
+    assert m.update([]) == []
+    m.update(["A"])
+    assert m.limit_for("A") == (pytest.approx(3.0), False)
+    clock.t = 7.4  # 4 s gap: deadline capped at 4.5 s, tag unreliable
+    assert m.update(["A"]) == []
+    assert m.limit_for("A") == (4.5, True)
+    clock.t = 12.0  # beyond the ceiling it still leaves
+    assert kinds(m.update([])) == [("left", "A")]
+    restored = PresenceMonitor(1.5, clock=clock, max_missing_after=4.5)
+    restored.load_profiles(m.profiles())
+    assert restored.limit_for("A") == (4.5, True)
+    assert m.limit_for("B") == (1.5, False)
+
+
+def test_silent_reader_is_no_evidence_then_its_tags_are_lost():
+    m, clock = make()  # missing_after 5 s
+    m.update(["A"], source=0)
+    m.update(["B"], source=1)
+    for t in range(1, 30):  # reader 1 stops; reader 0 keeps reading A
+        clock.t = t
+        assert m.update(["A"], source=0) == []
+    clock.t = 31  # reader 1 silent > 30 s: B is unknown, not missing
+    assert kinds(m.update(["A"], source=0)) == [("lost", "B")]
+    assert "B" not in m.snapshot()
+    clock.t = 32  # reader 1 back: B is new again
+    assert kinds(m.update(["B"], source=1)) == [("new", "B")]
+
+
+def test_tag_seen_by_both_readers_leaves_when_both_have_looked():
+    m, clock = make()
+    m.update(["A"], source=0)
+    m.update(["A"], source=1)
+    clock.t = 6
+    assert m.update([], source=0) == []  # reader 1 has not looked yet
+    clock.t = 6.1
+    assert kinds(m.update([], source=1)) == [("left", "A")]
 
 
 def test_short_gap_is_not_left():

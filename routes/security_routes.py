@@ -34,6 +34,18 @@ def create_security_blueprint(service, database, admin_required):
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response
 
+    @bp.route("/api/admin/security/events/<event_id>/clip/<int:index>")
+    @admin_required
+    def clip_frame(event_id, index):
+        path = service.store.clip_frame_path(event_id, index)
+        if path is None:
+            return jsonify(success=False, error="Klip tidak tersedia"), 404
+        response = send_file(str(path.resolve()), mimetype="image/jpeg", conditional=False)
+        # Frames never change once stored: let the player reuse them.
+        response.headers["Cache-Control"] = "private, max-age=3600"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+
     @bp.route("/api/admin/security/events/<event_id>/ack", methods=["POST"])
     @admin_required
     def acknowledge(event_id):

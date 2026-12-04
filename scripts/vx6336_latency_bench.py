@@ -104,9 +104,9 @@ class MeasuredPresenceMonitor(PresenceMonitor):
         super().__init__(clock=clock)
         self.wall_samples = []
 
-    def update(self, epcs):
+    def update(self, epcs, source=0):
         started = time.perf_counter()
-        events = super().update(epcs)
+        events = super().update(epcs, source)
         self.wall_samples.append(time.perf_counter() - started)
         return events
 

@@ -121,11 +121,18 @@ presence_service = ToolPresenceService(
     app,
     database,
     rfid_reader,
-    PresenceMonitor(missing_after=app.config.get("RFID_MISSING_AFTER", 1.5)),
+    PresenceMonitor(
+        missing_after=app.config.get("RFID_MISSING_AFTER", 1.5),
+        max_missing_after=app.config.get("RFID_ALARM_MAX_SECONDS", 5.0)
+        - app.config.get("RFID_ALARM_CONFIRM_SECONDS", 0.5),
+    ),
     alarm_enabled=app.config.get("RFID_ALARM_ENABLED", True),
     alarm_confirm_seconds=app.config.get("RFID_ALARM_CONFIRM_SECONDS", 0.5),
     background=True,
     experiment=experiment_mode,
+    profile_path=app.config.get("RFID_PRESENCE_PROFILES")
+    if app.config.get("RFID_PRESENCE_PROFILES") is not None
+    else os.path.join(app.instance_path, "presence_profiles.json"),
 )
 # Camera for tool photographs.
 camera = create_camera(
@@ -151,7 +158,7 @@ security_service = SecurityService(
     alarm_enabled=app.config.get("RFID_ALARM_ENABLED", True),
     debounce_seconds=app.config.get("CAMERA_OBSTRUCTION_SECONDS", 5.0),
     recovery_seconds=app.config.get("CAMERA_RECOVERY_SECONDS", 3.0),
-    max_storage_bytes=app.config.get("SECURITY_MAX_STORAGE_BYTES", 209715200),
+    max_storage_bytes=app.config.get("SECURITY_MAX_STORAGE_BYTES", 2 * 1024**3),
 )
 presence_service.alarm_observer = security_service.record_tool_alarm
 # `python app.py` with debug runs a reloader parent that only watches files
@@ -291,6 +298,7 @@ app.register_blueprint(
         lambda pin: check_password_hash(ADMIN_PIN_HASH, pin),
         admin_required,
         limiter,
+        presence_service.monitor.limit_for,
     )
 )
 
