@@ -68,6 +68,19 @@ logger = logging.getLogger(__name__)
 app = Flask(__name__)
 app.config.from_object(get_config())
 
+
+@app.url_defaults
+def static_cache_buster(endpoint, values):
+    """?v=<mtime> on static URLs: a deploy reaches the kiosk without a hard refresh."""
+    if endpoint == "static" and "filename" in values and "v" not in values:
+        try:
+            values["v"] = int(
+                os.path.getmtime(os.path.join(app.static_folder, values["filename"]))
+            )
+        except OSError:
+            pass
+
+
 # Configure Flask-Mail
 app.config["MAIL_SERVER"] = os.getenv("MAIL_SERVER", "smtp.gmail.com")
 app.config["MAIL_PORT"] = int(os.getenv("MAIL_PORT", 587))
