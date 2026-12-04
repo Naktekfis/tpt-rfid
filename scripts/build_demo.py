@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -75,7 +76,7 @@ APIS = [
 ]
 
 DEMO_TAGS = '<script src="/demo/data.js"></script><script src="/demo/demo.js"></script>'
-UI_TAG = '<script src="/static/js/ui.js"></script>'
+UI_TAG = re.compile(r'<script src="/static/js/ui\.js(\?v=\d+)?"></script>')
 
 
 def tool(name: str) -> Tool:
@@ -88,10 +89,10 @@ def set_presence(name: str, presence: str) -> None:
 
 
 def write_page(path: str, html: str) -> None:
-    assert UI_TAG in html, f"{path}: ui.js tag not found, demo.js would not load"
+    assert UI_TAG.search(html), f"{path}: ui.js tag not found, demo.js would not load"
     out = DIST / path.lstrip("/") / "index.html"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(html.replace(UI_TAG, DEMO_TAGS + UI_TAG), encoding="utf-8")
+    out.write_text(UI_TAG.sub(lambda m: DEMO_TAGS + m.group(0), html, count=1), encoding="utf-8")
 
 
 def get_json(client, url: str):
