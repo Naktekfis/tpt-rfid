@@ -44,6 +44,7 @@
     <div class="toasts" id="toasts" aria-live="polite"></div>
 
     <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
+    {% if on_kiosk %}<script src="{{ url_for('static', filename='js/vkeyboard.js') }}"></script>{% endif %}
     <script>
         // Hidden exit to the desktop: 5 taps in the top-left corner within 3 s.
         (function () {

@@ -608,3 +608,12 @@ a:hover {
 
 /* TF logo at 70% of the ITB logo's size in every lockup (user, 2026-11-30). zoom also shrinks its layout box. */
 img[src*="Logo_Teknik_Fisika"] { zoom: 0.7; }
+
+/* Kiosk on-screen keyboard (static/js/vkeyboard.js) */
+.vkb { position: fixed; z-index: 1000; left: 0; right: 0; bottom: 0; padding: var(--sp-2); background: var(--c-surface); border-top: 1px solid var(--c-ink); display: grid; gap: var(--sp-2); }
+.vkb[hidden] { display: none; }
+.vkb__row { display: flex; gap: var(--sp-2); justify-content: center; }
+.vkb .vkb__key { flex: 1 1 0; max-width: 5rem; min-height: 3.5rem; padding: 0; justify-content: center; font-size: var(--fs-xl); touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.vkb .vkb__key--fn { flex: 1.5 1 0; max-width: 7.5rem; font-size: var(--fs-base); }
+.vkb .vkb__key--space { flex: 5 1 0; max-width: none; }
+.vkb .vkb__key.is-on, .vkb .btn--secondary:active { background: var(--c-fill); }
