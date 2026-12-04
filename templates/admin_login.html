@@ -68,14 +68,15 @@
                 <p class="face-login__instruction" id="face-instruction" role="status" aria-live="polite"></p>
                 <p class="field__hint" id="face-hint"></p>
                 <div class="form__actions">
-                    <button type="button" class="btn btn--secondary" id="face-cancel">{% if on_kiosk %}Batal, pakai PIN{% else %}Batal{% endif %}</button>
+                    <button type="button" class="btn btn--secondary" id="face-cancel">Batal</button>
                 </div>
             </div>
             <p class="form-error" id="face-error" role="alert"></p>
-            <p class="menu-label">Atau masukkan PIN</p>
+            <p class="menu-label" id="pin-label"{% if on_kiosk %} hidden{% endif %}>Atau masukkan PIN</p>
         </section>
 
-        <form class="form login-form" id="login-form" autocomplete="off" novalidate>
+        {# Kiosk: hidden until 3 failed face attempts, or shown at once when face login is unavailable (admin_login.js). #}
+        <form class="form login-form" id="login-form" autocomplete="off" novalidate{% if on_kiosk %} hidden{% endif %}>
             <div class="field">
                 <label class="field__label" for="pin">PIN</label>
                 {% if on_kiosk %}
