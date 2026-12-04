@@ -160,6 +160,32 @@ UI.startClock();
     });
 })();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function () {});
+{% if on_kiosk and admin_area %}
+// Kiosk: admin mode untouched for 10 min goes back to the station; a red bar warns 1 min before (shown 8 s).
+(function () {
+    const LIMIT = 10 * 60 * 1000, WARN = 60 * 1000, BAR_MS = 8000;
+    let last = Date.now(), warned = false, bar = null;
+    function active() {
+        last = Date.now();
+        warned = false;
+        if (bar) { bar.remove(); bar = null; }
+    }
+    ['pointerdown', 'keydown', 'wheel', 'input'].forEach(function (t) {
+        document.addEventListener(t, active, { capture: true, passive: true });
+    });
+    setInterval(function () {
+        const idle = Date.now() - last;
+        if (idle >= LIMIT) { location.href = '{{ url_for('admin_logout') }}'; return; }
+        if (idle >= LIMIT - WARN && !warned) {
+            warned = true;
+            bar = UI.h('div', { class: 'bar bar--danger', role: 'alert' },
+                'Tidak ada aktivitas. Mode Admin akan keluar otomatis dalam 1 menit — sentuh layar untuk tetap masuk.');
+            document.getElementById('banners').appendChild(bar);
+            setTimeout(function () { if (bar) { bar.remove(); bar = null; } }, BAR_MS);
+        }
+    }, 1000);
+})();
+{% endif %}
 </script>
 {% block page_scripts %}{% endblock %}
 {% endblock %}
