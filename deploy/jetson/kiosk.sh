@@ -13,10 +13,25 @@ for _ in $(seq 1 120); do
     sleep 1
 done
 
-# No screen blanking or power saving.
+# Screen off after 1 hour without touch/mouse input; a tap wakes it. No X
+# screensaver (it would only draw a blank window over the kiosk).
 xset s off || true
-xset -dpms || true
 xset s noblank || true
+xset +dpms || true
+xset dpms 0 0 3600 || true
+
+# Experiment mode keeps the screen on: poll the kiosk state every 30 s.
+(
+    on=0
+    while sleep 30; do
+        if curl -fs "${URL%/kiosk}/api/kiosk/state" | grep -q '"experiment_mode": *true'; then
+            [ "$on" = 1 ] || { xset -dpms; xset dpms force on; on=1; } || true
+        elif [ "$on" = 1 ]; then
+            xset +dpms || true
+            on=0
+        fi
+    done
+) &
 
 # Hide the mouse cursor if unclutter is installed.
 if command -v unclutter >/dev/null; then
