@@ -71,13 +71,24 @@ def test_one_stray_read_is_not_back():
     m.update(["A"])
     clock.t = 10
     m.update([])
-    for t in (11, 11.1, 11.2):  # hit, miss, miss
+    for t in (11, 11.1, 11.2):  # one read, then misses
         clock.t = t
         assert m.update(["A"] if t == 11 else []) == []
-    clock.t = 12  # a new single read starts counting afresh
+    clock.t = 12.5  # more than 1 s later: starts afresh
     assert m.update(["A"]) == []
-    clock.t = 12.1
-    assert kinds(m.update(["B", "A"])) == [("back", "A"), ("new", "B")]
+    clock.t = 12.6  # second read within 1 s, whichever reader
+    assert kinds(m.update(["B", "A"], source=1)) == [("back", "A"), ("new", "B")]
+
+
+def test_weak_tag_comes_back_despite_missed_rounds():
+    m, clock = make()
+    m.update(["A"])
+    clock.t = 10
+    m.update([])  # left
+    for i in range(1, 9):  # read in only 2 of 8 rounds, 0.8 s apart
+        clock.t = 11 + i * 0.1
+        events = m.update(["A"] if i in (1, 8) else [])
+    assert kinds(events) == [("back", "A")]
 
 
 def test_deadline_learns_miss_bursts_up_to_ceiling():

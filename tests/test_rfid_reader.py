@@ -5,6 +5,7 @@ import pytest
 from tests.test_vx6336 import EPC_A, EPC_B, inventory_data, response_frame
 from utils import vx6336
 from utils.rfid_reader import (
+    BeamTurns,
     MultiReader,
     ReaderSightings,
     RFIDReaderMock,
@@ -552,3 +553,35 @@ def test_reader_serial_devices_reads_usb_ids(tmp_path):
         (sys_tty / name).mkdir()
         (sys_tty / name / "device").symlink_to(interface / name)
     assert reader_serial_devices(str(sys_tty)) == ["/dev/ttyUSB0"]
+
+
+def test_beam_turns_alternate_and_skip_a_disconnected_reader():
+    import threading
+    from types import SimpleNamespace
+
+    readers = [SimpleNamespace(connected=True), SimpleNamespace(connected=True)]
+    turns = BeamTurns(readers, wait=5.0)
+    order, inside = [], []
+
+    def run(index):
+        for _ in range(5):
+            with turns.turn(index):
+                inside.append(index)
+                assert len(inside) == 1  # never two inventories at once
+                order.append(index)
+                time.sleep(0.002)
+                inside.pop()
+
+    threads = [threading.Thread(target=run, args=(i,)) for i in (1, 0)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=10)
+    assert order == [0, 1] * 5
+
+    readers[1].connected = False  # reader 1 gone: reader 0 does not wait
+    started = time.monotonic()
+    for _ in range(3):
+        with turns.turn(0):
+            pass
+    assert time.monotonic() - started < 1.0

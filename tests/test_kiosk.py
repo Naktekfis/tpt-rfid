@@ -103,7 +103,7 @@ def tool_left(service, clock, uids_present=()):
 def tool_back(service, clock, uid):
     clock.t += 1
     service.on_round([uid])
-    service.on_round([uid])  # back needs two reads within three rounds
+    service.on_round([uid])  # back needs two reads within 1 s
 
 
 # ---- NFC identity ----
