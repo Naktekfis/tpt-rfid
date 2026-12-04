@@ -22,7 +22,7 @@ import math
 import secrets
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Callable, Dict, Optional
 
 from utils.liveness import yaw
@@ -31,7 +31,6 @@ logger = logging.getLogger(__name__)
 
 REASONS = {
     "no_face": "Wajah tidak terlihat jelas. Mendekat ke kamera dan ulangi.",
-    "multiple_faces": "Lebih dari satu wajah di depan kamera. Ulangi sendirian.",
     "camera": "Kamera tidak mengirim gambar.",
     "cancelled": "Dibatalkan.",
     "error": "Terjadi kesalahan. Ulangi.",
@@ -65,7 +64,6 @@ class Capture:
     best: Optional[bytes] = None
     best_sharpness: float = -1.0
     finished_at: float = 0.0
-    seen: Dict[str, int] = field(default_factory=dict)
 
     @property
     def instruction(self) -> str:
@@ -201,7 +199,7 @@ class PhotoCapture:
         try:
             while capture.state == "running":
                 if self._clock() > capture.shoot_at + s.capture_seconds:
-                    self._fail(capture, self._why_not(capture))
+                    self._fail(capture, "no_face")
                     break
                 frame = self.camera.read()
                 if frame is None:
@@ -236,14 +234,10 @@ class PhotoCapture:
             for f in self.engine.detect(frame)
             if min(f.box[2], f.box[3]) >= s.min_face_px
         ]
-        if len(faces) != 1:
-            kind = "multiple_faces" if faces else "no_face"
-            capture.seen[kind] = capture.seen.get(kind, 0) + 1
-            capture.hint = (
-                "Hanya satu wajah di depan kamera" if faces else "Mendekat ke kamera"
-            )
+        if not faces:
+            capture.hint = "Mendekat ke kamera"
             return
-        face = faces[0]
+        face = faces[0]  # the largest (closest); others are ignored
         if abs(yaw(face.landmarks)) > s.facing_yaw:
             capture.hint = "Hadapkan wajah ke kamera"
             return
@@ -270,11 +264,6 @@ class PhotoCapture:
             )
 
     # ---------- Helpers ----------
-
-    def _why_not(self, capture: Capture) -> str:
-        if capture.seen.get("multiple_faces", 0) > capture.seen.get("no_face", 0):
-            return "multiple_faces"
-        return "no_face"
 
     def _fail(self, capture: Capture, reason: str) -> None:
         if capture.state != "running":

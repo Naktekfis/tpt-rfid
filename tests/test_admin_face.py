@@ -125,7 +125,6 @@ def test_login_passes_and_gives_only_this_browser_a_session(app, client, face):
 @pytest.mark.parametrize(
     "frames, reason",
     [
-        (good(live=0.3), "spoof"),
         (good("B"), "unknown_face"),
         (good("A", after="B"), "unknown_face"),  # swapped partway
         ([front()] * 3, "camera"),  # walked away: no more frames
@@ -234,8 +233,6 @@ def test_only_poor_remote_frames_end_as_poor_image(client, face, frames_as_json)
 def test_remote_frames_use_the_remote_liveness_models(client, face, frames_as_json):
     enrol("Ahmad", "A")
     phone = {**front(live=0.1), "live_remote": 0.9}  # mn3-like low, remote model high
-    _, kiosk = login(client, face, [phone] * 6)
-    assert (kiosk["state"], kiosk["reason"]) == ("failed", "spoof")
     client.post("/api/admin/face/login/start", headers=PROXIED)
     for _ in range(6):
         result = post_frame(client, phone).get_json()
@@ -350,11 +347,11 @@ def test_pin_logins_are_logged(admin_client):
     assert [e["success"] for e in events] == [True, False]
 
 
-def test_second_face_during_the_attempt_fails(client, face):
+def test_only_the_largest_face_counts(client, face):
     enrol("Ahmad", "A")
-    two = {"faces": [("A", 0.0), ("B", 0.0)], "live": 0.95}
-    _, result = login(client, face, [front()] * 2 + [two] + good())
-    assert result["reason"] == "multiple_faces"
+    two = {"faces": [("A", 0.0), ("B", 0.0)], "live": 0.95}  # detect(): largest first
+    _, result = login(client, face, [front()] * 2 + [two] * 4)
+    assert result["state"] == "passed"
 
 
 def test_enrol_under_an_existing_name_needs_the_same_face(admin_client, face):
@@ -378,13 +375,12 @@ def test_face_session_ends_at_its_deadline(client, face):
     assert not is_admin(client)
 
 
-def test_two_doubtful_frames_are_tolerated_three_are_not(client, face):
+def test_kiosk_liveness_is_logged_not_enforced(client, face, caplog):
     enrol("Ahmad", "A")
-    _, result = login(client, face, [front("A", 0.2)] * 2 + [front()] * 4)
+    with caplog.at_level("INFO", logger="utils.admin_face"):
+        _, result = login(client, face, good(live=0.2))
     assert result["state"] == "passed"
-    client.get("/admin/logout")
-    _, result = login(client, face, [front("A", 0.2)] * 3 + [front()] * 3)
-    assert result["reason"] == "spoof"
+    assert "'fake': 0.2" in caplog.text
 
 
 def test_face_turned_away_is_not_counted(client, face):

@@ -23,8 +23,9 @@ tunnel's email OTP. Phone cameras move and get backlit, which the liveness
 model reads as a spoof, so a remote frame that is blurred, dark or lit from
 behind is skipped with a hint instead (not at the kiosk: its fixed camera
 passes with lower values, measured on the stored login photos). Remote frames
-are also judged by their own liveness models (FACE_LIVENESS_MODELS_REMOTE):
-mn3, fine on the kiosk webcam, called most real phone frames a spoof.
+are judged by their own liveness models (FACE_LIVENESS_MODELS_REMOTE) and
+need min_live passes. At the kiosk liveness is only logged: mn3 rejected half
+of the real logins there. With several faces only the largest one counts.
 
 Failures are logged with a face photo (AdminLoginEvent); repeated login
 failures lock face login for a while, so the PIN is the way in. The engine,
@@ -62,7 +63,6 @@ REASONS = {
     "other_admin": "Wajah ini sudah terdaftar atas nama admin lain.",
     "name_taken": "Nama ini sudah dipakai wajah lain.",
     "face_changed": "Wajah berganti selama pemeriksaan.",
-    "multiple_faces": "Lebih dari satu wajah di depan kamera.",
     "error": "Terjadi kesalahan.",
     "poor_image": "Gambar kurang jelas. Tahan kamera diam dengan cahaya dari depan.",
 }
@@ -79,7 +79,7 @@ class FaceLocked(RuntimeError):
 @dataclass
 class FaceSettings:
     frames_needed: int = 6  # frames looked at per attempt (~2 s on the Jetson)
-    min_live: int = 4  # of those, how many must pass liveness
+    min_live: int = 4  # remote only: of those, how many must pass liveness
     min_match: int = 5  # login: how many must match the admin (none another)
     enrol_prepare: float = 1.0  # enrolment: time to read the instruction
     enrol_countdown: int = 3  # then 3-2-1, one second each
@@ -315,16 +315,11 @@ class FaceAuth:
             attempt.countdown = None
             self._buzz(attempt, active=6, silent=1, times=1)
         detected = self.engine.detect(frame)
-        # Small faces (far in the background) are ignored altogether.
+        # Small faces (far in the background) are ignored altogether; of the
+        # rest only the largest (closest, detect() sorts them) counts.
         faces = [f for f in detected if min(f.box[2], f.box[3]) >= s.min_face_px]
-        if len(faces) != 1:
-            if faces and attempt.last_face_at is not None:
-                self._finish(attempt, False, "multiple_faces")
-                return
-            if faces:
-                attempt.hint = "Hanya satu wajah di depan kamera"
-            else:
-                attempt.hint = "Mendekat ke kamera" if detected else None
+        if not faces:
+            attempt.hint = "Mendekat ke kamera" if detected else None
             if (
                 attempt.last_face_at is not None
                 and now - attempt.last_face_at > s.face_lost_seconds
@@ -386,7 +381,10 @@ class FaceAuth:
 
     def _decide(self, attempt: Attempt) -> None:
         s = self.settings
-        if sum(1 for _, live in attempt.frames if live) < s.min_live:
+        # Kiosk: liveness is logged only. On this webcam mn3 rejected half the
+        # real logins and earlier passed print/screen at 0.99 (2026-12-04 log).
+        live = sum(1 for _, ok in attempt.frames if ok)
+        if attempt.remote and live < s.min_live:
             self._finish(attempt, False, "spoof")
             return
         vecs = [v for v, _ in attempt.frames]
@@ -487,7 +485,7 @@ class FaceAuth:
             if (
                 attempt.mode == LOGIN
                 and not ok
-                and reason not in ("cancelled", "multiple_faces")
+                and reason != "cancelled"
             ):
                 self._note_failure()
         with self.app.app_context():
