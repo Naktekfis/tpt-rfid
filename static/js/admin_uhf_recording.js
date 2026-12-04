@@ -200,6 +200,7 @@
     function renderState(s) {
         last = s;
         const exp = s.experiment || {};
+        window.ADMIN_IDLE_OFF = !!exp.active;
         $('experiment-bar').hidden = !exp.active;
         $('experiment-on').hidden = !!exp.active;
         if (exp.active) $('experiment-left').textContent = clock(exp.remaining_s);

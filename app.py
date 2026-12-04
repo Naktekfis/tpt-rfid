@@ -160,6 +160,7 @@ security_service = SecurityService(
     recovery_seconds=app.config.get("CAMERA_RECOVERY_SECONDS", 3.0),
     max_storage_bytes=app.config.get("SECURITY_MAX_STORAGE_BYTES", 2 * 1024**3),
 )
+security_service.experiment = experiment_mode
 presence_service.alarm_observer = security_service.record_tool_alarm
 # `python app.py` with debug runs a reloader parent that only watches files
 # and a child (WERKZEUG_RUN_MAIN) that serves; only the child may own the
@@ -328,7 +329,12 @@ app.register_blueprint(
 def expire_face_admin_session():
     """End a face-login admin session at its deadline (see admin_face_routes)."""
     until = session.get("admin_until")
-    if until is not None and time.time() > until:
+    if until is not None and experiment_mode.is_active():
+        # Experiment mode: the admin stays logged in until it ends.
+        session["admin_until"] = time.time() + 60 * app.config.get(
+            "FACE_SESSION_MINUTES", 15
+        )
+    elif until is not None and time.time() > until:
         for key in ("admin_logged_in", "admin_name", "admin_until"):
             session.pop(key, None)
 
@@ -387,6 +393,7 @@ def inject_cv_availability():
     return {
         "cv_benchmark_available": CV_BENCHMARK_AVAILABLE,
         "on_kiosk": is_kiosk_request(request),
+        "experiment_active": experiment_mode.is_active(),
     }
 
 

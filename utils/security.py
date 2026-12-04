@@ -321,6 +321,7 @@ class SecurityService:
         self.camera = camera
         self.reader = reader
         self.enabled = enabled
+        self.experiment = None  # optional ExperimentMode: camera checks paused
         self.alarm_enabled = alarm_enabled
         self.store = EvidenceStore(storage_dir, max_storage_bytes)
         self.debounce_seconds = debounce_seconds
@@ -419,7 +420,7 @@ class SecurityService:
             self.store.save(event)
 
     def sample(self, now=None):
-        if not self.enabled:
+        if not self.enabled or (self.experiment and self.experiment.is_active()):
             return
         now = self._clock() if now is None else now
         status = self.camera.status()
