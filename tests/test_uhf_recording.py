@@ -89,6 +89,16 @@ def test_recorder_writes_header_rounds_events_footer(recorder):
     assert session["stop_reason"] == "stop" and session["lines"] == 7
 
 
+def test_elapsed_stops_counting_after_stop(tmp_path):
+    clock = Clock()
+    rec = UHFRecorder(str(tmp_path), [], list, clock=clock)
+    rec.start("", "")
+    clock.t = 5
+    rec.stop()
+    clock.t = 60
+    assert rec.state()["elapsed_s"] == 5
+
+
 def test_file_without_footer_is_listed_as_interrupted(recorder):
     rec, readers, tmp_path = recorder
     name = rec.start()

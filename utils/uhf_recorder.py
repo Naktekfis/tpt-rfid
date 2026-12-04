@@ -269,6 +269,7 @@ class UHFRecorder:
         except OSError:
             logger.exception("UHF recording close failed")
         self._file = None
+        self._t_end = self._clock()  # freezes the shown elapsed time after Stop
 
     def _write(self, obj: dict) -> None:
         """Append one line (lock held); a write error ends the session."""
@@ -435,13 +436,14 @@ class UHFRecorder:
             }
             if self._name is None:
                 return out
+            end = now if self._file is not None else self._t_end
             # The last session's numbers stay visible after Stop.
             out.update(
                 {
                     "file": self._name,
                     "label": self._label,
                     "note": self._note,
-                    "elapsed_s": round(now - self._t0, 1),
+                    "elapsed_s": round(end - self._t0, 1),
                     "lines": self._lines,
                     "size": self._size,
                     "counts": [dict(c, status=dict(c["status"])) for c in self._counts],
@@ -449,7 +451,7 @@ class UHFRecorder:
                     "seen": {
                         str(self._epc_tool[epc]["tool_id"]): {
                             "readers": list(counts),
-                            "age_s": round(now - self._last_seen[epc], 1),
+                            "age_s": round(end - self._last_seen[epc], 1),
                         }
                         for epc, counts in self._seen.items()
                     },

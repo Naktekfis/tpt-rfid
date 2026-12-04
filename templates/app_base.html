@@ -162,6 +162,8 @@ UI.startClock();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function () {});
 {% if on_kiosk and admin_area %}
 // Kiosk: admin mode untouched for 10 min goes back to the station; a red bar warns 1 min before (shown 8 s).
+// Off during experiment mode (window.ADMIN_IDLE_OFF; the Perekaman UHF page keeps it current).
+window.ADMIN_IDLE_OFF = {{ 'true' if experiment_active else 'false' }};
 (function () {
     const LIMIT = 10 * 60 * 1000, WARN = 60 * 1000, BAR_MS = 8000;
     let last = Date.now(), warned = false, bar = null;
@@ -174,6 +176,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').cat
         document.addEventListener(t, active, { capture: true, passive: true });
     });
     setInterval(function () {
+        if (window.ADMIN_IDLE_OFF) { active(); return; }
         const idle = Date.now() - last;
         if (idle >= LIMIT) { location.href = '{{ url_for('admin_logout') }}'; return; }
         if (idle >= LIMIT - WARN && !warned) {
