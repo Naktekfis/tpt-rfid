@@ -20,6 +20,7 @@ import queue
 import threading
 import time
 from collections import deque
+from contextlib import contextmanager, nullcontext
 from typing import Callable, Dict, Iterable, List, Optional, Set
 
 from . import vx6336
@@ -239,7 +240,9 @@ class RFIDReaderMock(_ScanState):
                 {
                     "t0": now,
                     "t1": now,
-                    "statuses": [vx6336.STATUS_INVENTORY_DONE if epcs else vx6336.STATUS_NO_TAG],
+                    "statuses": [
+                        vx6336.STATUS_INVENTORY_DONE if epcs else vx6336.STATUS_NO_TAG
+                    ],
                     "no_response": False,
                     "complete": True,
                     "valid": True,
@@ -289,6 +292,7 @@ class VX6336Reader(_ScanState):
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
         self.connected = False
+        self.beam = nullcontext  # MultiReader swaps in its turn-taking
         self._commands: "queue.Queue[tuple]" = queue.Queue()
         self.reader_info: Optional[vx6336.ReaderInfo] = None
         self.response_timeout = self.MAX_RESPONSE_TIMEOUT
@@ -486,12 +490,13 @@ class VX6336Reader(_ScanState):
         try:
             self._send_queued(ser)
             sample[phase] = time.monotonic() - phase_started
-            phase_started = time.monotonic()
             phase = "inventory"
-            raw["t0"] = phase_started
-            responses = self._transact(
-                ser, vx6336.inventory_command(self.addr), vx6336.CMD_INVENTORY
-            )
+            with self.beam():
+                phase_started = time.monotonic()
+                raw["t0"] = phase_started
+                responses = self._transact(
+                    ser, vx6336.inventory_command(self.addr), vx6336.CMD_INVENTORY
+                )
             raw["t1"] = time.monotonic()
             sample["response_statuses"] = [r.status for r in responses]
             if responses and responses[-1].status != vx6336.STATUS_INVENTORY_MORE:
@@ -729,6 +734,44 @@ class ReaderSightings:
         }
 
 
+class BeamTurns:
+    """
+    Alternate beaming: readers on one rack run their inventories one at a
+    time, in turn. Two readers transmitting at once drown each other's tag
+    replies (recorded 2026-12-04: per-reader read rates fell by half or more).
+    A disconnected reader is skipped; one that does not take its turn within
+    `wait` s loses it, so a hung reader only slows the others.
+    """
+
+    def __init__(self, readers: List[object], wait: float = 0.5):
+        self._readers = readers
+        self._wait = wait
+        self._cond = threading.Condition()
+        self._next = 0
+        self._busy = 0
+
+    def _ready(self, index: int) -> bool:
+        if self._busy:
+            return False
+        i = self._next
+        while i != index and not getattr(self._readers[i], "connected", True):
+            i = (i + 1) % len(self._readers)
+        return i == index
+
+    @contextmanager
+    def turn(self, index: int):
+        with self._cond:
+            self._cond.wait_for(lambda: self._ready(index), timeout=self._wait)
+            self._busy += 1
+        try:
+            yield
+        finally:
+            with self._cond:
+                self._busy -= 1
+                self._next = (index + 1) % len(self._readers)
+                self._cond.notify_all()
+
+
 class MultiReader(_ScanState):
     """
     Several readers covering one rack, seen by the app as one reader.
@@ -760,8 +803,11 @@ class MultiReader(_ScanState):
         self._clock = clock
         self._sightings = [ReaderSightings(clock=clock) for _ in self.readers]
         self._next_log = clock() + self.SIGHTINGS_LOG_INTERVAL
+        turns = BeamTurns(self.readers)
         for index, reader in enumerate(self.readers):
             reader.add_round_listener(self._child_listener(index))
+            if hasattr(reader, "beam"):
+                reader.beam = lambda index=index: turns.turn(index)
 
     def _child_listener(self, index: int) -> Callable[[List[str]], None]:
         def on_round(epcs: List[str]) -> None:

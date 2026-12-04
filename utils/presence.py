@@ -9,7 +9,7 @@ Adapted from SMURF/WSTD-style RFID cleaning (see the "RFID Adaptive Presence
 Engine" note): a round says "seen" or "not seen" only for the reader that ran
 it, a tag leaves only when every reader that covers it has had a round past
 the tag's own deadline, the deadline grows with the tag's observed miss bursts
-(up to a ceiling), and a missing tag must be read twice in three rounds to
+(up to a ceiling), and a missing tag must be read twice within a second to
 count as back.
 """
 
@@ -31,10 +31,11 @@ MISSING = "missing"
 BURST_MIN = 0.5
 BURST_SAMPLES = 20  # newest bursts kept per tag
 BURST_FACTOR = 1.5  # deadline = factor x longest recent burst
-# A missing tag counts as back after RETURN_HITS reads within RETURN_ROUNDS
-# rounds, so one stray read of a carried tool does not end its absence.
-RETURN_HITS = 2
-RETURN_ROUNDS = 3
+# A missing tag counts as back once read again within RETURN_WINDOW s of an
+# earlier read, so one stray read of a carried tool does not end its absence.
+# Time, not rounds: rounds of a reader that cannot see the tag (and the round
+# rate) say nothing about it, and a weak tag is read in few rounds.
+RETURN_WINDOW = 1.0
 # One reader without a round this long (s) while others still read: its tags
 # are "lost" (unknown), not missing. > the longest VX6336 round (25.5 s).
 READER_STALL_AFTER = 30.0
@@ -71,7 +72,7 @@ class PresenceMonitor:
         self._state: Dict[str, str] = {}
         self._covered: Dict[str, Set[int]] = {}  # epc -> readers that read it
         self._reader_round: Dict[int, float] = {}  # reader -> last round time
-        self._returning: Dict[str, List[float]] = {}  # epc -> [hits, rounds, first]
+        self._returning: Dict[str, float] = {}  # missing epc -> time of its last read
         self._bursts: Dict[str, deque] = {}  # epc -> recent miss bursts (s)
         self._sighting_gaps = deque(maxlen=SAMPLE_LIMIT)
         self._departure_delays = deque(maxlen=SAMPLE_LIMIT)
@@ -125,25 +126,18 @@ class PresenceMonitor:
                     self._state[epc] = MISSING
                     self._departure_delays.append(now - seen)
                     events.append(PresenceEvent("left", epc, now))
-            for epc in list(self._returning):
-                if epc not in seen_now:
-                    pending = self._returning[epc]
-                    pending[1] += 1
-                    if pending[1] >= RETURN_ROUNDS:
-                        del self._returning[epc]
             for epc in sorted(seen_now):
                 self._covered.setdefault(epc, set()).add(source)
                 previous = self._state.get(epc)
                 if previous is None:
                     events.append(PresenceEvent("new", epc, now))
                 elif previous == MISSING:
-                    pending = self._returning.setdefault(epc, [0, 0, now])
-                    pending[0] += 1
-                    pending[1] += 1
-                    if pending[0] < RETURN_HITS:
+                    first = self._returning.get(epc)
+                    if first is None or now - first > RETURN_WINDOW:
+                        self._returning[epc] = now
                         continue
                     del self._returning[epc]
-                    self._learn(epc, pending[2] - self._last_seen[epc])
+                    self._learn(epc, first - self._last_seen[epc])
                     events.append(PresenceEvent("back", epc, now))
                 else:
                     gap = now - self._last_seen[epc]

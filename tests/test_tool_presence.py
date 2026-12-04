@@ -212,7 +212,9 @@ def test_short_read_gap_is_no_alarm(confirm_env, database):
     clock.t = 2
     service.on_round([])  # left, alarm pending
     clock.t = 4
-    service.on_round(["T1"])  # back before the confirm delay
+    service.on_round(["T1"])
+    clock.t = 4.5
+    service.on_round(["T1"])  # back (2 reads within 1 s) before the confirm delay
     clock.t = 20
     service.on_round(["T1"])
     assert service.open_alarms() == [] and reader.beeps == 0
