@@ -254,15 +254,17 @@
     }
 
     let wasRecording = null;
+    let stateSeq = 0;  // bumped by Start/Stop so a poll sent before it cannot roll the button back
+    async function refresh() {
+        const seq = stateSeq;
+        const s = await UI.fetchJSON(API + '/state');
+        if (!s.success || seq !== stateSeq) return;
+        renderState(s);
+        if (wasRecording !== null && wasRecording !== s.recording) loadSessions();
+        wasRecording = s.recording;
+    }
     async function poll() {
-        try {
-            const s = await UI.fetchJSON(API + '/state');
-            if (s.success) {
-                renderState(s);
-                if (wasRecording !== null && wasRecording !== s.recording) loadSessions();
-                wasRecording = s.recording;
-            }
-        } catch (e) { /* next poll retries */ }
+        try { await refresh(); } catch (e) { /* next poll retries */ }
         setTimeout(poll, 1000);
     }
 
@@ -289,12 +291,18 @@
 
     $('rec-toggle').addEventListener('click', async function () {
         const btn = this;
+        const stopping = !!last.recording;
         btn.disabled = true;
+        btn.textContent = stopping ? 'Menghentikan…' : 'Memulai…';
+        stateSeq++;
         try {
-            if (last.recording) await post('/stop', {});
+            if (stopping) await post('/stop', {});
             else await post('/start', { label: $('rec-label').value, note: $('rec-note').value });
         } catch (e) { UI.toast(e.message, 'danger'); }
-        finally { btn.disabled = false; }
+        // Show the server's state before the button can be tapped again.
+        stateSeq++;
+        try { await refresh(); } catch (e) { /* the next poll retries */ }
+        btn.disabled = false;
     });
     ['rec-label', 'rec-note'].forEach(function (id) {
         $(id).addEventListener('change', function () {
