@@ -64,3 +64,10 @@ per-attempt means.
 - On 13 real phone photos (one admin, iPhone/Android unknown) mn3 >= 0.3 passed 6, minifas_se >= 0.5 passed 10, minifas 13 (useless: 0.97 on noise). Remote now uses `FACE_LIVENESS_MODELS_REMOTE=minifas_se:0.5`; kiosk keeps mn3.
 - Remote image-quality gate (blur, dark face, backlight) skips frames with a hint; kiosk is not gated (its real logins pass at sharpness 19-28).
 - Not yet measured: print/screen spoofs held to a phone camera. A virtual camera can inject video on a remote device, which passive liveness cannot catch; the email OTP is the main remote gate.
+
+### Update 2026-12-04: kiosk liveness is log-only
+Of 142 stored kiosk login photos (nearly all the real admin), 71 had failed as "spoof".
+Per-frame real pass rate on them: mn3>=0.3 56%, minifas_se>=0.5 60%, >=0.3 70%; no model
+separates real from print/screen here. User decision: the kiosk logs liveness scores but
+no longer rejects on them (remote keeps `min_live` with minifas_se). With several faces,
+admin login and the registration photo use the largest one and ignore the rest.

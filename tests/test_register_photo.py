@@ -63,13 +63,17 @@ def test_counts_down_with_beeps_then_keeps_a_photo():
     "frames, reason",
     [
         ([[(60, 0.0)]] * 12, "no_face"),  # too far away
-        ([[(200, 0.0), (200, 0.0)]] * 12, "multiple_faces"),
     ],
 )
 def test_bad_frames_fail_with_a_reason(frames, reason):
     capture, _ = make(frames, prepare=0, countdown=0, capture_seconds=2)
     c = capture.start("owner")
     assert (c.state, c.reason) == ("failed", reason)
+
+
+def test_only_the_largest_face_counts():
+    capture, _ = make([[(300, 0.0), (200, 0.8)]] * 3, prepare=0, countdown=0)
+    assert capture.start("owner").state == "ready"
 
 
 def test_turned_away_frames_do_not_count():
