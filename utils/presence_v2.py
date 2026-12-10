@@ -32,7 +32,7 @@ import math
 import threading
 import time
 from collections import Counter, deque
-from typing import Callable, Dict, Iterable, List, Optional, Set
+from typing import Callable, Dict, Iterable, List, Optional, Set, Tuple
 
 from .presence import BURST_MIN, READER_STALL_AFTER, PresenceEvent
 from .rfid_diagnostics import SAMPLE_LIMIT, timing_summary
@@ -195,6 +195,13 @@ class AdaptivePresence:
         if len(recent) >= UNCERTAIN_MIN:
             value = max(value, FACTOR * _quantile(recent, 0.5))
         return min(self.max_missing_after, max(self.missing_after, value))
+
+    def limit_for(self, epc: str) -> Tuple[float, bool]:
+        """(learned deadline in s, at the ceiling), as PresenceMonitor.limit_for."""
+        with self._lock:
+            tag = self._tags.get(epc)
+            limit = self._limit(tag) if tag is not None else self.missing_after
+        return limit, limit >= self.max_missing_after > self.missing_after
 
     def _required(self, tag: _Tag) -> Set[int]:
         covered = {r for r, link in tag.links.items() if link.covered}

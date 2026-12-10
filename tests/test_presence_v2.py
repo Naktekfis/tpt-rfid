@@ -173,3 +173,15 @@ def test_reset_keeps_learning_and_rejudges_as_on_boot():
     e.reset()
     assert e._tags["T1"].links[0].mature
     assert kinds(run(e, clock, 10.5, ["T1"])) == [("new", "T1")]
+
+
+def test_limit_for_reports_the_learned_deadline():
+    clock = Clock()
+    e = AdaptivePresence(1.5, 4.5, clock=clock)
+    assert e.limit_for("A") == (1.5, False)
+    e.update(["A"])
+    clock.t = 0.5
+    e.update(["A"])
+    clock.t = 4.0  # 3.5 s trusted gap: cold rule 1.5 x 3.5 capped at 4.5
+    e.update(["A"])
+    assert e.limit_for("A") == (4.5, True)
