@@ -237,7 +237,7 @@ class PN532Reader(NFCReaderMock):
 # MFRC522 registers and commands (NXP MFRC522 datasheet, section 9).
 _COMMAND, _COM_IRQ, _ERROR, _FIFO_DATA, _FIFO_LEVEL = 0x01, 0x04, 0x06, 0x09, 0x0A
 _BIT_FRAMING, _COLL, _MODE, _TX_MODE, _RX_MODE = 0x0D, 0x0E, 0x11, 0x12, 0x13
-_TX_CONTROL, _TX_ASK, _MOD_WIDTH, _VERSION = 0x14, 0x15, 0x24, 0x37
+_TX_CONTROL, _TX_ASK, _MOD_WIDTH, _RF_CFG, _VERSION = 0x14, 0x15, 0x24, 0x26, 0x37
 _T_MODE, _T_PRESCALER, _T_RELOAD_H, _T_RELOAD_L = 0x2A, 0x2B, 0x2C, 0x2D
 _IDLE, _TRANSCEIVE, _SOFT_RESET = 0x00, 0x0C, 0x0F
 RC522_RST_PIN = 22  # BOARD numbering; SPI1 CS0 (pin 24) is /dev/spidev0.0
@@ -342,6 +342,7 @@ class RC522:
             (_T_RELOAD_H, 0x03),
             (_T_RELOAD_L, 0xE8),
             (_TX_ASK, 0x40),  # 100 % ASK
+            (_RF_CFG, 0x70),  # receiver gain 48 dB (max): fewer garbled ATQA
             (_MODE, 0x3D),  # CRC preset 6363h (CRC_A)
             (_COLL, 0x00),  # keep bits after a collision readable
             (_TX_CONTROL, 0x83),  # antenna on
