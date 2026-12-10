@@ -196,8 +196,9 @@ class Kiosk:
                         self._student["student_id"], str(info["id"])
                     )
             except ValueError as exc:
+                # In a session every tool that leaves is a borrow: never alarm.
                 logger.warning("Kiosk: borrow refused: %s", exc)
-                return False
+                return True
             self._borrowed.append(_entry(txn))
             self._tool_events += 1
             self._extend_locked(self._clock())

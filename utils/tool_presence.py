@@ -29,6 +29,11 @@ logger = logging.getLogger(__name__)
 
 LAST_SEEN_WRITE_INTERVAL = 10.0  # s between last_seen_at writes per tool
 WORKER_IDLE_CHECK = 0.5  # s; pending alarms still fire if rounds stop
+# A borrowed tool back within RETURN_HOLD_WINDOW s of leaving (the borrower
+# still near the reader) counts as returned only after staying present for
+# RETURN_CONFIRM_SECONDS; leaving again meanwhile keeps the borrow.
+RETURN_HOLD_WINDOW = 120.0
+RETURN_CONFIRM_SECONDS = 30.0
 # READER_STALL_AFTER (from presence): no inventory round of any reader for
 # this long means presence is unknown until reading resumes (judged afresh).
 PROFILE_SAVE_INTERVAL = 60.0  # s between writes of the learned miss bursts
@@ -83,6 +88,8 @@ class ToolPresenceService:
         # read gap at the edge of the field does not become a false alarm.
         self.alarm_confirm_seconds = alarm_confirm_seconds
         self._pending: Dict[str, tuple] = {}
+        self._left_at: Dict[str, float] = {}  # epc -> when it last left
+        self._pending_return: Dict[str, float] = {}  # epc -> due
         # Rounds of all readers update the monitor and enter the queue under
         # one lock, so the worker sees events in the order they were decided.
         self._ingest_lock = threading.Lock()
@@ -248,7 +255,11 @@ class ToolPresenceService:
     def _work(self, work: queue.Queue) -> None:
         while True:
             # Wake for the next pending alarm, not only every idle check.
-            due = min((at for at, _ in list(self._pending.values())), default=None)
+            due = min(
+                [at for at, _ in list(self._pending.values())]
+                + list(self._pending_return.values()),
+                default=None,
+            )
             timeout = WORKER_IDLE_CHECK
             if due is not None:
                 timeout = min(timeout, max(0.0, due - self._clock()))
@@ -276,6 +287,7 @@ class ToolPresenceService:
     ) -> None:
         if self._experiment_active():
             self._pending.clear()
+            self._pending_return.clear()
             return
         with self.app.app_context():
             if resume:
@@ -294,6 +306,7 @@ class ToolPresenceService:
                 finally:
                     self._diagnostics.record("event_handler", self._clock() - started)
             self._fire_due_alarms(self._clock())
+            self._fire_due_returns(self._clock())
             self._check_rf_context()
             self._save_profiles(now)
             if epcs is not None:
@@ -328,6 +341,8 @@ class ToolPresenceService:
             self._known.clear()
             self._last_write.clear()
         self._pending.clear()
+        self._pending_return.clear()
+        self._left_at.clear()
         self._boot_first.clear()
         self._boot_sweep_done = False
         self.database.reset_tool_presence()
@@ -355,6 +370,7 @@ class ToolPresenceService:
         if event.kind == "lost":
             # Its reader stopped while others read on: unknown, no alarm.
             self._pending.pop(epc, None)
+            self._pending_return.pop(epc, None)
             with self._lock:
                 self._unknown.discard(epc)
                 self._last_write.pop(epc, None)
@@ -376,6 +392,14 @@ class ToolPresenceService:
                 self._known[epc] = info["id"]
                 self._last_write[epc] = now
             self.database.set_tool_presence(info["id"], "present", datetime.utcnow())
+            left_at = self._left_at.pop(epc, None)
+            if (
+                info["status"] == "borrowed"
+                and left_at is not None
+                and now - left_at < RETURN_HOLD_WINDOW
+            ):
+                self._pending_return[epc] = now + RETURN_CONFIRM_SECONDS
+                return
             # "new" counts too: a borrowed tool already in the field at boot
             # came back while the app was down.
             if not self._kiosk_handled("on_tool_back", info):
@@ -392,6 +416,8 @@ class ToolPresenceService:
             tool_id = self._known.get(epc)
         if tool_id is None:
             return
+        self._pending_return.pop(epc, None)
+        self._left_at[epc] = event.at
         info = self.database.get_tool_presence_info(epc)
         if info is None:
             return
@@ -422,6 +448,19 @@ class ToolPresenceService:
             if self._kiosk_handled("on_tool_left", info):
                 continue
             self._raise_alarm(info, event)
+
+    def _fire_due_returns(self, now: float) -> None:
+        for epc in [e for e, at in self._pending_return.items() if now >= at]:
+            del self._pending_return[epc]
+            info = self.database.get_tool_presence_info(epc)
+            if info is None or info["status"] != "borrowed":
+                continue
+            if not self._kiosk_handled("on_tool_back", info):
+                # Put back soon after leaving: the borrower returned it.
+                txn = self.database.get_active_transaction_by_tool(str(info["id"]))
+                borrower = int(txn["student_id"]) if txn else None
+                self.database.close_borrow(info["id"], borrower, True)
+            self.database.close_alarms_for_tool(info["id"], "returned")
 
     def _raise_alarm(self, info: Dict, event: PresenceEvent) -> None:
         if self.database.open_alarm_for_tool(info["id"]) is not None:
