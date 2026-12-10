@@ -94,6 +94,7 @@ class Kiosk:
             with self.app.app_context():
                 student = self.database.get_student_by_nfc(uid)
             if student is None:
+                logger.info("Kiosk: unregistered card ...%s", uid[-4:])
                 return self._unknown_card_locked()
             self._start_session_locked(student)
             return "session"
