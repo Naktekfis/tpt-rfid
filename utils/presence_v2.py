@@ -2,10 +2,9 @@
 Adaptive presence v2 (optimization spec v2, §6-10 and §14).
 
 A second presence engine that learns per tag and per reader during normal use,
-without calibration. It runs in shadow beside PresenceMonitor: it gets the same
-rounds, but its decisions are only counted in diagnostics; they never touch the
-database, loans, alarms or the buzzer. Promote it only after recordings show it
-is better (scripts/rfid_presence_replay.py --variant ...=v2).
+without calibration. It is the acting engine by default (RFID_PRESENCE_ENGINE=v2:
+it raises the alarms, PresenceMonitor is only counted); `shadow` swaps the roles.
+Compare variants with scripts/rfid_presence_replay.py --variant ...=v2.
 
 Differences from PresenceMonitor:
 - Deadline from a robust quantile of trusted miss bursts (gaps a tag had while
@@ -238,7 +237,8 @@ class AdaptivePresence:
             link = tag.links[source] = _Link()
         if tag.state in (PRESENT, SUSPECT):
             gap = now - tag.last_seen
-            if gap >= BURST_MIN:  # trusted: the tag never went missing
+            # trusted: the tag never went missing; longer = reader paused, not a fade
+            if BURST_MIN <= gap <= self.max_missing_after:
                 tag.gaps.append((gap, self._utc()))
             if link.observe(now):
                 self._counts["drift_resets_total"] += 1
@@ -368,8 +368,12 @@ class AdaptivePresence:
             self.hint = None
 
     def clear_profiles(self) -> None:
+        """Forget learned gaps and link estimates; keep each tag's runtime state."""
         with self._lock:
-            self._tags.clear()
+            for tag in self._tags.values():
+                tag.gaps.clear()
+                tag.uncertain.clear()
+                tag.links = {r: _Link() for r in tag.links}
 
     def profiles(self) -> dict:
         with self._lock:
