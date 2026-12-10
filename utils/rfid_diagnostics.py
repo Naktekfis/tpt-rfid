@@ -129,6 +129,7 @@ class LossDiagnostics:
         "missing_to_alarm_commit",
         "alarm_commit_to_beep_enqueue",
         "missing_to_beep_enqueue",
+        "ingress_age",
     )
 
     def __init__(self):
@@ -139,6 +140,8 @@ class LossDiagnostics:
             "missing_events_total": 0,
             "alarm_beeps_enqueued_total": 0,
             "alarms_cancelled_total": 0,
+            "ingress_overflow_total": 0,
+            "profile_save_failures_total": 0,
         }
 
     def record(self, stage: str, elapsed: float) -> None:

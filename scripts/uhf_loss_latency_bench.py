@@ -151,7 +151,7 @@ def run_loss_case(name):
     def observer(alarm):
         # Deliberate same-thread test-client probe: verifies logical visibility,
         # not concurrent SQLite/network/browser behavior or production overhead.
-        api_probe("api_before_alarm_beep_enqueue")
+        api_probe("api_in_evidence_observer")
         if name == "observer_750ms":
             clock.advance(0.75)
         if name == "three_commands_ahead":
@@ -200,20 +200,18 @@ def run_loss_case(name):
             api_probe("api_after_loss_round_before_next_poll")
             for _ in range(4):
                 reader.poll_once(serial)
-        alarm_command_index = reader.enqueues
+        missing = next(e for e in trace if e["stage"] == "missing_event")
+        # The alarm beep is the first command queued after the missing event;
+        # the evidence observer runs after it and may queue more.
+        alarm_enqueue = next(
+            e for e in trace[trace.index(missing) :] if e["stage"] == "beep_enqueued"
+        )
         alarm_write = next(
             e
             for e in trace
             if e["stage"] == "buzzer_write_called"
-            and e["command_index"] == alarm_command_index
+            and e["command_index"] == alarm_enqueue["command_index"]
         )
-        alarm_enqueue = next(
-            e
-            for e in trace
-            if e["stage"] == "beep_enqueued"
-            and e["command_index"] == alarm_command_index
-        )
-        missing = next(e for e in trace if e["stage"] == "missing_event")
         diag = reader.diagnostics()
         return {
             "scenario": name,

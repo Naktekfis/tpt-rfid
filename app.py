@@ -52,6 +52,7 @@ from routes.nfc_routes import (
     save_card_exception,
 )
 from utils.presence import PresenceMonitor
+from utils.presence_v2 import AdaptivePresence
 from utils.tool_presence import ToolPresenceService
 from utils.experiment_mode import ExperimentMode
 from utils.security import SecurityService
@@ -130,15 +131,21 @@ rfid_reader = create_rfid_reader(
 # Admin experiment mode (Perekaman UHF): pauses presence handling and kiosk.
 experiment_mode = ExperimentMode()
 # Tool presence: "is the tagged tool in the reader field" per inventory round.
+_missing_after = app.config.get("RFID_MISSING_AFTER", 1.5)
+_max_missing_after = app.config.get("RFID_ALARM_MAX_SECONDS", 5.0) - app.config.get(
+    "RFID_ALARM_CONFIRM_SECONDS", 0.5
+)
+_engine = app.config.get("RFID_PRESENCE_ENGINE", "shadow")
+_scheduler = app.config.get("RFID_SCHEDULER_MODE", "strict")
+if _engine not in ("legacy", "shadow") or _scheduler not in ("strict", "adaptive"):
+    raise ValueError(
+        "RFID_PRESENCE_ENGINE: legacy|shadow; RFID_SCHEDULER_MODE: strict|adaptive"
+    )
 presence_service = ToolPresenceService(
     app,
     database,
     rfid_reader,
-    PresenceMonitor(
-        missing_after=app.config.get("RFID_MISSING_AFTER", 1.5),
-        max_missing_after=app.config.get("RFID_ALARM_MAX_SECONDS", 5.0)
-        - app.config.get("RFID_ALARM_CONFIRM_SECONDS", 0.5),
-    ),
+    PresenceMonitor(missing_after=_missing_after, max_missing_after=_max_missing_after),
     alarm_enabled=app.config.get("RFID_ALARM_ENABLED", True),
     alarm_confirm_seconds=app.config.get("RFID_ALARM_CONFIRM_SECONDS", 0.5),
     background=True,
@@ -146,7 +153,17 @@ presence_service = ToolPresenceService(
     profile_path=app.config.get("RFID_PRESENCE_PROFILES")
     if app.config.get("RFID_PRESENCE_PROFILES") is not None
     else os.path.join(app.instance_path, "presence_profiles.json"),
+    shadow=AdaptivePresence(_missing_after, _max_missing_after)
+    if _engine == "shadow"
+    else None,
 )
+if (
+    _scheduler == "adaptive"
+    and presence_service.shadow
+    and hasattr(rfid_reader, "set_priority")
+):
+    _shadow = presence_service.shadow
+    rfid_reader.set_priority(lambda: _shadow.hint)
 # Camera for tool photographs.
 camera = create_camera(
     enabled=app.config.get("CAMERA_ENABLED", False),

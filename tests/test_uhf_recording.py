@@ -325,3 +325,32 @@ def test_experiment_activation_needs_pin_and_no_session(
     assert admin_client.get("/api/kiosk/state").get_json()["experiment_mode"] is True
     assert admin_client.post(url + "/stop").status_code == 200
     assert not app_module.experiment_mode.is_active()
+
+
+def test_header_scan_mode_and_accepted_flag_come_from_the_readers(recorder):
+    rec, readers, tmp_path = recorder
+    for r in readers:
+        r.scan_mode = "strict_alternate"
+    name = rec.start()
+    readers[0]._emit_raw_round(
+        {
+            "t0": 1.0,
+            "t1": 1.1,
+            "statuses": [1],
+            "complete": True,
+            "valid": True,
+            "accepted_for_presence": True,
+            "epcs": ["KNOWN"],
+        }
+    )
+    readers[1].push([])  # an old-style raw round: not accepted
+    rec.stop()
+    out = lines(tmp_path / name)
+    assert out[0]["scan_mode"] == "strict_alternate"
+    assert out[0]["recorder_version"] == 2
+    rounds = [line for line in out if line["type"] == "round"]
+    assert [r["accepted"] for r in rounds] == [True, False]
+    readers[1].scan_mode = "single"
+    rec.start()
+    assert rec._scan_mode() == "mixed"
+    rec.stop()
