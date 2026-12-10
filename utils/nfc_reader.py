@@ -306,8 +306,8 @@ class RC522:
     """MFRC522 over spidev. Only REQA/WUPA, anticollision, SELECT and RATS go
     to the card: no authentication, no reads or writes of card memory."""
 
-    # 0x91/0x92 NXP; 0x88 FM17522 and 0x12/0xB2 common clones.
-    VERSIONS = frozenset((0x12, 0x88, 0x91, 0x92, 0xB2))
+    # 0x91/0x92 NXP; 0x88 FM17522, 0x12/0xB2 common clones, 0x82 the kiosk's module.
+    VERSIONS = frozenset((0x12, 0x82, 0x88, 0x91, 0x92, 0xB2))
 
     def __init__(self, spi, release: Callable[[], None] = lambda: None):
         self.spi = spi
