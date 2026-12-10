@@ -81,7 +81,7 @@ def test_admin_register_needs_session_and_binds_an_account(client, admin_client,
     assert client.get(f"/admin/register?student_id={sid}").status_code == 401
     admin_client.post("/api/admin/login", json={"pin": TEST_PIN})
     html = admin_client.get(f"/admin/register?student_id={sid}").get_data(as_text=True)
-    assert "Daftarkan KTM" in html
+    assert "Daftarkan kartu" in html
     assert student["nim"] in html
 
 

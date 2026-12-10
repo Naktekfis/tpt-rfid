@@ -67,7 +67,7 @@
                 '; kembalikan dulu sebelum dihapus.', 'warn');
             return;
         }
-        const ok = await confirmation(student.name + ' (' + student.nim + ') hilang dari daftar, KTM dan fotonya dilepas. ' +
+        const ok = await confirmation(student.name + ' (' + student.nim + ') hilang dari daftar, kartu dan fotonya dilepas. ' +
             'Riwayat peminjamannya tetap tersimpan. Kalau mendaftar lagi dengan NIM yang sama, datanya dipulihkan.',
             'Hapus mahasiswa?', 'Hapus mahasiswa', true);
         if (!ok) return;
@@ -84,14 +84,14 @@
     }
 
     async function resetProfile(student, button) {
-        const ok = await confirmation('Sidik chip KTM ' + student.name + ' dihapus. Tempelan berikutnya di kiosk menyimpannya lagi, ' +
-            'jadi pastikan yang menempel nanti adalah ' + student.name + ' dengan KTM aslinya.',
+        const ok = await confirmation('Sidik chip kartu ' + student.name + ' dihapus. Tempelan berikutnya di kiosk menyimpannya lagi, ' +
+            'jadi pastikan yang menempel nanti adalah ' + student.name + ' dengan kartu aslinya.',
             'Reset sidik kartu?', 'Reset sidik kartu', true);
         if (!ok) return;
         button.disabled = true;
         try {
             const result = await UI.postJSON('/api/admin/students/' + encodeURIComponent(student.student_id) + '/nfc/reset', {});
-            UI.toast(result.success ? 'Sidik kartu direset; minta ' + student.name + ' menempel KTM di kiosk.' : result.error || 'Reset gagal.', result.success ? 'ok' : 'danger');
+            UI.toast(result.success ? 'Sidik kartu direset; minta ' + student.name + ' menempel kartu di kiosk.' : result.error || 'Reset gagal.', result.success ? 'ok' : 'danger');
             if (result.success) load();
         } catch (error) {
             UI.toast('Tidak dapat menghubungi server.', 'danger');
@@ -100,13 +100,9 @@
         }
     }
 
-    // "KTM", or "Kartu lain" for a student without a KTM (another card tied to the NIM).
     function cardCell(student) {
         if (!student.has_nfc) return h('td', null, h('span', { class: 'status status--muted', text: 'Belum ada' }));
-        const other = student.card_kind === 'other';
-        return h('td', null, h('span', { class: 'status' + (other ? ' status--warn' : ''), text: other ? 'Kartu lain' : 'KTM' }),
-            h('span', { class: 'sub', text: other ? 'Tidak punya KTM'
-                : student.nfc_profile_complete ? 'Lengkap' : 'Belum lengkap (tempel di kiosk sekali)' }));
+        return h('td', null, h('span', { class: 'status', text: 'Terdaftar' }));
     }
 
     function render() {
@@ -138,12 +134,12 @@
                         text: (loan.is_overdue ? 'Terlambat · ' : 'Batas: ') + UI.formatWibDate(loan.due_at, true) })));
             });
             const items = [];
-            if (!student.has_nfc) items.push({ label: 'Daftarkan KTM', desc: 'Hubungkan KTM ke ' + student.name,
+            if (!student.has_nfc) items.push({ label: 'Daftarkan kartu', desc: 'Hubungkan kartu ke ' + student.name,
                 onSelect: function () {
                     window.location.href = CFG.registerUrl + '?student_id=' + encodeURIComponent(student.student_id);
                 } });
             if (student.has_nfc && student.nfc_profile_complete) items.push({ label: 'Reset sidik kartu',
-                desc: 'Kiosk menyimpan ulang chip KTM pada tempelan berikutnya',
+                desc: 'Kiosk menyimpan ulang chip kartu pada tempelan berikutnya',
                 onSelect: function () { resetProfile(student, menu); } });
             if (student.email) loans.forEach(function (loan) {
                 items.push({ label: 'Kirim pengingat', desc: loan.name + ' · ke ' + student.email,

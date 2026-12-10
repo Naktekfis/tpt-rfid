@@ -1,7 +1,7 @@
 {% extends "app_base.html" %}
 {# Admin only (2026-11-29): a new student from the Daftar NIM, or a card for an unbound account. #}
 {% if enroll_student %}
-{% set crumbs = [("Admin", url_for('admin_menu')), ("Mahasiswa", url_for('admin_api.students_page')), ("Daftarkan KTM", None)] %}
+{% set crumbs = [("Admin", url_for('admin_menu')), ("Mahasiswa", url_for('admin_api.students_page')), ("Daftarkan kartu", None)] %}
 {% else %}
 {% set crumbs = [("Admin", url_for('admin_menu')), ("Daftar mahasiswa", None)] %}
 {% endif %}
@@ -11,15 +11,10 @@
     <form class="form reg-form" id="reg-form" autocomplete="off" novalidate>
         <div class="page-head">
             <div>
-                <h1>{% if enroll_student %}Daftarkan KTM{% else %}Daftar mahasiswa{% endif %}</h1>
+                <h1>{% if enroll_student %}Daftarkan kartu{% else %}Daftar mahasiswa{% endif %}</h1>
                 {% if enroll_student %}<p>{{ enroll_student.name }} ({{ enroll_student.nim }})</p>
                 {% else %}<p id="reg-lead">Ketik NIM, foto wajah, lalu tempelkan kartu.</p>{% endif %}
             </div>
-            <fieldset class="card-kind">
-                <legend class="field__label">Kartu</legend>
-                <label class="card-kind__opt"><input type="radio" name="card_kind" value="" checked><span><strong>Punya KTM</strong><small>Tempel KTM ke pembaca</small></span></label>
-                <label class="card-kind__opt"><input type="radio" name="card_kind" value="other"><span><strong>Tidak punya KTM</strong><small>Kartu NFC lain</small></span></label>
-            </fieldset>
         </div>
         <div class="reg-grid{% if enroll_student %} reg-grid--card-only{% else %} reg-grid--steps{% endif %}">
             {% if not enroll_student %}
@@ -72,17 +67,17 @@
             </div>
             {% endif %}
             <div class="reg-col reg-card">
-                <h2 class="reg-step__title" id="step-card"><span class="reg-step__no"><span>{% if enroll_student %}1{% else %}3{% endif %}</span></span> <span id="card-title">KTM</span></h2>
-                <p id="nfc-status" role="status" aria-live="polite">Tekan Baca KTM, lalu tempelkan KTM ke pembaca.</p>
+                <h2 class="reg-step__title" id="step-card"><span class="reg-step__no"><span>{% if enroll_student %}1{% else %}3{% endif %}</span></span> <span id="card-title">Kartu</span></h2>
+                <p id="nfc-status" role="status" aria-live="polite">Tekan Baca kartu, lalu tempelkan kartu ke pembaca.</p>
                 <div class="form__actions">
                     <button type="button" class="btn btn--secondary" id="nfc-phone" hidden>Baca dengan HP ini</button>
-                    <button type="button" class="btn btn--secondary" id="nfc-start">Baca KTM</button>
+                    <button type="button" class="btn btn--secondary" id="nfc-start">Baca kartu</button>
                 </div>
                 <p class="field__hint" id="nfc-phone-hint" hidden>Baca dengan HP butuh HP Android dengan NFC: aplikasi TPT RFID atau Chrome.</p>
                 <div class="reg-submit">
                     <p class="form-error" id="form-error" role="alert"></p>
                     <div class="form__actions">
-                        <button type="submit" class="btn btn--primary btn--lg" id="form-submit" disabled>{% if enroll_student %}Simpan KTM{% else %}Daftar{% endif %}</button>
+                        <button type="submit" class="btn btn--primary btn--lg" id="form-submit" disabled>{% if enroll_student %}Simpan kartu{% else %}Daftar{% endif %}</button>
                         <a href="{{ url_for('admin_api.students_page') }}">Batal</a>
                     </div>
                 </div>

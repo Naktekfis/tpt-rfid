@@ -1,7 +1,7 @@
 /* Admin registration (/admin/register, 2026-11-29): NIM from the Daftar NIM
  * (name and email come from the server), face photo, then one fresh card read
- * on the server. Card: KTM, or "Tidak punya KTM" (another card tied to the NIM,
- * saved with the same submit). On the kiosk the NIM is typed on a pad that opens
+ * on the server. Card: any NFC card, KTM or not (no kind is asked; the reader
+ * chip data marks it in the DB), saved with the same submit. On the kiosk the NIM is typed on a pad that opens
  * when the field is tapped, and the photo comes from the kiosk camera (guided
  * 3-2-1 with reader beeps), required while the camera is on. Off the kiosk
  * (remotePhoto) the photo comes from this device's camera: required on a phone
@@ -262,14 +262,10 @@
         updateSubmit();
     }
 
-    // '' = KTM, 'other' = no KTM: another card tied to the NIM.
-    function cardKind() {
-        const el = document.querySelector('input[name="card_kind"]:checked');
-        return el ? el.value : '';
-    }
-    function noun() { return cardKind() === 'other' ? 'kartu' : 'KTM'; }
+    // KTM and other cards are one kind now (any NFC card).
+    function noun() { return 'kartu'; }
     // Off the kiosk the kiosk reader is used remotely ("Baca di kiosk"); Web NFC is the other button.
-    function readLabel() { return REMOTE ? 'Baca di kiosk' : cardKind() === 'other' ? 'Baca kartu' : 'Baca KTM'; }
+    function readLabel() { return REMOTE ? 'Baca di kiosk' : 'Baca kartu'; }
     function idleText() {
         const n = noun();
         if (REMOTE && PHONE_NFC) return 'Tempelkan ' + n + ' ke belakang HP ini, atau tekan Baca di kiosk dan tempelkan ke pembaca kiosk.';
@@ -323,7 +319,7 @@
             updateSubmit();
             const n = noun();
             status(ready ? n.charAt(0).toUpperCase() + n.slice(1) + ' terbaca. Periksa data, lalu simpan sebelum waktu pembacaan habis.'
-                : res.rejected ? res.rejected + '. Angkat kartu, lalu tempelkan KTM.'
+                : res.rejected ? res.rejected + '. Angkat kartu, lalu tempelkan lagi.'
                 : res.connected ? 'Tempelkan ' + n + ' ke pembaca. Angkat kembali setelah terbaca.'
                     : 'Pembaca ' + n + ' belum tersambung. Periksa perangkat; pembacaan akan dilanjutkan.');
         } catch (e) {
@@ -406,7 +402,7 @@
         updateSubmit();
         // Display only; the server normalizes and validates it again.
         status(noun().charAt(0).toUpperCase() + noun().slice(1) + ' terbaca di HP ini (' + serial.replace(/:/g, '').toUpperCase() +
-            '). Periksa data, lalu simpan sebelum waktu pembacaan habis. Tempelkan sekali di kiosk sesudahnya.');
+            ').');
     }
     function validate() {
         if (CFG.student || nimOk) return true;
@@ -437,13 +433,12 @@
             let res;
             if (CFG.student) {
                 res = await UI.postJSON('/api/admin/students/' + encodeURIComponent(CFG.student.student_id) + '/nfc',
-                    { nfc_token: token, card_exception: cardKind() });
+                    { nfc_token: token });
             } else {
                 const data = new FormData();
                 data.append('nim', $('nim').value.trim());
                 data.append('nfc_token', token);
                 if (photoRequired || photoReady) data.append('photo_token', photoToken);
-                if (cardKind()) data.append('card_exception', cardKind());
                 res = await UI.postForm('/api/register', data);
             }
             if (!res.success) {
@@ -477,21 +472,6 @@
         $('nfc-phone-hint').hidden = false;
         $('nfc-phone').addEventListener('click', startPhoneRead);
     }
-    // Changing the kind drops a running read: the two starts accept different chips.
-    function kindChanged() {
-        const other = cardKind() === 'other';
-        $('card-title').textContent = other ? 'Kartu lain' : 'KTM';
-        cancelServer(false);
-        resetCapture(idleText());
-        $('form-error').textContent = '';
-    }
-    document.querySelectorAll('input[name="card_kind"]').forEach(function (el) {
-        el.addEventListener('change', kindChanged);
-    });
-    // #kartu-lain preselects "Tidak punya KTM" (links and review shots).
-    const preset = { '#kartu-lain': 'other' }[location.hash];
-    const presetEl = preset && document.querySelector('input[name="card_kind"][value="' + preset + '"]');
-    if (presetEl) { presetEl.checked = true; kindChanged(); }
     if ($('photo-start')) $('photo-start').addEventListener('click', REMOTE ? startDevicePhoto : startPhoto);
     initPhoto();
     $('reg-form').addEventListener('submit', submit);
