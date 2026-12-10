@@ -62,8 +62,12 @@ fi
 run "$APP_DIR/.venv/bin/pip" install --upgrade "pip<25.1" wheel
 run "$APP_DIR/.venv/bin/pip" install -r "$APP_DIR/requirements.txt" -r "$APP_DIR/requirements-cv.txt"
 
-step "NFC reader dependencies (PN532 I2C)"
+step "NFC reader dependencies (RC522 SPI / PN532 I2C)"
 run "$APP_DIR/.venv/bin/pip" install -r "$APP_DIR/requirements-nfc.txt"
+# RC522: SPI1 pins must be enabled once with /opt/nvidia/jetson-io/jetson-io.py
+# (reboot); spidev then exposes /dev/spidev0.0 (root:gpio).
+run sudo sh -c 'echo spidev > /etc/modules-load.d/spidev.conf'
+run sudo modprobe spidev
 
 step ".env"
 if [ -f "$APP_DIR/.env" ]; then

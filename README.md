@@ -37,7 +37,7 @@ flowchart LR
 |---|---|---|
 | Komputer | NVIDIA Jetson Nano 4GB | JetPack 4.6.1, Ubuntu 18.04, Python 3.8, OpenCV 5.0 (CPU) |
 | Reader alat | HW-VX6336 UHF RFID (USB serial) | Jangkauan 0–20 cm, `/dev/rfid-reader` |
-| Reader KTM | PN532 NFC (I²C, alamat 0x24) | |
+| Reader KTM | RC522 NFC (SPI1: SDA 24, SCK 23, MOSI 19, MISO 21, RST 22, 3V3) | `NFC_READER_MODEL=pn532` untuk PN532 lama (I²C 0x24) |
 | Kamera | Webcam USB | Foto daftar, login wajah admin, foto alarm |
 | Layar | Monitor + mouse + keyboard USB | Chromium mode kiosk |
 
@@ -104,7 +104,7 @@ Flask 3 + SQLite (Flask-SQLAlchemy), template Jinja, CSS dan JavaScript tanpa fr
 | `utils/vx6336.py`, `utils/rfid_reader.py` | Protokol dan reader UHF (mock/asli), buzzer |
 | `utils/presence.py`, `utils/tool_presence.py` | Alat di rak / keluar, alarm |
 | `utils/kiosk.py` | State machine sesi kiosk |
-| `utils/nfc_reader.py`, `utils/nfc_service.py` | Reader KTM (PN532) |
+| `utils/nfc_reader.py`, `utils/nfc_service.py` | Reader KTM (RC522 / PN532) |
 | `utils/camera.py`, `utils/security.py` | Kamera, foto alarm, deteksi kamera tertutup |
 | `utils/photo_capture.py` | Foto wajah saat daftar (YuNet, hitungan mundur + buzzer) |
 | `utils/admin_face.py`, `utils/face.py`, `utils/liveness.py` | Login wajah admin |

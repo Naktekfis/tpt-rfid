@@ -148,3 +148,119 @@ def test_parse_target_handles_empty_and_truncated_answers():
     assert parse_target(None) == (None, None)
     assert parse_target(bytes([0])) == (None, None)
     assert parse_target(bytes.fromhex("0101000428040102")) == (None, None)
+
+
+def test_crc_a_matches_iso14443_vector():
+    from utils.nfc_reader import crc_a
+
+    assert crc_a(b"\x50\x00") == b"\x57\xcd"  # HLTA
+
+
+def _fake_card(uid: bytes, atqa_wire: bytes, sak: int, ats: bytes = b""):
+    """Answers like a card in the field, CRC included where ISO adds it."""
+    from utils.nfc_reader import crc_a
+
+    levels = [uid] if len(uid) == 4 else [b"\x88" + uid[:3], uid[3:]]
+    sent = []
+
+    def transceive(frame, tx_last_bits=0):
+        sent.append(frame)
+        if frame == b"\x52":
+            assert tx_last_bits == 7
+            return atqa_wire
+        if frame[0] == 0xE0:
+            assert frame[1] == 0x50 and frame[2:] == crc_a(frame[:2])
+            return ats + crc_a(ats)
+        level = (frame[0] - 0x93) // 2
+        part = levels[level]
+        if frame[1] == 0x20:
+            return part + bytes([part[0] ^ part[1] ^ part[2] ^ part[3]])
+        if frame[1] == 0x70:
+            assert frame[-2:] == crc_a(frame[:-2])
+            last = level == len(levels) - 1
+            answer = bytes([sak if last else 0x04])
+            return answer + crc_a(answer)
+        raise AssertionError(frame)
+
+    return transceive, sent
+
+
+def test_rc522_reads_ktm_like_the_pn532():
+    from utils.nfc_reader import read_card
+
+    ats = bytes.fromhex("0D78007003990200D103042201")
+    transceive, sent = _fake_card(bytes.fromhex(UID), b"\x04\x00", 0x28, ats)
+    uid, card = read_card(transceive)
+    assert uid.hex().upper() == UID
+    # Same (ATQA, SAK, ATS) the PN532 measured on a KTM (utils/nfc_policy.py).
+    assert card == {"atqa": "0004", "sak": 0x28, "ats": ats.hex().upper()}
+    assert sent[-1][:2] == b"\xe0\x50"
+
+
+def test_rc522_cascades_seven_byte_uid_and_skips_rats_for_classic():
+    from utils.nfc_reader import read_card
+
+    uid7 = bytes.fromhex("04112233445566")
+    uid, card = read_card(_fake_card(uid7, b"\x44\x03", 0x08)[0])
+    assert uid == uid7
+    assert card == {"atqa": "0344", "sak": 0x08, "ats": ""}
+
+
+def test_rc522_no_card_and_garbled_frame():
+    from utils.nfc_reader import CardError, read_card
+
+    assert read_card(lambda frame, bits=0: None) == (None, None)
+    with pytest.raises(CardError):
+        read_card(lambda frame, bits=0: b"\x04\x00" if frame == b"\x52" else b"\x01")
+
+
+def test_rc522_reader_publishes_and_reconnects_when_chip_vanishes(caplog):
+    from utils.nfc_reader import RC522Reader
+
+    received = threading.Event()
+    devices = []
+
+    class Device:
+        closed = False
+        polls = 0
+
+        def init(self):
+            return 0x92
+
+        def version(self):
+            self.polls += 1
+            return 0x92 if self.polls < 3 else 0xFF  # unplugged on poll 3
+
+        def read(self):
+            return bytes.fromhex(UID), {"atqa": "0004", "sak": 0x28, "ats": ""}
+
+        def deinit(self):
+            self.closed = True
+
+    def factory():
+        device = Device()
+        devices.append(device)
+        return device, device
+
+    reader = create_nfc_reader(
+        enabled=True, model="rc522", device_factory=factory, retry_delay=0.01
+    )
+    assert isinstance(reader, RC522Reader)
+    reader.add_listener(lambda event: received.set())
+    reader.start()
+    try:
+        assert received.wait(2)
+        assert reader.latest_event()["uid"] == UID
+        for _ in range(200):
+            if len(devices) >= 2:
+                break
+            threading.Event().wait(0.01)
+    finally:
+        reader.stop()
+    assert len(devices) >= 2 and all(d.closed for d in devices)
+    assert UID not in caplog.text
+
+
+def test_unknown_reader_model_is_rejected():
+    with pytest.raises(ValueError, match="NFC_READER_MODEL"):
+        create_nfc_reader(enabled=True, model="acr122")

@@ -16,7 +16,7 @@ One borrow of one Tool by one Student, closed when the Tool is returned. Keeps c
 _Avoid_: loan record, history entry
 
 **RFID UID**:
-The tag identifier read by the USB UHF reader (EPC as uppercase hex). Students retain a legacy optional RFID UID; the kiosk uses a separate PN532 NFC card binding.
+The tag identifier read by the USB UHF reader (EPC as uppercase hex). Students retain a legacy optional RFID UID; the kiosk uses a separate NFC card binding (RC522 reader).
 _Avoid_: card number, tag ID
 
 **Admin**:
@@ -32,4 +32,4 @@ Lab staff signed in with the admin PIN; can see borrowers, add tools, export his
 
 Sources: `utils/models.py`, `utils/kiosk.py`, `config.py` and the shared NFC handoffs dated 2026-10-23.
 
-- **NFC card (`StudentNFCCard`)**: one PN532-readable ISO14443A UID (4, 7 or 10 bytes, uppercase hex) bound to one student in `student_nfc_cards`; distinct from the legacy student RFID UID and tool EPC.
+- **NFC card (`StudentNFCCard`)**: one NFC-readable ISO14443A UID (4, 7 or 10 bytes, uppercase hex) bound to one student in `student_nfc_cards`; distinct from the legacy student RFID UID and tool EPC.
