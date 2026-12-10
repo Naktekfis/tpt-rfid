@@ -73,6 +73,10 @@ scripts/deploy_jetson.sh v2026.10.24.18
 
 Pemasangan pertama di Jetson baru: [deploy/jetson/README.md](deploy/jetson/README.md) (`install.sh`, coba dulu dengan `DRY_RUN=1`). Script ini memasang service systemd, backup harian 03:00, udev rule reader, autostart kiosk, dan ikon **Lab Fabrikasi** di desktop.
 
+## Aplikasi admin desktop
+
+`desktop/` adalah aplikasi Windows/Ubuntu (Electron) yang hanya membuka `https://admin.labfabrikasi-itb.my.id/admin`: login Cloudflare Access lalu login admin seperti biasa, tanpa kiosk. Update web tidak perlu build ulang. Installer dibuat GitHub Actions dari tag `desktop-vX.Y.Z` (terpisah dari deploy Jetson dan aplikasi Android). Lihat `desktop/README.md`.
+
 ## Konfigurasi
 
 Semua di `.env`; lihat [`.env.example`](.env.example). Yang paling sering disentuh:
