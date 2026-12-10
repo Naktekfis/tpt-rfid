@@ -28,9 +28,10 @@
     let cam = null;  // remote: this device's camera while a photo is taken
     let nimOk = false;   // in the Daftar NIM and not registered yet
     let nimCheck = 0;
-    const PHONE_NFC = !!CFG.admin && 'NDEFReader' in window;
+    // Phone NFC: the Android app's native reader, else Web NFC (static/js/nfc-adapter.js).
+    const PHONE_NFC = !!CFG.admin && !!window.TptNfc && window.TptNfc.isAvailable();
     let viaPhone = false;  // token came from this phone, not the kiosk reader
-    let phoneScan = null;  // AbortController of a running Web NFC scan
+    let phoneScan = null;  // AbortController of a running phone NFC scan
 
     // Step cues: a check on finished steps, the next open one filled in.
     function dataDone() {
@@ -354,7 +355,7 @@
             resetCapture('Tidak dapat menghubungi server. Coba lagi.');
         }
     }
-    // Web NFC: the first reading's serialNumber ("ff:4e:8e:f9") goes to the
+    // Phone NFC (app bridge or Web NFC): the card serial ("ff:4e:8e:f9") goes to the
     // admin-only endpoint, which validates it and returns a capture token.
     async function startPhoneRead() {
         resetCapture('Tempelkan ' + noun() + ' ke bagian belakang HP ini.');
@@ -363,15 +364,12 @@
         phoneScan = ctl;
         $('nfc-phone').disabled = true;
         $('form-error').textContent = '';
-        const stop = setTimeout(function () { ctl.abort(); }, 120000);
         let serial;
         try {
-            const reader = new window.NDEFReader();
-            serial = await new Promise(function (resolve, reject) {
-                reader.onreading = function (e) { resolve(e.serialNumber); };
-                reader.onreadingerror = function () { status('Kartu belum terbaca. Tahan ' + noun() + ' lebih lama di belakang HP.'); };
-                ctl.signal.addEventListener('abort', function () { reject(new DOMException('', 'AbortError')); });
-                reader.scan({ signal: ctl.signal }).catch(reject);
+            serial = await window.TptNfc.readOnce({
+                signal: ctl.signal,
+                timeoutMs: 120000,
+                onReadingError: function () { status('Kartu belum terbaca. Tahan ' + noun() + ' lebih lama di belakang HP.'); },
             });
         } catch (e) {
             if (current !== generation) return;
@@ -381,7 +379,6 @@
                 : 'HP ini belum dapat membaca kartu. Coba lagi atau pakai pembaca kiosk.');
             return;
         } finally {
-            clearTimeout(stop);
             ctl.abort();
         }
         if (current !== generation) return;

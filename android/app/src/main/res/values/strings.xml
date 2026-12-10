@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TPT RFID</string>
+    <string name="offline">Tidak dapat membuka halaman. Periksa koneksi internet, lalu coba lagi.</string>
+    <string name="retry">Coba lagi</string>
+    <string name="download_unsupported">Unduhan belum didukung di aplikasi. Buka halaman ini di Chrome untuk mengunduh.</string>
+</resources>

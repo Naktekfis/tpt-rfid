@@ -78,7 +78,7 @@
                     <button type="button" class="btn btn--secondary" id="nfc-phone" hidden>Baca dengan HP ini</button>
                     <button type="button" class="btn btn--secondary" id="nfc-start">Baca KTM</button>
                 </div>
-                <p class="field__hint" id="nfc-phone-hint" hidden>Baca dengan HP butuh Chrome di Android dengan NFC.</p>
+                <p class="field__hint" id="nfc-phone-hint" hidden>Baca dengan HP butuh HP Android dengan NFC: aplikasi TPT RFID atau Chrome.</p>
                 <div class="reg-submit">
                     <p class="form-error" id="form-error" role="alert"></p>
                     <div class="form__actions">
@@ -109,5 +109,6 @@
     };
 </script>
 {% if remote_photo %}<script src="{{ url_for('static', filename='js/device_camera.js') }}"></script>{% endif %}
+<script src="{{ url_for('static', filename='js/nfc-adapter.js') }}"></script>
 <script src="{{ url_for('static', filename='js/register.js') }}"></script>
 {% endblock %}
