@@ -237,7 +237,7 @@ class PN532Reader(NFCReaderMock):
 # MFRC522 registers and commands (NXP MFRC522 datasheet, section 9).
 _COMMAND, _COM_IRQ, _ERROR, _FIFO_DATA, _FIFO_LEVEL = 0x01, 0x04, 0x06, 0x09, 0x0A
 _BIT_FRAMING, _COLL, _MODE, _TX_MODE, _RX_MODE = 0x0D, 0x0E, 0x11, 0x12, 0x13
-_TX_CONTROL, _TX_ASK, _MOD_WIDTH, _RF_CFG, _VERSION = 0x14, 0x15, 0x24, 0x26, 0x37
+_TX_CONTROL, _TX_ASK, _MOD_WIDTH, _VERSION = 0x14, 0x15, 0x24, 0x37
 _T_MODE, _T_PRESCALER, _T_RELOAD_H, _T_RELOAD_L = 0x2A, 0x2B, 0x2C, 0x2D
 _IDLE, _TRANSCEIVE, _SOFT_RESET = 0x00, 0x0C, 0x0F
 RC522_RST_PIN = 22  # BOARD numbering; SPI1 CS0 (pin 24) is /dev/spidev0.0
@@ -276,12 +276,13 @@ def read_card(transceive: Callable[..., Optional[bytes]]):
     if atqa is None:
         return None, None
     if len(atqa) != 2:
-        raise CardError("bad ATQA")
+        raise CardError("bad ATQA, {} bytes".format(len(atqa)))
     uid = b""
     for select in (0x93, 0x95, 0x97):
         answer = transceive(bytes([select, 0x20]))
         if answer is None or len(answer) != 5:
-            raise CardError("anticollision failed")
+            got = "no answer" if answer is None else "{} bytes".format(len(answer))
+            raise CardError("anticollision failed, " + got)
         if answer[4] != answer[0] ^ answer[1] ^ answer[2] ^ answer[3]:
             raise CardError("bad BCC")
         frame = bytes([select, 0x70]) + answer
@@ -342,7 +343,6 @@ class RC522:
             (_T_RELOAD_H, 0x03),
             (_T_RELOAD_L, 0xE8),
             (_TX_ASK, 0x40),  # 100 % ASK
-            (_RF_CFG, 0x70),  # receiver gain 48 dB (max): fewer garbled ATQA
             (_MODE, 0x3D),  # CRC preset 6363h (CRC_A)
             (_COLL, 0x00),  # keep bits after a collision readable
             (_TX_CONTROL, 0x83),  # antenna on
@@ -367,8 +367,9 @@ class RC522:
                 return None
             if time.monotonic() > deadline:
                 raise RuntimeError("RC522 stopped answering")
-        if self._read(_ERROR)[0] & 0x1B:  # buffer overflow, collision, parity, protocol
-            raise CardError("receive error")
+        error = self._read(_ERROR)[0]
+        if error & 0x1B:  # buffer overflow, collision, parity, protocol
+            raise CardError("receive error 0x{:02X}".format(error))
         self._answered = True
         count = self._read(_FIFO_LEVEL)[0] & 0x7F
         return bytes(self._read(_FIFO_DATA, count)) if count else b""
