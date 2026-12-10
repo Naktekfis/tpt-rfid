@@ -28,6 +28,7 @@ from .models import (
     NFCCardProfile,
 )
 from .helpers import utc_to_wib
+from .nfc_policy import KTM_PROFILES
 
 logger = logging.getLogger(__name__)
 
@@ -663,8 +664,9 @@ class DatabaseHandler:
 
     def get_students_admin(self, policy=None) -> List[Dict]:
         """Students for the admin list: contact data, NFC/legacy face data state,
-        card kind ("ktm", or "other" = no KTM; needs the policy's pepper), open
-        loans. Newest first."""
+        card kind ("ktm" when the stored chip is a KTM profile, else "other";
+        a phone registration not yet tapped at the kiosk counts as its
+        "other" exception says, else "ktm"), open loans. Newest first."""
         cards = dict(db.session.query(StudentNFCCard.student_id, StudentNFCCard.uid))
         nfc_ids = set(cards)
         other_digests = set()
@@ -676,19 +678,29 @@ class DatabaseHandler:
                 )
             }
 
+        chips = {
+            sid: (atqa, sak, ats)
+            for sid, atqa, sak, ats in db.session.query(
+                StudentNFCCard.student_id,
+                NFCCardProfile.atqa,
+                NFCCardProfile.sak,
+                NFCCardProfile.ats,
+            )
+            .join(NFCCardProfile, NFCCardProfile.uid == StudentNFCCard.uid)
+            .filter(NFCCardProfile.completed_at.isnot(None))
+        }
+        complete_ids = set(chips)
+
         def card_kind(sid):
             if sid not in cards:
                 return None
+            if sid in chips:  # the chip read at a reader decides
+                atqa, sak, ats = chips[sid]
+                return "ktm" if (atqa, sak, ats) in KTM_PROFILES else "other"
             if other_digests and policy.digest("uid", cards[sid]) in other_digests:
                 return "other"
             return "ktm"
 
-        complete_ids = {
-            sid
-            for (sid,) in db.session.query(StudentNFCCard.student_id)
-            .join(NFCCardProfile, NFCCardProfile.uid == StudentNFCCard.uid)
-            .filter(NFCCardProfile.completed_at.isnot(None))
-        }
         face_ids = {
             sid for (sid,) in db.session.query(FaceEmbedding.student_id).distinct()
         }

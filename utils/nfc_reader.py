@@ -424,12 +424,25 @@ class RC522Reader(PN532Reader):
     def _setup(device) -> tuple:
         return (device.init(),)
 
+    _failure_logged_at = float("-inf")
+
     def poll_once(self, device) -> Optional[dict]:
-        if device.version() not in RC522.VERSIONS:  # unplugged: reconnect
-            raise RuntimeError("RC522 not answering")
         try:
+            if device.version() not in RC522.VERSIONS:
+                raise RuntimeError("RC522 not answering")
             uid, card = device.read()
-        except CardError:  # one bad frame; the next poll retries
+        except RuntimeError:
+            # A brownout (the UHF buzzer at session start) resets the chip for
+            # a moment. Re-initialise in place: reporting a disconnect showed
+            # the "reader not connected" banner and, after the 3 s reconnect,
+            # read the resting card as a second tap. init() raises if the chip
+            # is really gone, and the thread then reconnects.
+            device.init()
+            return None
+        except CardError as error:  # one bad frame; the next poll retries
+            if self._clock() - self._failure_logged_at >= 5:
+                self._failure_logged_at = self._clock()
+                logger.info("NFC card seen but not read (%s)", error)
             return None
         return self.set_present(uid, card)
 
