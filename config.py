@@ -72,7 +72,7 @@ class Config:
     RFID_ALARM_CONFIRM_SECONDS = float(os.getenv("RFID_ALARM_CONFIRM_SECONDS", "0.5"))
     # Tags with long read gaps get a longer per-tag deadline (learned), but
     # the alarm never comes later than this (s) after the last read.
-    RFID_ALARM_MAX_SECONDS = float(os.getenv("RFID_ALARM_MAX_SECONDS", "5"))
+    RFID_ALARM_MAX_SECONDS = float(os.getenv("RFID_ALARM_MAX_SECONDS", "15"))
     # JSON file of the learned per-tag read gaps; unset = instance/, "" = off.
     RFID_PRESENCE_PROFILES = os.getenv("RFID_PRESENCE_PROFILES")
     # "shadow" (default): the adaptive engine (utils/presence_v2.py) learns

@@ -178,3 +178,20 @@ def test_diagnostic_gap_samples_are_bounded():
     diagnostics = monitor.diagnostics()
     assert diagnostics["sighting_gap"]["samples"] == 120
     assert diagnostics["sighting_gap"]["mean_ms"] == 1000
+
+
+def test_ordinary_gaps_do_not_erase_a_learned_fade():
+    # Two readers taking turns read a tag every ~0.65 s; a 9 s fade learned
+    # earlier must still set the deadline afterwards (2026-12-10 false alarms).
+    clock = Clock()
+    m = PresenceMonitor(missing_after=1.5, clock=clock, max_missing_after=15)
+    m.update(["A"])
+    clock.t = 9.0
+    m.update(["A"])  # 9 s fade
+    for _ in range(200):  # ~2 minutes of normal reads
+        clock.t += 0.65
+        m.update(["A"])
+    limit, _ = m.limit_for("A")
+    assert limit > 13
+    clock.t += 9.0  # the same fade again does not alarm
+    assert m.update([]) == []
