@@ -264,3 +264,18 @@ def test_rc522_reader_publishes_and_reconnects_when_chip_vanishes(caplog):
 def test_unknown_reader_model_is_rejected():
     with pytest.raises(ValueError, match="NFC_READER_MODEL"):
         create_nfc_reader(enabled=True, model="acr122")
+
+
+def test_rc522_writes_fifo_one_byte_per_transfer():
+    from utils.nfc_reader import RC522
+
+    class Spi:
+        transfers = []
+
+        def xfer2(self, data):
+            self.transfers.append(list(data))
+            return [0] * len(data)
+
+    spi = Spi()
+    RC522(spi)._write(0x09, 0x93, 0x20)
+    assert spi.transfers == [[0x12, 0x93], [0x12, 0x20]]

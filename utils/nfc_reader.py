@@ -315,7 +315,10 @@ class RC522:
         self._answered = False
 
     def _write(self, register: int, *values: int) -> None:
-        self.spi.xfer2([(register << 1) & 0x7E] + list(values))
+        # One transfer per byte: the kiosk's 0x82 clone keeps only the first
+        # byte of a burst, so 2-byte frames (anticollision) never left the FIFO.
+        for value in values:
+            self.spi.xfer2([(register << 1) & 0x7E, value])
 
     def _read(self, register: int, count: int = 1) -> list:
         address = 0x80 | (register << 1)
