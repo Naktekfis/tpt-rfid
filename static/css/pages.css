@@ -1127,6 +1127,15 @@ input[type="date"].input {
 .devices > div { display: flex; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-3) 0; border-bottom: var(--hairline); }
 .devices dt { color: var(--c-text-muted); }
 .devices dd { font-weight: 600; text-align: right; }
+/* Ringkasan: open loans, late first; each row opens the Alat list. */
+.dash-loans { margin: 0; padding: 0; list-style: none; border-top: var(--hairline); }
+.dash-loans li { border-bottom: var(--hairline); }
+.dash-loans a { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); padding: var(--sp-3) 0; color: var(--c-ink); text-decoration: none; }
+.dash-loans strong { display: block; }
+.dash-loans .sub { display: block; color: var(--c-text-muted); }
+.dash-loans__due { flex: none; margin-left: auto; color: var(--c-text-muted); text-align: right; }
+.dash-loans__due--late { color: var(--c-warn); font-weight: 600; }
+.dash-loans__empty { padding: var(--sp-3) 0; color: var(--c-text-muted); }
 
 /* ---------- Login ---------- */
 
@@ -1200,9 +1209,10 @@ input[type="date"].input {
   .page--admin, .page { padding: var(--sp-4) max(var(--sp-4), env(safe-area-inset-right, 0px)) var(--sp-6) max(var(--sp-4), env(safe-area-inset-left, 0px)); }
   .page.login { display: block; padding: 0; }
   /* Phone: the PC photo panel becomes a photo banner over the form (as the dashboard hero). */
-  .login__hero { min-height: 42vh; min-height: 42dvh; justify-content: space-between; background: linear-gradient(rgb(18 22 27 / 0.35), rgb(18 22 27 / 0.9)), url("../assets/hero_itb.jpg") 55% 40% / cover var(--c-dark); }
+  /* Short banner: PIN and Masuk must stay above the keyboard that autofocus opens. */
+  .login__hero { min-height: 0; justify-content: space-between; background: linear-gradient(rgb(18 22 27 / 0.35), rgb(18 22 27 / 0.9)), url("../assets/hero_itb.jpg") 55% 40% / cover var(--c-dark); }
   .login__hero > .brandbar__brand { padding: max(var(--sp-4), env(safe-area-inset-top, 0px)) var(--sp-5) var(--sp-4); }
-  .login__photo { display: none; }
+  .login__photo, .login__hero-text .eyebrow, .login__hero-text .hero-sub { display: none; }
   .login__hero-text { padding: var(--sp-5) var(--sp-5) var(--sp-6); }
   .login__hero-text .hero { font-size: var(--fs-2xl); line-height: 1.15; }
   .login__panel { padding: var(--sp-6) var(--sp-5) var(--sp-8); }

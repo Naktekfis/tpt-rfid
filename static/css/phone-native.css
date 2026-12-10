@@ -60,6 +60,7 @@
   html[data-variant] .app--pushed .reg-submit { position: sticky; bottom: 0; z-index: 5; margin: 16px -16px 0; padding: 12px 16px; background: var(--c-surface); border-top: var(--hairline); }
   html[data-variant] .app--pushed .reg-submit .form__actions { flex-direction: row-reverse; justify-content: space-between; align-items: center; }
   html[data-variant] .app--pushed .reg-submit .btn--primary { flex: 1; }
+  html[data-variant] .app--pushed .reg-submit .reg-missing:not(:empty) { margin: 0 0 8px; }
   html[data-variant] .app--pushed .reg-submit .form__actions > a { padding: 0 16px; }
   /* Daftar mahasiswa: the three steps stack; photo frame beside its text. */
   html[data-variant] .reg-grid--steps { grid-template-columns: minmax(0, 1fr); gap: 20px; }
@@ -79,15 +80,19 @@
   html[data-variant] .section-head { margin-bottom: 6px; }
   html[data-variant] .section-head h2, html[data-variant] .menu-label { font-size: 15px; font-weight: 600; color: var(--c-text-muted); }
   html[data-variant] .menu-label { margin: 20px 0 6px; }
-  html[data-variant] .section-head__meta, html[data-variant] .field__hint, html[data-variant] #updated { font-size: 13px; color: var(--c-text-muted); }
+  html[data-variant] .section-head__meta, html[data-variant] .field__hint { font-size: 13px; color: var(--c-text-muted); }
   html[data-variant] .toolbar + .field__hint { display: none; }
   html[data-variant] .field__label { font-size: 15px; }
   html[data-variant] .input, html[data-variant] .input--sm, html[data-variant] input[type="date"].input { font-size: 17px; }
   html[data-variant] .page-head__actions:has(#updated) { display: contents; }
   html[data-variant] .page-head__actions:has(#updated) > .btn { flex: 0 0 auto; min-height: 36px; padding: 0 12px; font-size: 15px; }
-  html[data-variant] #updated { order: 3; flex: 1 1 100%; }
+  /* A failed refresh shows its own notice, so the "Diperbarui" stamp is not worth a row here. */
+  html[data-variant] #updated { display: none; }
   html[data-variant] .page-head:has(#updated) { align-items: center; }
   html[data-variant] .admin-queues { display: contents; }
+  html[data-variant] #security-condition { flex: 1 1 100%; font-size: 15px; font-weight: 400; color: var(--c-text-muted); }
+  /* An event with no action has a "—" placeholder that only makes sense as a table column. */
+  html[data-variant] #security-events td:last-child:not(:has(*)) { display: none; }
 
   /* ----- Tab bar ----- */
   html[data-variant] .site-nav { -webkit-user-select: none; user-select: none; }
@@ -96,9 +101,9 @@
   /* ----- Segmented panes (built by phone-native.js) ----- */
   html[data-variant] .seg { display: flex; position: sticky; top: 0; z-index: 4; margin: 0 -16px 8px; padding: 6px 16px; background: var(--c-surface); -webkit-user-select: none; user-select: none; }
   html[data-variant] .seg > button {
-    flex: 1 1 0; min-width: 0; height: 36px; margin: 0 0 0 -1px; padding: 0 4px;
+    flex: 1 1 0; min-width: 0; height: 44px; margin: 0 0 0 -1px; padding: 0 4px;
     border: 1px solid var(--c-text-subtle); border-radius: 0; background: var(--c-surface); color: var(--c-ink);
-    font: 600 13px / 1 var(--font-sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+    font: 600 15px / 1 var(--font-sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
   }
   html[data-variant] .seg > button:first-child { margin-left: 0; }
   html[data-variant] .seg > button[aria-selected="true"] { background: var(--c-ink); border-color: var(--c-ink); color: #ffffff; }
@@ -111,9 +116,9 @@
   html[data-variant] .toolbar:has(#loan-search), html[data-variant] .toolbar:has(#student-search) { position: sticky; z-index: 3; margin-bottom: 0; padding: 4px 0 8px; background: var(--c-surface); }
   html[data-variant] .toolbar:has(#loan-search) { top: 48px; }
   html[data-variant] .toolbar:has(#student-search) { top: 0; }
-  html[data-variant] #loan-search, html[data-variant] #student-search { height: 40px; min-height: 40px; border: 0; background: var(--c-fill); }
+  html[data-variant] #loan-search, html[data-variant] #student-search { height: 44px; min-height: 44px; border: 0; background: var(--c-fill); }
   html[data-variant] .sheet-open {
-    flex: none; height: 40px; padding: 0 12px; border: 1px solid var(--c-hairline); border-radius: 0; background: var(--c-surface);
+    flex: none; height: 44px; padding: 0 12px; border: 1px solid var(--c-hairline); border-radius: 0; background: var(--c-surface);
     color: var(--c-brand); font: 600 15px / 1 var(--font-sans); cursor: pointer;
   }
   html[data-variant] .page > .sheet-open { width: 100%; margin-bottom: 8px; text-align: left; }
@@ -121,6 +126,15 @@
   html[data-variant] .page-head__actions > #btn-csv, html[data-variant] .page-head__actions > #btn-xlsx, html[data-variant] .page-head__actions > #btn-email {
     flex: 1 1 0; order: 0; min-width: 0; min-height: 40px; height: 40px; padding: 0 4px; font-size: 14px; white-space: nowrap;
   }
+
+  /* ----- One-choice filter as chips (phone-native.js) ----- */
+  html[data-variant] .chips { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px 8px; padding: 0 16px; scrollbar-width: none; }
+  html[data-variant] .chip {
+    flex: 1 0 auto; height: 44px; padding: 0 8px; border: 1px solid var(--c-hairline); border-radius: 0; background: var(--c-surface);
+    color: var(--c-ink); font: 600 15px / 1 var(--font-sans); cursor: pointer;
+  }
+  html[data-variant] .chips + .field__hint { display: none; }
+  html[data-variant] .chip[aria-pressed="true"] { background: var(--c-ink); border-color: var(--c-ink); color: #ffffff; }
 
   /* ----- Bottom sheet ----- */
   html[data-variant] [data-sheet] { display: none; }
@@ -167,11 +181,23 @@
     position: static; display: flex; align-items: center; justify-content: center; width: 24px; height: auto; min-height: 44px;
     padding: 0; border: 0; background: none; font-size: 0;
   }
-  html[data-variant] .rowmenu__button::before { content: ""; width: 20px; height: 20px; background: var(--chev); }
+  html[data-variant] .rowmenu__button::before { content: ""; flex: none; width: 20px; height: 20px; background: var(--chev) center / 20px no-repeat; }
   html[data-variant] .rowmenu__button::after { content: ""; position: absolute; inset: 0; }
   html[data-variant] .rowmenu__button:focus-visible { box-shadow: none; }
   html[data-variant] .table tr:has(.rowmenu__button:focus-visible) { box-shadow: inset 0 0 0 3px rgb(0 90 171 / 0.45); }
   html[data-variant] .rowmenu__caret { display: none; }
+  /* Row actions: an action sheet from the bottom (thumb reach, same as Lainnya), not a popover at the chevron.
+     The ::before is the backdrop; tapping it closes the menu (ui.js). */
+  html[data-variant] .rowmenu {
+    position: fixed; inset: auto 0 0 !important; z-index: 60; width: 100%; min-width: 0; max-width: none;
+    padding: 0; border: 0; border-top: 1px solid var(--c-ink);
+  }
+  html[data-variant] .rowmenu::before { content: ""; position: fixed; inset: 0; z-index: -1; background: rgb(18 22 27 / 0.45); }
+  html[data-variant] .rowmenu > li { margin: 0; padding: 0; border: 0; background: var(--c-surface); }
+  html[data-variant] .rowmenu > li:last-child { padding-bottom: env(safe-area-inset-bottom, 0px); }
+  html[data-variant] .rowmenu > li.rowmenu__sep { border-top: 8px solid var(--c-fill); }
+  html[data-variant] .rowmenu__item { min-height: 56px; justify-content: center; padding: 8px 16px; background: var(--inset-line); }
+  html[data-variant] .rowmenu__label { font-size: 17px; }
 
   /* Alarms and unverified returns: title, detail, one real button on the right. */
   html[data-variant] :is(#alarms-body, #unverified-body) td[data-label="Alat"] { grid-column: 1; grid-row: 1; }
@@ -188,7 +214,8 @@
   html[data-variant] #loans-body td[data-label="Peminjam"]::before { display: none; }
   html[data-variant] #loans-body td[data-label="Batas kembali"]::before { display: inline; content: "· batas "; font-weight: 400; font-size: 15px; }
   html[data-variant] #loans-body td[data-label="Peminjam"]:not(:has(.person-cell)) { display: none; }
-  html[data-variant] #loans-body tr:has(.person-cell) td[data-label="Alat"] .sub { display: none; }
+  html[data-variant] #loans-body td[data-label="Alat"] .sub, html[data-variant] #loans-body td:empty { display: none; }
+  html[data-variant] #loans-body tr:not(:has(.person-cell)) td { grid-row: 1; }
   html[data-variant] #loans-body td[data-label="Status"] { grid-column: 3; grid-row: 1 / span 2; justify-self: end; }
   html[data-variant] #loans-body td[data-label="Status"] .sub { display: none; }
   html[data-variant] #loans-body td[data-label="Tindakan"] { grid-column: 4; grid-row: 1 / span 2; align-self: stretch; display: flex; }
@@ -205,9 +232,11 @@
   html[data-variant] #students-body td[data-label="Pinjaman aktif"] { grid-column: 2; grid-row: 1; justify-self: end; text-align: right; max-width: 11rem; }
   html[data-variant] #students-body td[data-label="Pinjaman aktif"]:has(> .muted) { display: none; }
   html[data-variant] #students-body td[data-label="Pinjaman aktif"] strong { color: var(--c-ink); font-weight: 600; }
-  html[data-variant] #students-body td[data-label="Email"] { grid-row: 2; }
-  html[data-variant] #students-body td[data-label="Kartu"] { grid-row: 3; }
-  html[data-variant] #students-body td[data-label="Kartu"]::before { display: inline; content: "Kartu: "; }
+  html[data-variant] #students-body td[data-label="Email"] { display: none; }
+  html[data-variant] #students-body td[data-label="Kartu"] { grid-row: 2; color: var(--c-warn); }
+  html[data-variant] #students-body td[data-label="Kartu"]:not(:has(.status--muted)) { display: none; }
+  html[data-variant] #students-body td[data-label="Kartu"]::before { display: inline; content: "Kartu: "; font-size: 15px; font-weight: 400; color: inherit; }
+  html[data-variant] #students-body td[data-label="Kartu"] .status { color: inherit; }
   html[data-variant] #students-body td[data-label="Kartu"] .sub { display: inline; margin-left: 6px; }
   html[data-variant] #students-body td[data-label="Pinjaman aktif"]::before, html[data-variant] #students-body td[data-label="Email"]::before { display: none; }
   /* Mahasiswa first as a segment; the Daftar NIM is the second. */
@@ -216,17 +245,24 @@
   html[data-variant] #students-body td[data-label="Tindakan"] > .rowmenu__button { flex: 1; }
   html[data-variant] #students-body td[data-label="Mahasiswa"] .person-cell img, html[data-variant] #students-body td[data-label="Mahasiswa"] .person-cell__blank { display: none; }
 
-  /* History: tool and status, borrower, three dates. */
-  html[data-variant] #history-body tr { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  html[data-variant] #history-body td[data-label="Alat"] { grid-column: 1 / 3; grid-row: 1; padding-right: 0; font-size: 17px; font-weight: 600; color: var(--c-ink); }
-  html[data-variant] #history-body td[data-label="Alat"]::before, html[data-variant] #history-body td[data-label="Status"]::before { display: none; }
-  html[data-variant] #history-body td[data-label="Status"] { grid-column: 3; grid-row: 1; justify-self: end; text-align: right; max-width: none; }
-  html[data-variant] #history-body td[data-label="Mahasiswa"] { grid-column: 1 / -1; grid-row: 2; font-size: 15px; font-weight: 400; color: var(--c-text-muted); }
-  html[data-variant] #history-body td[data-label="Mahasiswa"]::before { display: none; }
+  /* History: tool + status, borrower, then "Pinjam … Batas …" flowing on one line when it fits; "Kembali" only once returned. */
+  html[data-variant] #history-body tr { display: flex; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+  html[data-variant] #history-body td { width: auto; }
+  html[data-variant] #history-body td::before { display: none; }
+  html[data-variant] #history-body td[data-label="Alat"] { order: 1; flex: 1 1 0; font-size: 17px; font-weight: 600; color: var(--c-ink); }
+  html[data-variant] #history-body td[data-label="Status"] { order: 2; flex: none; text-align: right; }
+  html[data-variant] #history-body td[data-label="Status"] .status:not(.status--muted, .status--warn) { color: var(--c-brand); font-weight: 600; }
+  html[data-variant] #history-body td[data-label="Mahasiswa"] { order: 3; flex: 1 1 100%; font-size: 15px; }
   html[data-variant] #history-body td[data-label="Mahasiswa"] .sub { display: inline; margin-left: 8px; }
-  html[data-variant] #history-body td[data-label="Dipinjam"] { grid-column: 1; grid-row: 3; font-size: 13px; padding-right: 0; margin-top: 4px; }
-  html[data-variant] #history-body td[data-label="Batas kembali"] { grid-column: 2; grid-row: 3; font-size: 13px; margin-top: 4px; }
-  html[data-variant] #history-body td[data-label="Kembali"] { grid-column: 3; grid-row: 3; font-size: 13px; margin-top: 4px; }
+  html[data-variant] #history-body td:is([data-label="Dipinjam"], [data-label="Batas kembali"], [data-label="Kembali"]) { flex: none; margin-top: 2px; font-size: 14px; }
+  html[data-variant] #history-body td:is([data-label="Dipinjam"], [data-label="Batas kembali"], [data-label="Kembali"])::before { display: inline; position: static; margin-right: 4px; font-size: 14px; font-weight: 600; color: var(--c-ink); }
+  html[data-variant] #history-body td[data-label="Dipinjam"] { order: 4; }
+  html[data-variant] #history-body td[data-label="Dipinjam"]::before { content: "Pinjam"; }
+  html[data-variant] #history-body td[data-label="Batas kembali"] { order: 5; }
+  html[data-variant] #history-body td[data-label="Batas kembali"]::before { content: "Batas"; }
+  html[data-variant] #history-body td[data-label="Kembali"] { order: 6; }
+  html[data-variant] #history-body td[data-label="Kembali"]::before { content: "Kembali"; }
+  html[data-variant] #history-body td.is-none { display: none; }
 
   /* ----- Dashboard ----- */
   /* Ringkasan: no photo banner; date, then the to-do as a full-width red row. */
@@ -237,6 +273,8 @@
   html[data-variant] .stat { min-height: 72px; padding: 8px 12px; justify-content: center; gap: 0; }
   html[data-variant] .stat__num { font-size: 28px; }
   html[data-variant] .stat__label { font-size: 15px; }
+  html[data-variant] .stat { position: relative; padding-right: 32px; }
+  html[data-variant] .stat::after { content: ""; position: absolute; top: 50%; right: 8px; width: 20px; height: 20px; margin-top: -10px; background: var(--chev); }
   html[data-variant] .dash-hero__cta { position: static; justify-content: space-between; width: 100%; min-height: 48px; height: 48px; margin-top: 12px; padding: 0 16px; font-size: 17px; }
   html[data-variant] .menu-label { margin-top: 0; }
   html[data-variant] .devices, html[data-variant] .menu { margin: 0 -16px; border-top: var(--hairline); border-bottom: var(--hairline); }
@@ -253,6 +291,17 @@
   html[data-variant] .menu__title, html[data-variant] .menu__link:hover .menu__title { font-size: 17px; font-weight: 600; color: var(--c-ink); text-decoration: none; }
   html[data-variant] .menu__desc { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
   html[data-variant] .devices > div { align-items: center; min-height: 52px; padding: 12px 16px; }
+  html[data-variant] .dash-loans { margin: 0 -16px; border-bottom: var(--hairline); }
+  html[data-variant] .dash-loans li { border: 0; background: var(--inset-line); }
+  html[data-variant] .dash-loans li:last-child { background-image: none; }
+  html[data-variant] .dash-loans a { min-height: 60px; padding: 10px 16px; }
+  html[data-variant] .dash-loans a::after { content: ""; flex: none; width: 20px; height: 20px; margin-left: -4px; background: var(--chev); }
+  html[data-variant] .dash-loans a:active { background-color: var(--c-fill); }
+  html[data-variant] .dash-loans strong { font-size: 17px; }
+  html[data-variant] .dash-loans .sub, html[data-variant] .dash-loans__due { font-size: 15px; }
+  html[data-variant] .dash-loans__empty { padding: 14px 16px; }
+  html[data-variant] .section-head:has(#dash-loans-all) { display: flex; justify-content: space-between; align-items: baseline; }
+  html[data-variant] #dash-loans-all { color: var(--c-brand); font-size: 15px; font-weight: 600; }
 
   /* ----- Forms (cards, add tool, login): type scale and grouped rows ----- */
   html[data-variant] .form > .field { margin: 0 -16px; padding: 12px 16px; background: var(--inset-line); }

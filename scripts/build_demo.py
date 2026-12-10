@@ -43,7 +43,6 @@ from utils import Tool, db  # noqa: E402
 
 PAGES = [
     "/kiosk",
-    "/register",
     "/monitor",
     "/admin",
     "/admin/monitor",
@@ -58,7 +57,6 @@ PAGES = [
 # GET endpoints the page scripts call; demo.js looks them up by path.
 APIS = [
     "/api/nfc/registration",
-    "/api/admin/cards",
     "/api/admin/faces",
     "/api/admin/login_events",
     "/api/admin/transactions",
@@ -72,7 +70,7 @@ APIS = [
     "/api/presence",
     "/api/devices/status",
     "/api/register/photo/status",
-    "/api/register/nim?nim=13329999",  # unknown NIM: the "new student" path
+    "/api/admin/roster/13329999",  # unknown NIM: the "new student" path
 ]
 
 DEMO_TAGS = '<script src="/demo/data.js"></script><script src="/demo/demo.js"></script>'

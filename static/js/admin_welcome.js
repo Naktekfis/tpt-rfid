@@ -1,10 +1,25 @@
 /*
  * /admin dashboard: today's date, a "N perlu tindakan" button in the hero
- * (alarms + unverified returns + overdue loans), four counters and device
- * state. Polls every 10 s.
+ * (alarms + unverified returns + overdue loans), four counters, the open
+ * loans (late first, at most 5) and device state. Polls every 10 s.
  */
-(function () {
+(function (root) {
     'use strict';
+
+    // Pure: "kembali 3 jam lagi" / "terlambat 2 jam" from a naive WIB timestamp ("2026-12-11T14:58:00").
+    function dueText(dueWib, nowMs) {
+        const due = Date.parse(String(dueWib || '').slice(0, 19) + '+07:00');
+        if (isNaN(due)) return '';
+        const mins = Math.round((due - nowMs) / 60000);
+        const a = Math.max(1, Math.abs(mins));
+        const span = a < 60 ? a + ' menit' : a < 1440 ? Math.round(a / 60) + ' jam' : Math.round(a / 1440) + ' hari';
+        return mins >= 0 ? 'kembali ' + span + ' lagi' : 'terlambat ' + span;
+    }
+
+    if (typeof document === 'undefined') {
+        root.AdminWelcome = { dueText: dueText };
+        return;
+    }
 
     const UI = window.UI;
     const POLL_MS = 10000;
@@ -49,6 +64,27 @@
         const total = alarms.length + returns.length + overdue.length;
         $('todo-cta').hidden = total === 0;
         $('todo-cta').textContent = total + ' perlu tindakan →';
+        renderLoans(borrowed);
+    }
+
+    const MAX_LOANS = 5;
+    function renderLoans(borrowed) {
+        const list = $('dash-loans');
+        const rows = borrowed.slice().sort(function (a, b) {
+            return (b.is_overdue - a.is_overdue) || String(a.due_at || '').localeCompare(String(b.due_at || ''));
+        });
+        list.textContent = '';
+        $('dash-loans-all').textContent = borrowed.length > MAX_LOANS ? 'Lihat semua (' + borrowed.length + ')' : 'Lihat semua';
+        if (!rows.length) {
+            list.append(UI.h('li', { class: 'dash-loans__empty', text: 'Semua alat ada di rak.' }));
+            return;
+        }
+        const now = Date.now();
+        rows.slice(0, MAX_LOANS).forEach(function (t) {
+            list.append(UI.h('li', null, UI.h('a', { href: $('dash-loans-all').getAttribute('href') },
+                UI.h('span', null, UI.h('strong', { text: t.name }), UI.h('span', { class: 'sub', text: t.borrower_name || '' })),
+                UI.h('span', { class: 'dash-loans__due' + (t.is_overdue ? ' dash-loans__due--late' : ''), text: dueText(t.due_at, now) }))));
+        });
     }
 
     function renderDevices(devices, security) {
@@ -76,4 +112,4 @@
 
     refresh();
     setInterval(refresh, POLL_MS);
-})();
+})(typeof window !== 'undefined' ? window : globalThis);

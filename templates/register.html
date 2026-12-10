@@ -76,6 +76,7 @@
                 <p class="field__hint" id="nfc-phone-hint" hidden>Baca dengan HP butuh HP Android dengan NFC: aplikasi TPT RFID atau Chrome.</p>
                 <div class="reg-submit">
                     <p class="form-error" id="form-error" role="alert"></p>
+                    <p class="field__hint reg-missing" id="form-missing" aria-live="polite"></p>
                     <div class="form__actions">
                         <button type="submit" class="btn btn--primary btn--lg" id="form-submit" disabled>{% if enroll_student %}Simpan kartu{% else %}Daftar{% endif %}</button>
                         <a href="{{ url_for('admin_api.students_page') }}">Batal</a>
