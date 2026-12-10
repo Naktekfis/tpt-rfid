@@ -118,8 +118,17 @@ class NFCService:
             refusal = self._refusal(event)
             if refusal:
                 self.kiosk.reject_card(refusal if refusal == "card_mismatch" else None)
-            else:
-                self.kiosk.on_card(event["uid"])
+            elif self.kiosk.on_card(event["uid"]) == "unknown_card":
+                # Compare with a phone registration: UID shape and chip only.
+                card = event.get("card") or {}
+                logger.info(
+                    "Unregistered card: %d bytes, first byte %s, ATQA=%s SAK=%s ATS=%s",
+                    len(event["uid"]) // 2,
+                    event["uid"][:2],
+                    card.get("atqa"),
+                    card.get("sak"),
+                    card.get("ats"),
+                )
 
     def _log_refusal(self, event, error):
         card = event.get("card")
