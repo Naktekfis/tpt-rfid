@@ -79,7 +79,7 @@
                 h('td', null, h('span', { text: t.student_name }), h('span', { class: 'sub num', text: t.student_nim || '' })),
                 h('td', null, h('strong', { text: t.tool_name })),
                 h('td', { class: 'num' + (t.is_overdue ? ' status status--warn' : ''), text: UI.formatWibDate(t.due_at) }),
-                h('td', { class: 'num', text: t.return_time ? UI.formatWibDate(t.return_time) : '-' }),
+                h('td', { class: 'num' + (t.return_time ? '' : ' is-none'), text: t.return_time ? UI.formatWibDate(t.return_time) : '-' }),
                 statusCell(t)));
         });
     }

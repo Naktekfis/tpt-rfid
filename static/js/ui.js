@@ -302,7 +302,8 @@
     }
 
     document.addEventListener('click', function (event) {
-        if (openMenu && !openMenu.el.contains(event.target)) closeMenu(false);
+        // A tap on the menu itself (outside its items) is the phone sheet's backdrop.
+        if (openMenu && (!openMenu.el.contains(event.target) || event.target === openMenu.el)) closeMenu(false);
     });
     document.addEventListener('keydown', function (event) {
         if (!openMenu) return;

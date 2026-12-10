@@ -100,7 +100,7 @@
     function renderAlarms(alarms) {
         const body = $('alarms-body');
         body.textContent = '';
-        $('alarms-count').textContent = alarms.length ? alarms.length + ' alat' : '';
+        $('alarms-count').textContent = alarms.length + ' alat';
         $('alarms-head').classList.toggle('section-head--danger', alarms.length > 0);
         if (!alarms.length) {
             emptyRow(body, 3, 'Tidak ada alarm terbuka.');
@@ -121,7 +121,7 @@
     function renderUnverified(rows) {
         const body = $('unverified-body');
         body.textContent = '';
-        $('unverified-count').textContent = rows.length ? rows.length + ' alat' : '';
+        $('unverified-count').textContent = rows.length + ' alat';
         if (!rows.length) {
             emptyRow(body, 4, 'Semua pengembalian sudah diverifikasi.');
             return;

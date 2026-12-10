@@ -122,10 +122,30 @@
         });
     }
 
+    // ---------- One-choice filter: chips under the search (a sheet for one select costs two extra taps) ----------
+    function chips(select) {
+        const row = el('div', { class: 'chips', role: 'group', 'aria-label': select.labels[0] ? select.labels[0].textContent : 'Filter' });
+        const opts = Array.prototype.slice.call(select.options);
+        const btns = opts.map(function (o) {
+            const b = el('button', { type: 'button', class: 'chip', 'aria-pressed': String(o.selected), text: o.dataset.short || o.text });
+            b.addEventListener('click', function () {
+                select.value = o.value;
+                select.dispatchEvent(new Event('change', { bubbles: true }));
+                btns.forEach(function (x, i) { x.setAttribute('aria-pressed', String(opts[i].selected)); });
+            });
+            return b;
+        });
+        btns.forEach(function (b) { row.append(b); });
+        select.closest('.toolbar').after(row);
+        undo.push(function () { row.remove(); });
+    }
+
     // ---------- Filter bottom sheet ----------
     function sheet() {
         const nodes = Array.prototype.slice.call(document.querySelectorAll('[data-sheet]'));
         if (!nodes.length) return;
+        const only = nodes.length === 1 && nodes[0].querySelectorAll('select, input').length === 1 && nodes[0].querySelector('select');
+        if (only) { chips(only); return; }
         const marks = nodes.map(function (n) { const c = document.createComment('sheet'); n.before(c); return c; });
         const btn = el('button', { type: 'button', class: 'sheet-open', 'aria-haspopup': 'dialog' });
         marks[0].before(btn);

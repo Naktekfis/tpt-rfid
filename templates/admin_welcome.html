@@ -21,6 +21,10 @@
     <a class="stat stat--warn" href="{{ url_for('admin_monitor') }}"><span class="stat__num num" id="stat-overdue">–</span><span class="stat__label">Terlambat</span></a>
 </div>
 
+<section class="section" aria-labelledby="dash-loans-title">
+    <div class="section-head"><h2 id="dash-loans-title">Sedang dipinjam</h2><a class="section-head__meta" id="dash-loans-all" href="{{ url_for('admin_monitor') }}#pane=2">Lihat semua</a></div>
+    <ul class="dash-loans" id="dash-loans"><li class="dash-loans__empty">Memuat…</li></ul>
+</section>
 <section class="section" aria-labelledby="devices-title">
     <div class="section-head"><h2 id="devices-title">Perangkat</h2></div>
     <dl class="devices" id="devices-list">
