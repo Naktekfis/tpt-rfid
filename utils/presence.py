@@ -173,6 +173,11 @@ class PresenceMonitor:
             self._reader_round.clear()
             self._returning.clear()
 
+    def clear_profiles(self) -> None:
+        """Drop the learned miss bursts (the RF context they describe changed)."""
+        with self._lock:
+            self._bursts.clear()
+
     def limit_for(self, epc: str) -> Tuple[float, bool]:
         """(deadline in s, at the ceiling) for one EPC."""
         with self._lock:

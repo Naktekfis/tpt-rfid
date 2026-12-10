@@ -75,6 +75,12 @@ class Config:
     RFID_ALARM_MAX_SECONDS = float(os.getenv("RFID_ALARM_MAX_SECONDS", "5"))
     # JSON file of the learned per-tag read gaps; unset = instance/, "" = off.
     RFID_PRESENCE_PROFILES = os.getenv("RFID_PRESENCE_PROFILES")
+    # "shadow" (default): the adaptive engine (utils/presence_v2.py) learns
+    # beside the legacy one and is only counted in diagnostics; "legacy": off.
+    RFID_PRESENCE_ENGINE = os.getenv("RFID_PRESENCE_ENGINE", "shadow")
+    # "strict" alternation, or "adaptive": the reader that best sees suspect
+    # tags may keep the turn (2 in a row at most). Needs the shadow engine.
+    RFID_SCHEDULER_MODE = os.getenv("RFID_SCHEDULER_MODE", "strict")
     # Beep the reader when an unborrowed tool leaves.
     RFID_ALARM_ENABLED = os.getenv("RFID_ALARM_ENABLED", "true").lower() == "true"
 

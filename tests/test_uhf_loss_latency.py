@@ -20,9 +20,11 @@ from scripts.vx6336_latency_bench import SYNTHETIC_EPC  # noqa: E402
         ("rejected_empty_02", 7062.5, 0, 0, 112),
         ("rejected_empty_04", 7062.5, 0, 0, 112),
         ("no_poll_for_8s", 8062.5, 0, 0, 0),
-        ("observer_750ms", 5062.5, 750, 0, 0),
+        # Beep queued before evidence: an inline (no worker) observer now delays
+        # only the serial write, which a background worker would not.
+        ("observer_750ms", 5062.5, 0, 750, 0),
         ("tail_listener_500ms", 5062.5, 0, 500, 0),
-        ("three_commands_ahead", 5062.5, 0, 375, 0),
+        ("three_commands_ahead", 5062.5, 0, 0, 0),  # queued behind the alarm now
         ("inventory_timeout", 26312.5, 0, 0, 1),
     ],
 )
@@ -35,7 +37,7 @@ def test_loss_stages_are_separate(name, missing_ms, pre_queue_ms, queue_ms, skip
     assert result["transaction_timeouts"] == (1 if name == "inventory_timeout" else 0)
     trace = result["trace"]
     stages = [e["stage"] for e in trace]
-    probe = next(e for e in trace if e["stage"] == "api_before_alarm_beep_enqueue")
+    probe = next(e for e in trace if e["stage"] == "api_in_evidence_observer")
     assert probe["presence"] == "missing" and probe["alarm_count"] == 1
     assert stages.index("missing_event") < stages.index("missing_committed")
     assert stages.index("missing_committed") < stages.index("alarm_committed")

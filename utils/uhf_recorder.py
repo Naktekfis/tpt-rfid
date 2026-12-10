@@ -29,12 +29,17 @@ from datetime import datetime
 from typing import Callable, Dict, List, Optional
 
 from .helpers import utc_to_wib
+from .rfid_frequency import capabilities
+from .vx6336 import ReaderInfo
 
 logger = logging.getLogger(__name__)
 
 READER_LABELS = ("A · bawah", "B · atas")
 ROWS = 4
 TAIL_LINES = 6
+# Flush at most this often (s) and on stop: a flush per round in the reader
+# thread perturbed the round rate being measured. A crash loses <= this much.
+FLUSH_INTERVAL = 0.25
 MAX_TEXT = 200
 SESSION_RE = re.compile(r"^sesi-\d{4}-\d{2}-\d{2}-\d{4}(-\d+)?\.jsonl$")
 
@@ -209,6 +214,7 @@ class UHFRecorder:
                     n += 1
                     name = "{}-{}.jsonl".format(base, n)
             self._file, self._name = f, name
+            self._flushed_at = self._clock()
             self.last_error = None
             self._lines = 0
             self._size = 0
@@ -237,7 +243,10 @@ class UHFRecorder:
                     "note": note,
                     "rack": self._rack(tools),
                     "readers": [self._reader_meta(i) for i in range(len(self.readers))],
-                    "scan_mode": "simultaneous",
+                    # From the readers, not assumed. Files written before
+                    # recorder_version 2 say "simultaneous" whatever ran.
+                    "scan_mode": self._scan_mode(),
+                    "recorder_version": 2,
                     "inventory_command": "0x01",
                     **meta,
                 }
@@ -263,6 +272,10 @@ class UHFRecorder:
         logger.info("UHF recording stopped: %s (%s)", name, reason)
         return True
 
+    def _scan_mode(self) -> str:
+        modes = {getattr(r, "scan_mode", "unknown") for r in self.readers}
+        return modes.pop() if len(modes) == 1 else "mixed"
+
     def _close(self) -> None:
         try:
             self._file.close()
@@ -278,7 +291,10 @@ class UHFRecorder:
         line = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
         try:
             self._file.write(line + "\n")
-            self._file.flush()
+            now = self._clock()
+            if now - self._flushed_at >= FLUSH_INTERVAL or obj["type"] != "round":
+                self._file.flush()
+                self._flushed_at = now
         except OSError as exc:
             logger.exception("UHF recording write failed; recording stopped")
             self.last_error = str(exc)
@@ -330,6 +346,8 @@ class UHFRecorder:
             "port": status.get("port"),
             "active_port": status.get("active_port"),
             "info": info._asdict() if info is not None else None,
+            "frequency": capabilities(info) if isinstance(info, ReaderInfo) else None,
+            "scan_mode": getattr(reader, "scan_mode", "unknown"),
         }
 
     # ---- reader threads ----
@@ -375,6 +393,9 @@ class UHFRecorder:
                 "no_response": bool(raw.get("no_response")),
                 "complete": bool(raw.get("complete")),
                 "valid": bool(raw.get("valid")),
+                # Only rounds with accepted=true reached presence; older
+                # files lack the field (judge them by complete/valid).
+                "accepted": bool(raw.get("accepted_for_presence")),
                 "epcs": known,
             }
             if unregistered:

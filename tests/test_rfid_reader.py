@@ -585,3 +585,124 @@ def test_beam_turns_alternate_and_skip_a_disconnected_reader():
         with turns.turn(0):
             pass
     assert time.monotonic() - started < 1.0
+
+
+def _hold_turn(turns, index, seconds, log):
+    with turns.turn(index) as granted:
+        log.append(("in", index, granted))
+        time.sleep(seconds)
+        log.append(("out", index))
+
+
+def test_beam_turns_never_overlap_when_the_owner_outlasts_the_turn_wait():
+    import threading
+    from types import SimpleNamespace
+
+    readers = [SimpleNamespace(connected=True), SimpleNamespace(connected=True)]
+    turns = BeamTurns(readers, wait=0.05)  # turn expiry far below the inventory
+    log = []
+    a = threading.Thread(target=_hold_turn, args=(turns, 0, 0.4, log))
+    a.start()
+    time.sleep(0.05)
+    b = threading.Thread(target=_hold_turn, args=(turns, 1, 0, log))
+    b.start()
+    a.join(2)
+    b.join(2)
+    assert log == [("in", 0, True), ("out", 0), ("in", 1, True), ("out", 1)]
+
+
+def test_beam_turns_hold_rf_until_an_unfinished_inventory_is_recovered():
+    import threading
+    from types import SimpleNamespace
+
+    owner = SimpleNamespace(connected=True, _pending_response=None)
+    other = SimpleNamespace(connected=True, _pending_response=None)
+    turns = BeamTurns([owner, other], wait=0.05)
+    with turns.turn(0):  # inventory times out: no terminal frame seen
+        owner._pending_response = (vx6336.CMD_INVENTORY, None, time.monotonic() + 5)
+    log = []
+    b = threading.Thread(target=_hold_turn, args=(turns, 1, 0, log))
+    b.start()
+    time.sleep(0.3)
+    assert log == []  # the owner may still transmit
+    with turns.turn(0) as granted:  # the owner itself may go on to recover
+        assert granted
+        owner._pending_response = None  # late terminal drained
+    b.join(2)
+    assert log[0] == ("in", 1, True)
+    snapshot = turns.snapshot()
+    assert snapshot["recovery_holds_total"] == 1
+    assert snapshot["scan_mode"] == "strict_alternate"
+
+
+def test_beam_turns_recovery_hold_ends_at_the_guard_deadline():
+    from types import SimpleNamespace
+
+    owner = SimpleNamespace(connected=True, _pending_response=None)
+    turns = BeamTurns([owner, SimpleNamespace(connected=True)], wait=0.05)
+    with turns.turn(0):  # then the owner is unplugged, nobody recovers it
+        owner._pending_response = (vx6336.CMD_INVENTORY, None, time.monotonic() + 0.2)
+    owner.connected = False
+    started = time.monotonic()
+    with turns.turn(1) as granted:
+        assert granted
+    assert 0.15 <= time.monotonic() - started < 1.0
+
+
+def test_beam_turns_stop_cancels_a_waiting_reader():
+    import threading
+    from types import SimpleNamespace
+
+    stop = threading.Event()
+    readers = [
+        SimpleNamespace(connected=True),
+        SimpleNamespace(connected=True, _stop=stop),
+    ]
+    turns = BeamTurns(readers, wait=0.05)
+    log = []
+    a = threading.Thread(target=_hold_turn, args=(turns, 0, 1.0, log))
+    a.start()
+    time.sleep(0.05)
+    started = time.monotonic()
+    stop.set()
+    with turns.turn(1) as granted:
+        assert not granted  # no lease: the transaction must not write
+    assert time.monotonic() - started < 0.5
+    a.join(2)
+    assert turns.snapshot()["cancelled_waits_total"] == 1
+
+
+def test_inventory_round_carries_accepted_flag_only_after_parsing(monkeypatch):
+    reader, ser = make_reader([])
+    replies = [
+        [vx6336.parse_response(frame) for frame in frames]
+        for frames in [[inv(EPC_A, status=0x03)], [inv(EPC_A)]]
+    ]
+    monkeypatch.setattr(reader, "_transact", lambda *args: replies.pop(0))
+    raw = []
+    reader.add_raw_round_listener(raw.append)
+    reader.poll_once(ser)
+    reader.poll_once(ser)
+    assert [r["accepted_for_presence"] for r in raw] == [False, True]
+
+
+def test_beam_turns_priority_keeps_the_turn_at_most_twice_in_a_row():
+    from types import SimpleNamespace
+
+    readers = [SimpleNamespace(connected=True), SimpleNamespace(connected=True)]
+    turns = BeamTurns(readers, wait=0.05)
+    turns.priority = lambda: 0  # reader 0 sees the suspect tag
+    order = []
+    for _ in range(6):
+        nxt = turns._next
+        with turns.turn(nxt):
+            order.append(nxt)
+    assert order == [0, 0, 1, 0, 0, 1]
+    assert turns.snapshot()["priority_turns_total"] == 2
+    turns.priority = lambda: None  # no suspects: plain alternation
+    order = []
+    for _ in range(4):
+        nxt = turns._next
+        with turns.turn(nxt):
+            order.append(nxt)
+    assert order == [0, 1, 0, 1]

@@ -21,10 +21,16 @@ import threading
 import time
 from collections import deque
 from contextlib import contextmanager, nullcontext
-from typing import Callable, Dict, Iterable, List, Optional, Set
+from typing import Callable, Dict, Iterable, List, Optional, Set, Tuple
 
 from . import vx6336
-from .rfid_diagnostics import BuzzerDiagnostics, RoundDiagnostics
+from .rfid_frequency import capabilities, rf_fingerprint
+from .rfid_diagnostics import (
+    SAMPLE_LIMIT,
+    BuzzerDiagnostics,
+    RoundDiagnostics,
+    timing_summary,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -265,6 +271,7 @@ class VX6336Reader(_ScanState):
     """
 
     mode = "vx6336"
+    scan_mode = "single"  # MultiReader: "strict_alternate" (BeamTurns)
     # Stored ScanTime is unknown until reader-info succeeds (3..255 x 100 ms).
     MAX_RESPONSE_TIMEOUT = 26.0
     CONTROL_RESPONSE_TIMEOUT = 1.5
@@ -295,6 +302,9 @@ class VX6336Reader(_ScanState):
         self.beam = nullcontext  # MultiReader swaps in its turn-taking
         self._commands: "queue.Queue[tuple]" = queue.Queue()
         self.reader_info: Optional[vx6336.ReaderInfo] = None
+        # +1 per successful handshake; the fingerprint of the last one.
+        self.generation = 0
+        self._rf_fingerprint: Optional[str] = None
         self.response_timeout = self.MAX_RESPONSE_TIMEOUT
         self._pending_response = None
         self._needs_sync = False
@@ -360,6 +370,7 @@ class VX6336Reader(_ScanState):
             "active_port": self.active_port if self.connected else None,
             "connected": self.connected,
             "scan_time_ms": info.scan_time * 100 if info else None,
+            "rf_config_fingerprint": rf_fingerprint(info),
         }
 
     def diagnostics(self) -> dict:
@@ -372,6 +383,8 @@ class VX6336Reader(_ScanState):
             **self._recovery_counts,
             **self._diagnostics.snapshot(),
             "buzzer": self._buzzer_diagnostics.snapshot(),
+            "generation": self.generation,
+            "frequency": capabilities(self.reader_info),
         }
 
     def _run(self) -> None:
@@ -426,9 +439,43 @@ class VX6336Reader(_ScanState):
                     self.response_timeout = info.scan_time / 10 + 0.5
                     self._needs_sync = False
                     logger.info(f"RFID reader info: {info}")
+                    self._note_rf_config(info)
                     return
         if not self._stop.is_set():
             raise OSError("RFID reader info unavailable; inventory withheld")
+
+    def _note_rf_config(self, info: vx6336.ReaderInfo) -> None:
+        """Log the read-only frequency capability; flag an RF config change."""
+        self.generation += 1
+        caps = capabilities(info)
+        fingerprint = caps["rf_config_fingerprint"]
+        if self._rf_fingerprint not in (None, fingerprint):
+            logger.warning(
+                "RFID reader on %s: RF config changed (%s -> %s)",
+                self.port,
+                self._rf_fingerprint,
+                fingerprint,
+            )
+        self._rf_fingerprint = fingerprint
+        freq = caps["frequency"]
+        logger.info(
+            "RFID frequency on %s: %s, %s, %s-%s MHz (%s channels), %s",
+            self.port,
+            caps["effective_mode"],
+            freq.get("band"),
+            freq.get("min_mhz"),
+            freq.get("max_mhz"),
+            freq.get("channels"),
+            freq["decode_status"],
+        )
+        if "config_outside_reference_band" in caps["reason_codes"]:
+            logger.warning(
+                "RFID reader on %s: %d channel(s) outside the %s MHz reference "
+                "band; not changed automatically (Set Region writes EEPROM)",
+                self.port,
+                freq["channels_outside_reference_band"],
+                freq["reference_band_mhz"],
+            )
 
     def _read_beep_mode(self, ser) -> None:
         """Inspect beep mode without changing stored reader settings on startup."""
@@ -486,7 +533,15 @@ class VX6336Reader(_ScanState):
         phase_started = started
         phase = "queued_commands"
         self._inventory_timing = {}
-        raw = {"t0": None, "complete": False, "valid": False, "epcs": []}
+        # accepted_for_presence: True only once the round reached presence;
+        # complete/valid alone are set before the EPC payloads are parsed.
+        raw = {
+            "t0": None,
+            "complete": False,
+            "valid": False,
+            "accepted_for_presence": False,
+            "epcs": [],
+        }
         try:
             self._send_queued(ser)
             sample[phase] = time.monotonic() - phase_started
@@ -542,6 +597,7 @@ class VX6336Reader(_ScanState):
             phase_started = time.monotonic()
             phase = "listeners"
             sample["skipped_presence"] = False
+            raw["accepted_for_presence"] = True
             sample["listener_errors"] = self._emit_round(epcs)
             sample[phase] = time.monotonic() - phase_started
             phase = None
@@ -739,37 +795,130 @@ class BeamTurns:
     Alternate beaming: readers on one rack run their inventories one at a
     time, in turn. Two readers transmitting at once drown each other's tag
     replies (recorded 2026-12-04: per-reader read rates fell by half or more).
-    A disconnected reader is skipped; one that does not take its turn within
-    `wait` s loses it, so a hung reader only slows the others.
+
+    The turn and the RF lease are separate. A turn the next reader does not
+    claim within `wait` s expires (a busy or hung reader only slows the
+    others), but the lease is never taken over: while one reader inventories,
+    every other one waits, however long. If an inventory ends without its
+    terminal frame (host timeout, error) the reader may still transmit, so the
+    others also wait until that reader recovers it or its recovery guard
+    (`_pending_response` deadline, longest ScanTime + margin) runs out.
+    A disconnected reader is skipped; a stopped reader's wait is cancelled.
     """
 
-    def __init__(self, readers: List[object], wait: float = 0.5):
+    POLL = 0.05  # s; re-check stop flags and recovery holds while waiting
+
+    def __init__(
+        self,
+        readers: List[object],
+        wait: float = 0.5,
+        clock: Callable[[], float] = time.monotonic,
+        max_consecutive: int = 2,
+    ):
         self._readers = readers
         self._wait = wait
+        self._clock = clock
         self._cond = threading.Condition()
         self._next = 0
-        self._busy = 0
+        self._owner: Optional[int] = None
+        self._hold: Optional[Tuple[int, float]] = None  # (reader, guard deadline)
+        self._released_at = clock()
+        # Adaptive mode: a callable naming the reader that best sees suspect
+        # tags (or None). It may keep the turn, at most max_consecutive in a row.
+        self.priority: Optional[Callable[[], Optional[int]]] = None
+        self.max_consecutive = max_consecutive
+        self._last: Optional[int] = None
+        self._streak = 0
+        self._counts = {
+            "grants_total": 0,
+            "turn_skips_total": 0,
+            "recovery_holds_total": 0,
+            "cancelled_waits_total": 0,
+            "priority_turns_total": 0,
+        }
+        self._waits = deque(maxlen=SAMPLE_LIMIT)
 
-    def _ready(self, index: int) -> bool:
-        if self._busy:
-            return False
+    def _unresolved(self, index: int) -> Optional[float]:
+        """Recovery deadline of an inventory without terminal frame, if any."""
+        pending = getattr(self._readers[index], "_pending_response", None)
+        if pending is None or pending[0] != vx6336.CMD_INVENTORY:
+            return None
+        return pending[2]
+
+    def _grant(self, index: int, now: float) -> Optional[str]:
+        """Grant as "turn", as "skip" (another reader's turn expired), or None."""
+        if self._owner is not None:
+            return None
+        if self._hold is not None:
+            holder, until = self._hold
+            if now >= until or self._unresolved(holder) is None:
+                self._hold = None
+            else:  # only the holder may go on: it recovers that inventory first
+                return "turn" if holder == index else None
         i = self._next
         while i != index and not getattr(self._readers[i], "connected", True):
             i = (i + 1) % len(self._readers)
-        return i == index
+        if i == index:
+            return "turn"
+        return "skip" if now - self._released_at >= self._wait else None
 
     @contextmanager
     def turn(self, index: int):
+        """Yield True holding the RF lease, or False if the reader stopped
+        while waiting (its transaction then returns without writing)."""
+        stop = getattr(self._readers[index], "_stop", None)
+        started = self._clock()
+        granted = False
         with self._cond:
-            self._cond.wait_for(lambda: self._ready(index), timeout=self._wait)
-            self._busy += 1
+            while True:
+                now = self._clock()
+                how = self._grant(index, now)
+                if how is not None:
+                    self._owner, granted = index, True
+                    self._streak = self._streak + 1 if self._last == index else 1
+                    self._last = index
+                    self._counts["grants_total"] += 1
+                    self._counts["turn_skips_total"] += how == "skip"
+                    self._waits.append(now - started)
+                    break
+                if stop is not None and stop.is_set():
+                    self._counts["cancelled_waits_total"] += 1
+                    break
+                self._cond.wait(self.POLL)
         try:
-            yield
+            yield granted
         finally:
-            with self._cond:
-                self._busy -= 1
-                self._next = (index + 1) % len(self._readers)
-                self._cond.notify_all()
+            if granted:
+                with self._cond:
+                    self._owner = None
+                    deadline = self._unresolved(index)
+                    if deadline is not None:
+                        self._hold = (index, deadline)
+                        self._counts["recovery_holds_total"] += 1
+                    self._next = (index + 1) % len(self._readers)
+                    if self._keeps_turn(index):
+                        self._next = index
+                        self._counts["priority_turns_total"] += 1
+                    self._released_at = self._clock()
+                    self._cond.notify_all()
+
+    def _keeps_turn(self, index: int) -> bool:
+        if self.priority is None or self._streak >= self.max_consecutive:
+            return False
+        preferred = self.priority()  # a plain attribute read, no other lock
+        return preferred == index
+
+    def snapshot(self) -> dict:
+        with self._cond:
+            return {
+                "scan_mode": "adaptive_alternate"
+                if self.priority is not None
+                else "strict_alternate",
+                "turn_expiry_s": self._wait,
+                "holding_for_recovery": self._hold is not None,
+                **self._counts,
+                "lease_wait": timing_summary(self._waits),
+            }
 
 
 class MultiReader(_ScanState):
@@ -780,8 +929,9 @@ class MultiReader(_ScanState):
     absence by time since the last sighting, so a tag that only one reader
     sees stays present as long as that reader keeps reading it. Beeps and the
     scan state ("current UID") go to the primary reader only, so a beep is
-    heard once; the current UID is the newest scan of any reader. A
-    disconnected child is not handled yet: the tags it covers will go missing.
+    heard once; the current UID is the newest scan of any reader. A child
+    without rounds for READER_STALL_AFTER makes the tags only it covers
+    "unknown" (presence layer), not missing.
     """
 
     mode = "multi"
@@ -803,11 +953,12 @@ class MultiReader(_ScanState):
         self._clock = clock
         self._sightings = [ReaderSightings(clock=clock) for _ in self.readers]
         self._next_log = clock() + self.SIGHTINGS_LOG_INTERVAL
-        turns = BeamTurns(self.readers)
+        self._turns = turns = BeamTurns(self.readers)
         for index, reader in enumerate(self.readers):
             reader.add_round_listener(self._child_listener(index))
             if hasattr(reader, "beam"):
                 reader.beam = lambda index=index: turns.turn(index)
+                reader.scan_mode = "strict_alternate"
 
     def _child_listener(self, index: int) -> Callable[[List[str]], None]:
         def on_round(epcs: List[str]) -> None:
@@ -818,6 +969,13 @@ class MultiReader(_ScanState):
             self._emit_round(epcs)
 
         return on_round
+
+    def set_priority(self, priority: Callable[[], Optional[int]]) -> None:
+        """Adaptive alternation (RFID_SCHEDULER_MODE=adaptive), see BeamTurns."""
+        self._turns.priority = priority
+        for reader in self.readers:
+            if hasattr(reader, "beam"):
+                reader.scan_mode = "adaptive_alternate"
 
     def sightings(self) -> Dict[str, List[Optional[dict]]]:
         """{epc: [per reader {"rate", "age_s"} or None]} over the last 10 s."""
@@ -870,7 +1028,7 @@ class MultiReader(_ScanState):
         for reader in self.readers:
             diagnostics = getattr(reader, "diagnostics", None)
             children.append(diagnostics() if diagnostics else reader.status())
-        return {**self.status(), "readers": children}
+        return {**self.status(), "readers": children, "beam": self._turns.snapshot()}
 
 
 def create_rfid_reader(

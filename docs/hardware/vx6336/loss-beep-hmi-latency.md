@@ -20,8 +20,10 @@ configuration, beep mode and timings remain unknown.
 - `utils/rfid_reader.py`: incomplete, invalid, status 02 and status 04 rounds
   do not advance presence. Rejected rounds cannot prove absence.
 - `utils/tool_presence.py`: outside an active borrowing session, an available
-  tool's loss follows missing commit → alarm commit → evidence observer →
-  beep enqueue. All events/listeners run sequentially on the reader thread.
+  tool's loss follows missing commit → alarm commit → beep enqueue →
+  evidence observer (beep first since 2026-12-10). In this inline benchmark
+  all events/listeners run sequentially on the reader thread; in the app a
+  worker thread handles them.
   Multiple departures are marked in memory before per-tool processing;
   `PresenceEvent.at` is not alarm commit time.
 - One FIFO buzzer command is taken before each following inventory. Command
@@ -68,18 +70,19 @@ All values below are **synthetic milliseconds**, not device measurements:
 | 112 rejected empty status 02 rounds, then complete | 7062.5 | 0 | 0 |
 | 112 rejected empty status 04 rounds, then complete | 7062.5 | 0 | 0 |
 | No poll for 8 seconds, then complete | 8062.5 | 0 | 0 |
-| Observer adds 750 ms after alarm commit | 5062.5 | 750 | 0 |
+| Observer adds 750 ms after alarm commit | 5062.5 | 0 | 750 (inline only) |
 | Following listener adds 500 ms | 5062.5 | 0 | 500 |
-| Three synthetic buzzer commands ahead | 5062.5 | 0 | 375 |
+| Observer queues three more buzzer commands | 5062.5 | 0 | 0 |
 | Inventory silence, recovery guard, next complete | 26312.5 | 0 | 0 |
 
 At exactly 5000 ms the healthy case remains present. After 8 seconds without
 any poll, API still reports present and no alarm. In every case the actual GET
-route returns missing **and** one alarm before the application alarm beep is
-enqueued. This probe is synchronous/reentrant on the test thread; it establishes
+route returns missing **and** one alarm by the time the evidence observer
+runs (right after the alarm beep is enqueued). This probe is synchronous/reentrant on the test thread; it establishes
 logical visibility, not concurrent SQLite or production HTTP performance.
-The FIFO case injects three commands in the observer immediately before the
-application beep and uses 62.5 ms ACKs and inventories. It does not reproduce
+Until 2026-12-10 the observer ran before the beep: 750 ms then delayed the
+enqueue, and three commands queued in the observer delayed the alarm write by
+375 ms. Now they queue behind it. The case uses 62.5 ms ACKs and inventories. It does not reproduce
 any observed backlog or assume firmware sound duration equals ACK duration.
 
 ## Local diagnostic fields added

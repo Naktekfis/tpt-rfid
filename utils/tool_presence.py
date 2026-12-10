@@ -32,6 +32,14 @@ WORKER_IDLE_CHECK = 0.5  # s; pending alarms still fire if rounds stop
 # READER_STALL_AFTER (from presence): no inventory round of any reader for
 # this long means presence is unknown until reading resumes (judged afresh).
 PROFILE_SAVE_INTERVAL = 60.0  # s between writes of the learned miss bursts
+PROFILE_VERSION = 2
+# Rounds waiting for the worker. ~25 s of two readers at ~20 rounds/s: a full
+# queue means the worker is stuck, so a round is dropped (counted, logged)
+# after blocking the reader thread at most INGRESS_PUT_TIMEOUT.
+INGRESS_QUEUE_SIZE = 512
+INGRESS_PUT_TIMEOUT = 1.0
+# Rounds waiting this long (s) with no item handled: the worker is stuck.
+WORKER_STUCK_AFTER = 5.0
 
 
 class ToolPresenceService:
@@ -49,11 +57,16 @@ class ToolPresenceService:
         background: bool = False,
         experiment=None,
         profile_path: Optional[str] = None,
+        shadow=None,
     ):
         self.app = app
         self.database = database
         self.reader = reader
         self.monitor = monitor
+        # Optional AdaptivePresence fed the same rounds; its events are only
+        # counted (legacy vs shadow), never acted on.
+        self.shadow = shadow
+        self._compare: Dict[str, int] = {}
         self.alarm_enabled = alarm_enabled
         self._clock = clock
         self.kiosk = kiosk  # optional Kiosk: gets first look at tool events
@@ -70,17 +83,24 @@ class ToolPresenceService:
         # read gap at the edge of the field does not become a false alarm.
         self.alarm_confirm_seconds = alarm_confirm_seconds
         self._pending: Dict[str, tuple] = {}
+        # Rounds of all readers update the monitor and enter the queue under
+        # one lock, so the worker sees events in the order they were decided.
+        self._ingest_lock = threading.Lock()
+        self._children = list(getattr(reader, "readers", None) or [reader])
         # Presence in the DB is from the previous run: start every unit as
         # "unknown"; once the reader has run for `missing_after`, units still
         # not seen become "missing" (no alarm: nobody knows when they left).
         with app.app_context():
             database.reset_tool_presence()
-        self._first_round_at: Optional[float] = None
+        self._boot_first: Dict[int, float] = {}  # reader -> first round since start
         self._boot_sweep_done = False
         self._last_round_at: Optional[float] = None
         self._queue: Optional[queue.Queue] = None
+        self._progress_at = (
+            clock()
+        )  # worker: last item handled (progress, not liveness)
         if background:
-            self._queue = queue.Queue()
+            self._queue = queue.Queue(INGRESS_QUEUE_SIZE)
             threading.Thread(
                 target=self._work,
                 args=(self._queue,),
@@ -91,10 +111,13 @@ class ToolPresenceService:
         self.profile_path = profile_path
         self._saved_profiles: Dict = {}
         self._next_profile_save = 0.0
+        # RF config fingerprints of the readers the profiles were learned
+        # with (None: unknown/legacy file, adopted once the readers report).
+        self._rf_context: Optional[List[str]] = None
         self._load_profiles()
         # One listener per physical reader, so presence knows which reader
         # ran each round (a MultiReader exposes its readers as `.readers`).
-        for index, child in enumerate(getattr(reader, "readers", None) or [reader]):
+        for index, child in enumerate(self._children):
             child.add_round_listener(
                 lambda epcs, index=index: self.on_round(epcs, index)
             )
@@ -105,54 +128,114 @@ class ToolPresenceService:
     def _load_profiles(self) -> None:
         if not self.profile_path:
             return
-        try:
-            with open(self.profile_path) as handle:
-                data = json.load(handle)
-        except FileNotFoundError:
+        # A damaged or missing file (crash between the two renames in
+        # _save_profiles) falls back to the previous checkpoint, then to none.
+        for path in (self.profile_path, self.profile_path + ".bak"):
+            try:
+                with open(path) as handle:
+                    data = json.load(handle)
+                break
+            except FileNotFoundError:
+                continue
+            except (OSError, ValueError):
+                logger.exception("Presence: cannot read %s", path)
+        else:
             return
-        except (OSError, ValueError):
-            logger.exception("Presence: cannot read %s", self.profile_path)
-            return
+        # v1: a bare {epc: [gaps]} map, context unknown; v2 adds rf_context.
+        if isinstance(data, dict) and data.get("version") == PROFILE_VERSION:
+            context = data.get("rf_context")
+            if isinstance(context, list) and all(isinstance(c, str) for c in context):
+                self._rf_context = context
+            if self.shadow is not None:
+                self.shadow.load_profiles(data.get("adaptive"))
+            data = data.get("bursts")
         self.monitor.load_profiles(data)
-        self._saved_profiles = self.monitor.profiles()
+        self._saved_profiles = self._profiles()
+
+    def _profiles(self) -> Dict:
+        return {
+            "bursts": self.monitor.profiles(),
+            "adaptive": self.shadow.profiles() if self.shadow is not None else None,
+        }
+
+    def _check_rf_context(self) -> None:
+        """Learned gaps belong to the RF config they were learned with: when a
+        reader comes back with another band/power/firmware, start over."""
+        current = [getattr(c, "_rf_fingerprint", None) for c in self._children]
+        if None in current or current == self._rf_context:
+            return
+        if self._rf_context is not None:
+            logger.warning(
+                "Presence: reader RF config changed (%s -> %s); learned gaps reset",
+                self._rf_context,
+                current,
+            )
+            self.monitor.clear_profiles()
+            if self.shadow is not None:
+                self.shadow.clear_profiles()
+        self._rf_context = current
 
     def _save_profiles(self, now: float) -> None:
         if not self.profile_path or now < self._next_profile_save:
             return
         self._next_profile_save = now + PROFILE_SAVE_INTERVAL
-        profiles = self.monitor.profiles()
+        profiles = self._profiles()
         if profiles == self._saved_profiles:
             return
         temp = self.profile_path + ".tmp"
+        data = {
+            "version": PROFILE_VERSION,
+            "saved_utc": datetime.utcnow().isoformat() + "Z",
+            "rf_context": self._rf_context,
+            **profiles,
+        }
         try:
             with open(temp, "w") as handle:
-                json.dump(profiles, handle)
+                json.dump(data, handle)
+            if os.path.exists(self.profile_path):
+                os.replace(self.profile_path, self.profile_path + ".bak")
             os.replace(temp, self.profile_path)
         except OSError:
+            # Retried at the next interval; learning goes on in memory.
+            self._diagnostics.increment("profile_save_failures_total")
             logger.exception("Presence: cannot write %s", self.profile_path)
             return
         self._saved_profiles = profiles
 
     def on_round(self, epcs: Iterable[str], source: int = 0) -> None:
-        now = self._clock()
         if self._experiment_active():
             with self._lock:
                 self._paused = True
-            if self._queue is None:
-                self._process([], None, now)  # inline: drop pending alarms now
+            if self._queue is None:  # inline: drop pending alarms now
+                self._process([], None, self._clock())
             return
-        with self._lock:
-            resume, self._paused = self._paused, False
-        if resume:
-            # The monitor is stale from before the experiment: start over as
-            # on boot, so tools moved meanwhile raise no alarm.
-            self.monitor.reset()
         epcs = list(epcs)
-        events = self.monitor.update(epcs, source)
-        if self._queue is not None:
-            self._queue.put((events, epcs, now, resume))
-        else:
-            self._process(events, epcs, now, resume)
+        with self._ingest_lock:
+            now = self._clock()
+            with self._lock:
+                resume, self._paused = self._paused, False
+            if resume:
+                # The monitor is stale from before the experiment: start over
+                # as on boot, so tools moved meanwhile raise no alarm.
+                self.monitor.reset()
+                if self.shadow is not None:
+                    self.shadow.reset()
+            events = self.monitor.update(epcs, source)
+            if self.shadow is not None:
+                self._count("legacy", events)
+                self._count("shadow", self.shadow.update(epcs, source))
+            item = (events, epcs, now, resume, source)
+            work = self._queue
+            if work is None:
+                self._process(*item)
+                return
+            try:
+                work.put(item, timeout=INGRESS_PUT_TIMEOUT)
+            except queue.Full:
+                # Never silent. A lost round only delays decisions: departures
+                # need later rounds, and a dropped hit is re-read next round.
+                self._diagnostics.increment("ingress_overflow_total")
+                logger.error("Presence: worker backlog full; round dropped")
 
     def stop(self) -> None:
         """End the worker; later rounds are handled inline on the caller."""
@@ -164,19 +247,32 @@ class ToolPresenceService:
 
     def _work(self, work: queue.Queue) -> None:
         while True:
+            # Wake for the next pending alarm, not only every idle check.
+            due = min((at for at, _ in list(self._pending.values())), default=None)
+            timeout = WORKER_IDLE_CHECK
+            if due is not None:
+                timeout = min(timeout, max(0.0, due - self._clock()))
             try:
-                item = work.get(timeout=WORKER_IDLE_CHECK)
+                item = work.get(timeout=timeout)
             except queue.Empty:
                 item = ([], None, self._clock())
             if item is None:
                 return
+            if item[1] is not None:
+                self._diagnostics.record("ingress_age", self._clock() - item[2])
             try:
                 self._process(*item)
             except Exception:  # worker boundary: keep monitoring after a bad round
                 logger.exception("Tool presence handling failed")
+            self._progress_at = self._clock()
 
     def _process(
-        self, events: List[PresenceEvent], epcs, now: float, resume: bool = False
+        self,
+        events: List[PresenceEvent],
+        epcs,
+        now: float,
+        resume: bool = False,
+        source: int = 0,
     ) -> None:
         if self._experiment_active():
             self._pending.clear()
@@ -198,11 +294,12 @@ class ToolPresenceService:
                 finally:
                     self._diagnostics.record("event_handler", self._clock() - started)
             self._fire_due_alarms(self._clock())
+            self._check_rf_context()
             self._save_profiles(now)
             if epcs is not None:
                 self._last_round_at = now
                 self._touch_last_seen(epcs, now)
-                self._boot_sweep(now)
+                self._boot_sweep(now, source)
             else:
                 self._check_stall(now)
 
@@ -217,7 +314,10 @@ class ToolPresenceService:
             "Presence: no reader round for %.0f s; units set to unknown",
             READER_STALL_AFTER,
         )
-        self.monitor.reset()
+        with self._ingest_lock:
+            self.monitor.reset()
+            if self.shadow is not None:
+                self.shadow.reset()
         self._restart()
 
     def _restart(self) -> None:
@@ -228,17 +328,20 @@ class ToolPresenceService:
             self._known.clear()
             self._last_write.clear()
         self._pending.clear()
-        self._first_round_at = None
+        self._boot_first.clear()
         self._boot_sweep_done = False
         self.database.reset_tool_presence()
 
-    def _boot_sweep(self, now: float) -> None:
+    def _boot_sweep(self, now: float, source: int = 0) -> None:
+        """Units unseen once every reader has inventoried for `missing_after`
+        become missing (no alarm). One silent reader keeps them unknown: the
+        rack has not been fully checked."""
         if self._boot_sweep_done:
             return
-        if self._first_round_at is None:
-            self._first_round_at = now
-            return
-        if now - self._first_round_at <= self.monitor.missing_after:
+        self._boot_first.setdefault(source, now)
+        if len(self._boot_first) < len(self._children) or any(
+            now - at <= self.monitor.missing_after for at in self._boot_first.values()
+        ):
             return
         self._boot_sweep_done = True
         count = self.database.reset_tool_presence("unknown", "missing")
@@ -328,12 +431,8 @@ class ToolPresenceService:
         self._diagnostics.record(
             "missing_to_alarm_commit", max(0.0, alarm_committed_at - event.at)
         )
-        if self.alarm_observer is not None:
-            try:
-                self.alarm_observer(alarm)
-            except Exception:  # background callback boundary: preserve alarm/beep
-                logger.exception("Alarm evidence capture failed")
         logger.warning(f"ALARM: tool {info['id']} left the reader field")
+        # Beep first: evidence capture may touch the disk and must not delay it.
         if self.alarm_enabled:
             self.reader.beep()
             enqueued_at = self._clock()
@@ -345,6 +444,11 @@ class ToolPresenceService:
                 "missing_to_beep_enqueue", max(0.0, enqueued_at - event.at)
             )
             self._diagnostics.increment("alarm_beeps_enqueued_total")
+        if self.alarm_observer is not None:
+            try:
+                self.alarm_observer(alarm)
+            except Exception:  # background callback boundary: alarm/beep are done
+                logger.exception("Alarm evidence capture failed")
 
     def _kiosk_handled(self, method: str, info: Dict) -> bool:
         if self.kiosk is None:
@@ -356,13 +460,16 @@ class ToolPresenceService:
             return False
 
     def _touch_last_seen(self, epcs: List[str], now: float) -> None:
+        """Refresh last_seen_at of tools that are present. A tool that left
+        has no _last_write entry until its "back"/"new" event: one stray read
+        of it must not write "present" past the return confirmation."""
         with self._lock:
             due = [
                 (epc, tool_id)
                 for epc, tool_id in self._known.items()
                 if epc in epcs
-                and now - self._last_write.get(epc, float("-inf"))
-                >= LAST_SEEN_WRITE_INTERVAL
+                and epc in self._last_write
+                and now - self._last_write[epc] >= LAST_SEEN_WRITE_INTERVAL
             ]
             for epc, _ in due:
                 self._last_write[epc] = now
@@ -389,8 +496,26 @@ class ToolPresenceService:
         with self.app.app_context():
             return self.database.get_open_alarms()
 
+    def _count(self, engine: str, events: List[PresenceEvent]) -> None:
+        for event in events:
+            key = "{}_{}_total".format(engine, event.kind)
+            self._compare[key] = self._compare.get(key, 0) + 1
+
     def diagnostics(self) -> dict:
-        return self._diagnostics.snapshot()
+        result = self._diagnostics.snapshot()
+        work = self._queue
+        if work is not None:
+            age = self._clock() - self._progress_at
+            result["worker"] = {
+                "queue_depth": work.qsize(),
+                "last_progress_age_s": round(age, 3),
+                "stuck": work.qsize() > 0 and age > WORKER_STUCK_AFTER,
+            }
+        if self.shadow is not None:
+            with self._ingest_lock:  # _compare is written under it
+                compare = dict(self._compare)
+            result["shadow"] = {**self.shadow.diagnostics(), **compare}
+        return result
 
     def acknowledge(self, alarm_id: int) -> bool:
         with self.app.app_context():

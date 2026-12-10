@@ -284,6 +284,8 @@ def test_background_worker_handles_rounds_off_reader_thread(app, database):
     deadline = time.monotonic() + 3
     while reader.beeps == 0 and time.monotonic() < deadline:
         time.sleep(0.01)
+    worker = service.diagnostics()["worker"]
+    assert worker["stuck"] is False and worker["queue_depth"] >= 0
     service.stop()
     assert reader.beeps == 1
     assert threading.current_thread().name != "tool-presence"
@@ -424,3 +426,171 @@ def test_learned_gaps_are_saved_and_loaded(app, database, tmp_path):
         profile_path=path,
     )
     assert again.monitor.limit_for("T1") == (4.5, True)
+
+
+def test_one_stray_read_after_leaving_does_not_write_present(env, database):
+    service, _, clock = env
+    t = make_tool(database, "T1")
+    service.on_round(["T1"])
+    clock.t = 6
+    service.on_round([])  # left: missing, alarm
+    clock.t = 30  # last_seen write interval long passed
+    service.on_round(["T1"])  # one stray read: not a return yet
+    clock.t = 40
+    service.on_round([])
+    assert db.session.get(Tool, int(t["tool_id"])).presence == "missing"
+    assert len(service.open_alarms()) == 1
+
+
+def test_stray_read_does_not_close_a_loan(env, database):
+    service, _, clock = env
+    t = make_tool(database, "T1")
+    service.on_round(["T1"])
+    database.update_tool_status(str(t["tool_id"]), "borrowed")  # session borrow
+    clock.t = 6
+    service.on_round([])  # carried away again
+    clock.t = 30
+    service.on_round(["T1"])  # walks past once
+    clock.t = 40
+    service.on_round([])
+    tool = db.session.get(Tool, int(t["tool_id"]))
+    assert tool.presence == "missing" and tool.status == "borrowed"
+
+
+def test_alarm_beep_is_queued_before_evidence_capture(env, database):
+    service, reader, clock = env
+    beeps_seen = []
+    service.alarm_observer = lambda alarm: beeps_seen.append(reader.beeps)
+    make_tool(database, "T1")
+    service.on_round(["T1"])
+    clock.t = 6
+    service.on_round([])
+    assert beeps_seen == [1]
+
+
+def test_boot_sweep_waits_for_every_reader(app, database):
+    clock = Clock()
+    reader = FakeMultiReader()
+    service = ToolPresenceService(
+        app, database, reader, PresenceMonitor(5.0, clock=clock), True, clock=clock
+    )
+    top, bottom = (r.listeners[0] for r in reader.readers)
+    gone = make_tool(database, "BOOT-GONE")
+    presence = lambda: db.session.get(Tool, int(gone["tool_id"])).presence  # noqa: E731
+    for t in (0, 3, 6, 9):  # only the top reader runs
+        clock.t = t
+        top([])
+    assert presence() == "unknown"  # the bottom reader has not looked yet
+    bottom([])
+    clock.t = 15
+    top([])
+    bottom([])
+    assert presence() == "missing" and service.open_alarms() == []
+
+
+class InfoReader(FakeReader):
+    def __init__(self, fingerprint):
+        super().__init__()
+        self._rf_fingerprint = fingerprint
+
+
+def _profiled_service(app, database, path, reader, clock):
+    return ToolPresenceService(
+        app,
+        database,
+        reader,
+        PresenceMonitor(1.5, clock=clock, max_missing_after=4.5),
+        clock=clock,
+        profile_path=path,
+    )
+
+
+def test_profiles_are_versioned_and_reset_when_the_rf_config_changes(
+    app, database, tmp_path
+):
+    import json
+
+    path = str(tmp_path / "profiles.json")
+    clock = Clock()
+    service = _profiled_service(app, database, path, InfoReader("aaa"), clock)
+    service.on_round(["T1"])
+    clock.t = 3.0
+    service.on_round(["T1"])  # learns a 3 s gap
+    service.stop()
+    with open(path) as f:
+        saved = json.load(f)
+    assert saved["version"] == 2 and saved["rf_context"] == ["aaa"]
+    assert saved["bursts"] == {"T1": [3.0]}
+    same = _profiled_service(app, database, path, InfoReader("aaa"), clock)
+    same.on_round([])
+    assert same.monitor.limit_for("T1") == (4.5, True)
+    changed = _profiled_service(app, database, path, InfoReader("bbb"), clock)
+    assert changed.monitor.limit_for("T1") == (4.5, True)  # until the reader reports
+    changed.on_round([])
+    assert changed.monitor.limit_for("T1") == (1.5, False)
+
+
+def test_legacy_v1_and_malformed_profiles_load_safely(app, database, tmp_path):
+    path = tmp_path / "profiles.json"
+    path.write_text('{"T1": [3.0]}')  # v1: bare map
+    clock = Clock()
+    legacy = _profiled_service(app, database, str(path), InfoReader("aaa"), clock)
+    legacy.on_round([])  # adopts the current RF context, keeps the gaps
+    assert legacy.monitor.limit_for("T1") == (4.5, True)
+    path.write_text('{"version": 2, "rf_context": 5, "bursts": "x"}')
+    broken = _profiled_service(app, database, str(path), InfoReader("aaa"), clock)
+    assert broken.monitor.profiles() == {}
+    path.write_text("not json")
+    assert _profiled_service(app, database, str(path), FakeReader(), clock)
+
+
+def test_shadow_engine_counts_but_never_acts(app, database, tmp_path):
+    from utils.presence_v2 import AdaptivePresence
+
+    clock = Clock()
+    reader = FakeReader()
+    path = str(tmp_path / "profiles.json")
+    service = ToolPresenceService(
+        app,
+        database,
+        reader,
+        PresenceMonitor(1.5, clock=clock, max_missing_after=4.5),
+        True,
+        clock=clock,
+        profile_path=path,
+        shadow=AdaptivePresence(1.5, 4.5, clock=clock),
+    )
+    make_tool(database, "T1")
+    for step in range(1, 200):  # 10 s in the field
+        clock.t = step * 0.05
+        service.on_round(["T1"])
+    for step in range(200, 260):  # then 3 s of rounds without it
+        clock.t = step * 0.05
+        service.on_round([])
+    shadow = service.diagnostics()["shadow"]
+    assert shadow["legacy_left_total"] == 1 and shadow["shadow_left_total"] == 1
+    assert reader.beeps == 1  # one alarm: the legacy one
+    assert "T1" not in str(service.diagnostics())
+    service.stop()
+    again = ToolPresenceService(
+        app,
+        database,
+        FakeReader(),
+        PresenceMonitor(1.5, clock=clock, max_missing_after=4.5),
+        clock=clock,
+        profile_path=path,
+        shadow=AdaptivePresence(1.5, 4.5, clock=clock),
+    )
+    assert again.shadow.profiles()["T1"]["links"]["0"][1] > 100
+
+
+def test_damaged_profile_falls_back_to_previous_checkpoint(app, database, tmp_path):
+    path = tmp_path / "profiles.json"
+    (tmp_path / "profiles.json.bak").write_text('{"T1": [3.0]}')
+    path.write_text("{broken")
+    clock = Clock()
+    service = _profiled_service(app, database, str(path), FakeReader(), clock)
+    assert service.monitor.limit_for("T1") == (4.5, True)
+    path.unlink()  # crash between the two renames
+    service = _profiled_service(app, database, str(path), FakeReader(), clock)
+    assert service.monitor.limit_for("T1") == (4.5, True)
