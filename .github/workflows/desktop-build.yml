@@ -1,0 +1,51 @@
+name: desktop-build
+# Builds the admin desktop shell. Independent of the Jetson deploy (tags vYYYY.MM.DD) and the Android app.
+on:
+  push:
+    tags: ['desktop-v*']
+  pull_request:
+    paths: ['desktop/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            targets: '@electron-forge/maker-deb,@electron-forge/maker-zip'
+          - os: windows-latest
+            targets: '@electron-forge/maker-squirrel,@electron-forge/maker-zip'
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.0'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run make -- --targets ${{ matrix.targets }}
+      - name: Checksums
+        shell: bash
+        run: cd out/make && find . -type f \( -name '*.deb' -o -name '*.zip' -o -name '*.exe' -o -name '*.nupkg' -o -name RELEASES \) -print0 | xargs -0 sha256sum > SHA256SUMS-${{ runner.os }}.txt && cat SHA256SUMS-*.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: admin-lab-${{ runner.os }}
+          path: desktop/out/make/
+      - name: Attach to draft release
+        if: startsWith(github.ref, 'refs/tags/desktop-v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --draft --title "Admin Lab desktop ${tag#desktop-v}" --notes "Unsigned build. See desktop/README.md." || true
+          find out/make -type f \( -name '*.deb' -o -name '*.zip' -o -name '*Setup.exe' -o -name 'SHA256SUMS-*' \) -print0 | xargs -0 -I{} gh release upload "$tag" "{}" --clobber
