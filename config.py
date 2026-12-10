@@ -85,6 +85,8 @@ class Config:
     RFID_ALARM_ENABLED = os.getenv("RFID_ALARM_ENABLED", "true").lower() == "true"
 
     NFC_READER_ENABLED = os.getenv("NFC_READER_ENABLED", "false").lower() == "true"
+    # "rc522" (SPI1, /dev/spidev0.0, RST pin 22) or "pn532" (I2C 0x24).
+    NFC_READER_MODEL = os.getenv("NFC_READER_MODEL", "rc522").lower()
     # Only KTM chips may register or open a session; see utils/nfc_policy.py.
     # The exempt card and its one NIM are HMAC digests keyed by the pepper
     # (scripts/set_special_card.py writes all three into .env).

@@ -200,7 +200,10 @@ _reloader_parent = (
     and app.debug
     and os.environ.get("WERKZEUG_RUN_MAIN") != "true"
 )
-nfc_reader = create_nfc_reader(enabled=app.config.get("NFC_READER_ENABLED", False))
+nfc_reader = create_nfc_reader(
+    enabled=app.config.get("NFC_READER_ENABLED", False),
+    model=app.config.get("NFC_READER_MODEL", "rc522"),
+)
 card_policy = CardPolicy(
     pepper=app.config.get("NFC_POLICY_PEPPER", ""),
     special_uid_hmac=app.config.get("NFC_SPECIAL_UID_HMAC", ""),

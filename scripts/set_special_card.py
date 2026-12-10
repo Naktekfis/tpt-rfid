@@ -1,7 +1,7 @@
 """
 Choose the one exempt NFC card and the one NIM it may be registered to.
 
-Stop the app first (it owns the PN532), run this, tap the card when asked, type
+Stop the app first (it owns the NFC reader), run this, tap the card when asked, type
 the NIM, then start the app again. Only HMAC digests go into .env
 (NFC_POLICY_PEPPER, NFC_SPECIAL_UID_HMAC, NFC_SPECIAL_NIM_HMAC); the UID and NIM
 are never printed or stored. Re-running replaces the previous choice and keeps
@@ -16,45 +16,30 @@ import getpass
 import os
 import secrets
 import sys
-import time
+import threading
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scripts.set_admin_pin import set_env_value  # noqa: E402
 from utils.nfc_policy import CardPolicy  # noqa: E402
-from utils.nfc_reader import (  # noqa: E402
-    _CMD_IN_LIST_PASSIVE_TARGET,
-    _TARGET_RESPONSE_LENGTH,
-    PN532Reader,
-    normalize_uid,
-    parse_target,
-)
+from utils.nfc_reader import create_nfc_reader  # noqa: E402
 
 TIMEOUT = 40.0
 
 
 def read_uid() -> str:
-    device, bus = PN532Reader._open_device()
+    model = os.getenv("NFC_READER_MODEL", "rc522")
+    reader = create_nfc_reader(enabled=True, model=model)
+    tapped = threading.Event()
+    reader.add_listener(lambda event: tapped.set())
+    reader.start()
     try:
-        device.SAM_configuration()
-        end = time.monotonic() + TIMEOUT
-        while time.monotonic() < end:
-            try:
-                response = device.call_function(
-                    _CMD_IN_LIST_PASSIVE_TARGET,
-                    params=[0x01, 0x00],
-                    response_length=_TARGET_RESPONSE_LENGTH,
-                    timeout=0.5,
-                )
-            except RuntimeError:
-                continue
-            uid, _card = parse_target(response)
-            if uid:
-                return normalize_uid(uid)
+        if not tapped.wait(TIMEOUT):
+            raise SystemExit("No card read in {:.0f} s.".format(TIMEOUT))
+        return reader.latest_event()["uid"]
     finally:
-        bus.deinit()
-    raise SystemExit("No card read in {:.0f} s.".format(TIMEOUT))
+        reader.stop()
 
 
 def existing_pepper(text: str) -> str:

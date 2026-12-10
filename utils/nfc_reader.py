@@ -1,4 +1,4 @@
-"""Read-only PN532 card identity, independent of UHF tool presence."""
+"""Read-only NFC card identity (RC522 SPI or PN532 I2C), independent of UHF tool presence."""
 
 from __future__ import annotations
 
@@ -165,13 +165,21 @@ class PN532Reader(NFCReaderMock):
             bus.deinit()
             raise
 
+    @staticmethod
+    def _setup(device) -> tuple:
+        firmware = tuple(device.firmware_version)
+        if not firmware or firmware[0] != 0x32:
+            raise RuntimeError("Reader firmware is not PN532")
+        device.SAM_configuration()
+        return firmware
+
     def start(self) -> None:
         with self._lifecycle_lock:
             if self._thread and self._thread.is_alive():
                 return
             self._stop.clear()
             self._thread = threading.Thread(
-                target=self._run, name="pn532-reader", daemon=True
+                target=self._run, name=self.mode + "-reader", daemon=True
             )
             self._thread.start()
 
@@ -202,10 +210,7 @@ class PN532Reader(NFCReaderMock):
             bus = None
             try:
                 device, bus = self._device_factory()
-                firmware = tuple(device.firmware_version)
-                if not firmware or firmware[0] != 0x32:
-                    raise RuntimeError("Reader firmware is not PN532")
-                device.SAM_configuration()
+                firmware = self._setup(device)
                 with self._lock:
                     self._firmware = firmware
                     self._connected = True
@@ -225,14 +230,216 @@ class PN532Reader(NFCReaderMock):
                     try:
                         bus.deinit()
                     except Exception:  # driver cleanup boundary
-                        logger.error("NFC I2C cleanup failed")
+                        logger.error("NFC bus cleanup failed")
             self._stop.wait(self.retry_delay)
 
 
-def create_nfc_reader(enabled: bool = False, **kwargs):
+# MFRC522 registers and commands (NXP MFRC522 datasheet, section 9).
+_COMMAND, _COM_IRQ, _ERROR, _FIFO_DATA, _FIFO_LEVEL = 0x01, 0x04, 0x06, 0x09, 0x0A
+_BIT_FRAMING, _COLL, _MODE, _TX_MODE, _RX_MODE = 0x0D, 0x0E, 0x11, 0x12, 0x13
+_TX_CONTROL, _TX_ASK, _MOD_WIDTH, _VERSION = 0x14, 0x15, 0x24, 0x37
+_T_MODE, _T_PRESCALER, _T_RELOAD_H, _T_RELOAD_L = 0x2A, 0x2B, 0x2C, 0x2D
+_IDLE, _TRANSCEIVE, _SOFT_RESET = 0x00, 0x0C, 0x0F
+RC522_RST_PIN = 22  # BOARD numbering; SPI1 CS0 (pin 24) is /dev/spidev0.0
+
+
+class CardError(Exception):
+    """One garbled or colliding frame; the next poll retries."""
+
+
+def crc_a(data: bytes) -> bytes:
+    """ISO 14443-3 CRC_A, least significant byte first."""
+    crc = 0x6363
+    for byte in data:
+        byte ^= crc & 0xFF
+        byte = (byte ^ (byte << 4)) & 0xFF
+        crc = (crc >> 8) ^ (byte << 8) ^ (byte << 3) ^ (byte >> 4)
+    return bytes([crc & 0xFF, crc >> 8])
+
+
+def _without_crc(frame: Optional[bytes], size: Optional[int] = None) -> bytes:
+    if frame is None or len(frame) < 3 or crc_a(frame[:-2]) != frame[-2:]:
+        raise CardError("bad CRC")
+    if size is not None and len(frame) - 2 != size:
+        raise CardError("bad frame length")
+    return frame[:-2]
+
+
+def read_card(transceive: Callable[..., Optional[bytes]]):
+    """(uid, chip data) of the card in the field, (None, None) if none.
+
+    transceive(frame, tx_last_bits=0) returns the answer or None on timeout.
+    Chip data matches what the PN532 reports (ATQA MSB first, ATS with its
+    length byte), so KTM profiles and stored card profiles stay valid.
+    """
+    atqa = transceive(b"\x52", 7)  # WUPA also wakes a halted card
+    if atqa is None:
+        return None, None
+    if len(atqa) != 2:
+        raise CardError("bad ATQA")
+    uid = b""
+    for select in (0x93, 0x95, 0x97):
+        answer = transceive(bytes([select, 0x20]))
+        if answer is None or len(answer) != 5:
+            raise CardError("anticollision failed")
+        if answer[4] != answer[0] ^ answer[1] ^ answer[2] ^ answer[3]:
+            raise CardError("bad BCC")
+        frame = bytes([select, 0x70]) + answer
+        sak = _without_crc(transceive(frame + crc_a(frame)), 1)[0]
+        if not sak & 0x04:  # UID complete
+            uid += answer[:4]
+            break
+        if answer[0] != 0x88:
+            raise CardError("missing cascade tag")
+        uid += answer[1:4]
+    else:
+        raise CardError("UID too long")
+    ats = b""
+    if sak & 0x20:  # ISO 14443-4: RATS, FSD 64, CID 0
+        rats = b"\xe0\x50"
+        ats = _without_crc(transceive(rats + crc_a(rats)))
+    card = {"atqa": atqa[::-1].hex().upper(), "sak": sak, "ats": ats.hex().upper()}
+    return uid, card
+
+
+class RC522:
+    """MFRC522 over spidev. Only REQA/WUPA, anticollision, SELECT and RATS go
+    to the card: no authentication, no reads or writes of card memory."""
+
+    # 0x91/0x92 NXP; 0x88 FM17522 and 0x12/0xB2 common clones.
+    VERSIONS = frozenset((0x12, 0x88, 0x91, 0x92, 0xB2))
+
+    def __init__(self, spi, release: Callable[[], None] = lambda: None):
+        self.spi = spi
+        self._release = release
+        self._answered = False
+
+    def _write(self, register: int, *values: int) -> None:
+        self.spi.xfer2([(register << 1) & 0x7E] + list(values))
+
+    def _read(self, register: int, count: int = 1) -> list:
+        address = 0x80 | (register << 1)
+        return self.spi.xfer2([address] * count + [0])[1:]
+
+    def version(self) -> int:
+        return self._read(_VERSION)[0]
+
+    def init(self) -> int:
+        self._write(_COMMAND, _SOFT_RESET)
+        time.sleep(0.05)
+        version = self.version()
+        if version not in self.VERSIONS:
+            raise RuntimeError("RC522 not answering")
+        for register, value in (
+            (_TX_MODE, 0x00),
+            (_RX_MODE, 0x00),
+            (_MOD_WIDTH, 0x26),
+            (_T_MODE, 0x80),  # timer auto-starts after sending
+            (_T_PRESCALER, 0xA9),  # 40 kHz ticks, reload 1000: 25 ms timeout
+            (_T_RELOAD_H, 0x03),
+            (_T_RELOAD_L, 0xE8),
+            (_TX_ASK, 0x40),  # 100 % ASK
+            (_MODE, 0x3D),  # CRC preset 6363h (CRC_A)
+            (_COLL, 0x00),  # keep bits after a collision readable
+            (_TX_CONTROL, 0x83),  # antenna on
+        ):
+            self._write(register, value)
+        return version
+
+    def transceive(self, frame: bytes, tx_last_bits: int = 0) -> Optional[bytes]:
+        self._write(_COMMAND, _IDLE)
+        self._write(_COM_IRQ, 0x7F)
+        self._write(_FIFO_LEVEL, 0x80)
+        self._write(_FIFO_DATA, *frame)
+        self._write(_BIT_FRAMING, tx_last_bits)
+        self._write(_COMMAND, _TRANSCEIVE)
+        self._write(_BIT_FRAMING, 0x80 | tx_last_bits)  # StartSend
+        deadline = time.monotonic() + 0.1
+        while True:
+            irq = self._read(_COM_IRQ)[0]
+            if irq & 0x30:  # RxIRq or IdleIRq
+                break
+            if irq & 0x01:  # TimerIRq: no card answered
+                return None
+            if time.monotonic() > deadline:
+                raise RuntimeError("RC522 stopped answering")
+        if self._read(_ERROR)[0] & 0x1B:  # buffer overflow, collision, parity, protocol
+            raise CardError("receive error")
+        self._answered = True
+        count = self._read(_FIFO_LEVEL)[0] & 0x7F
+        return bytes(self._read(_FIFO_DATA, count)) if count else b""
+
+    def read(self):
+        if self._answered:
+            # A card selected (or in ISO-DEP) last poll ignores WUPA until
+            # its field drops; cycling the field lets a resting card be seen.
+            self._answered = False
+            self._write(_TX_CONTROL, 0x80)
+            time.sleep(0.005)
+            self._write(_TX_CONTROL, 0x83)
+            time.sleep(0.005)
+        return read_card(self.transceive)
+
+    def deinit(self) -> None:
+        try:
+            self._write(_TX_CONTROL, 0x80)
+        finally:
+            self.spi.close()
+            self._release()
+
+
+class RC522Reader(PN532Reader):
+    """Reconnectable SPI poller for an MFRC522 on SPI1 CS0 with RST on pin 22."""
+
+    mode = "rc522"
+
+    @staticmethod
+    def _open_device():
+        # Optional imports: mocks run without spidev or Jetson.GPIO.
+        import Jetson.GPIO as GPIO
+        import spidev
+
+        GPIO.setwarnings(False)
+        GPIO.setmode(GPIO.BOARD)
+        GPIO.setup(RC522_RST_PIN, GPIO.OUT, initial=GPIO.LOW)  # hard reset
+        time.sleep(0.01)
+        GPIO.output(RC522_RST_PIN, GPIO.HIGH)
+        time.sleep(0.05)
+        spi = spidev.SpiDev()
+        try:
+            spi.open(0, 0)
+            spi.mode = 0
+            spi.max_speed_hz = 1000000  # jumper wires; the chip allows 10 MHz
+        except Exception:  # resource boundary: release the pin and the bus
+            spi.close()
+            GPIO.cleanup(RC522_RST_PIN)
+            raise
+        device = RC522(spi, lambda: GPIO.cleanup(RC522_RST_PIN))
+        return device, device
+
+    @staticmethod
+    def _setup(device) -> tuple:
+        return (device.init(),)
+
+    def poll_once(self, device) -> Optional[dict]:
+        if device.version() not in RC522.VERSIONS:  # unplugged: reconnect
+            raise RuntimeError("RC522 not answering")
+        try:
+            uid, card = device.read()
+        except CardError:  # one bad frame; the next poll retries
+            return None
+        return self.set_present(uid, card)
+
+
+NFC_READERS = {"rc522": RC522Reader, "pn532": PN532Reader}
+
+
+def create_nfc_reader(enabled: bool = False, model: str = "rc522", **kwargs):
     """Construct a reader without starting any hardware access."""
     if enabled:
-        return PN532Reader(**kwargs)
+        if model not in NFC_READERS:
+            raise ValueError("NFC_READER_MODEL must be rc522 or pn532")
+        return NFC_READERS[model](**kwargs)
     return NFCReaderMock(
         absent_timeout=kwargs.get("absent_timeout", 1.0),
         clock=kwargs.get("clock", time.monotonic),

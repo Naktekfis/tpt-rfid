@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Read-only PN532 probe. Never print or persist the actual card UID."""
+"""Read-only NFC reader probe (RC522 or PN532). Never prints or persists the card UID;
+prints the chip profile (ATQA, SAK, ATS) the KTM check compares."""
 
 from __future__ import annotations
 
@@ -10,23 +11,26 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from utils.nfc_reader import PN532Reader  # noqa: E402
+from utils.nfc_reader import NFC_READERS, create_nfc_reader  # noqa: E402
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--duration", type=float, default=30.0)
+    parser.add_argument("--model", choices=sorted(NFC_READERS), default="rc522")
     args = parser.parse_args()
     if args.duration <= 0:
         parser.error("duration must be positive")
-    reader = PN532Reader()
+    reader = create_nfc_reader(enabled=True, model=args.model)
     count = 0
 
     def detected(event):
         nonlocal count
         count += 1
         print(
-            "CARD: count={} UID_length={}".format(count, len(event["uid"]) // 2),
+            "CARD: count={} UID_length={} chip={}".format(
+                count, len(event["uid"]) // 2, event.get("card")
+            ),
             flush=True,
         )
 

@@ -44,7 +44,7 @@ def exercise(module):
         app.config["SQLALCHEMY_DATABASE_URI"] == "sqlite://", "RAM database required"
     )
     require(app.config.get("WTF_CSRF_ENABLED", True), "CSRF must remain enabled")
-    require(module.nfc_reader.mode == "pn532", "Real NFC reader required")
+    require(module.nfc_reader.mode != "mock", "Real NFC reader required")
     require(module.rfid_reader.mode == "mock", "Mock UHF reader required")
     require(module.camera.status().get("mock"), "Mock camera required")
     wait_for(
@@ -52,7 +52,7 @@ def exercise(module):
         25,
         "PN532 connection timeout",
     )
-    print("PASS: PN532 connected; RAM database; CSRF enabled", flush=True)
+    print("PASS: NFC reader connected; RAM database; CSRF enabled", flush=True)
     client = app.test_client()
     page = client.get("/daftar")
     require(page.status_code == 200, "Registration page failed")
