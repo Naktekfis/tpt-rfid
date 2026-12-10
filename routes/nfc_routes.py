@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import logging
 import secrets
 
 from flask import Blueprint, jsonify, request, session
 
 from utils.nfc_reader import normalize_uid
 from utils.nfc_service import NFCCaptureError
+
+logger = logging.getLogger(__name__)
 
 
 def capture_owner():
@@ -104,6 +107,17 @@ def create_nfc_blueprint(service, database, admin_required, limiter):
             uid = normalize_uid(raw.replace(":", ""))
         except ValueError:
             return jsonify(success=False, error="Nomor kartu tidak valid"), 400
+        technologies = data.get("technologies")
+        if isinstance(technologies, list):  # app bridge only; Web NFC sends none
+            names = sorted(str(t).rsplit(".", 1)[-1] for t in technologies)[:8]
+            logger.info("Phone card read: %s", ",".join(names))
+            if "NfcA" not in names:
+                # The kiosk RC522 reads ISO 14443 Type A only; a Type B card
+                # (e.g. e-KTP) would register but never open the kiosk.
+                return jsonify(
+                    success=False,
+                    error="Kartu ini tidak dapat dibaca pembaca kiosk. Pakai kartu lain.",
+                ), 400
         if database.get_student_by_nfc(uid):
             return jsonify(success=False, error="KTM sudah terdaftar"), 409
         return jsonify(success=True, token=service.start_phone(capture_owner(), uid))
