@@ -132,7 +132,7 @@ rfid_reader = create_rfid_reader(
 experiment_mode = ExperimentMode()
 # Tool presence: "is the tagged tool in the reader field" per inventory round.
 _missing_after = app.config.get("RFID_MISSING_AFTER", 1.5)
-_max_missing_after = app.config.get("RFID_ALARM_MAX_SECONDS", 5.0) - app.config.get(
+_max_missing_after = app.config.get("RFID_ALARM_MAX_SECONDS", 15.0) - app.config.get(
     "RFID_ALARM_CONFIRM_SECONDS", 0.5
 )
 _engine = app.config.get("RFID_PRESENCE_ENGINE", "shadow")

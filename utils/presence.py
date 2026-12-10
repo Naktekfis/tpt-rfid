@@ -27,10 +27,14 @@ PRESENT = "present"
 MISSING = "missing"
 
 # A gap between two reads of a tag at least this long (s) is a miss burst
-# worth learning; reads normally come every ~50 ms.
+# worth learning.
 BURST_MIN = 0.5
-BURST_SAMPLES = 20  # newest bursts kept per tag
 BURST_FACTOR = 1.5  # deadline = factor x longest recent burst
+# The longest burst is held and halves every BURST_HALF_LIFE s. A count of
+# newest bursts was forgotten in ~13 s: with two readers taking turns a tag is
+# read every ~0.65 s, so every ordinary gap was a "burst" and pushed out the
+# rare 5-9 s fades that caused the false alarms (2026-12-10 log).
+BURST_HALF_LIFE = 3600.0
 # A missing tag counts as back once read again within RETURN_WINDOW s of an
 # earlier read, so one stray read of a carried tool does not end its absence.
 # Time, not rounds: rounds of a reader that cannot see the tag (and the round
@@ -73,30 +77,32 @@ class PresenceMonitor:
         self._covered: Dict[str, Set[int]] = {}  # epc -> readers that read it
         self._reader_round: Dict[int, float] = {}  # reader -> last round time
         self._returning: Dict[str, float] = {}  # missing epc -> time of its last read
-        self._bursts: Dict[str, deque] = {}  # epc -> recent miss bursts (s)
+        self._bursts: Dict[str, Tuple[float, float]] = {}  # epc -> (burst s, at)
         self._sighting_gaps = deque(maxlen=SAMPLE_LIMIT)
         self._departure_delays = deque(maxlen=SAMPLE_LIMIT)
 
+    def _burst(self, epc: str) -> float:
+        """Longest learned burst of `epc`, decayed to now (0 = none)."""
+        held = self._bursts.get(epc)
+        if held is None:
+            return 0.0
+        return held[0] * 0.5 ** ((self._clock() - held[1]) / BURST_HALF_LIFE)
+
     def _limit(self, epc: str) -> float:
-        bursts = self._bursts.get(epc)
-        if not bursts:
-            return self.missing_after
         return min(
             self.max_missing_after,
-            max(self.missing_after, BURST_FACTOR * max(bursts)),
+            max(self.missing_after, BURST_FACTOR * self._burst(epc)),
         )
 
     def _unreliable(self, epc: str) -> bool:
-        bursts = self._bursts.get(epc)
-        return bool(
-            bursts
-            and self.max_missing_after > self.missing_after
-            and BURST_FACTOR * max(bursts) >= self.max_missing_after
+        return (
+            self.max_missing_after > self.missing_after
+            and BURST_FACTOR * self._burst(epc) >= self.max_missing_after
         )
 
     def _learn(self, epc: str, gap: float) -> None:
-        if BURST_MIN <= gap <= self.max_missing_after:
-            self._bursts.setdefault(epc, deque(maxlen=BURST_SAMPLES)).append(gap)
+        if BURST_MIN <= gap <= self.max_missing_after and gap > self._burst(epc):
+            self._bursts[epc] = (gap, self._clock())
 
     def _forget(self, epc: str) -> None:
         for table in (self._last_seen, self._state, self._covered, self._returning):
@@ -185,7 +191,7 @@ class PresenceMonitor:
 
     def profiles(self) -> Dict[str, List[float]]:
         with self._lock:
-            return {epc: list(b) for epc, b in self._bursts.items() if b}
+            return {epc: [round(self._burst(epc), 3)] for epc in self._bursts}
 
     def load_profiles(self, data) -> None:
         """Restore `profiles()` output; malformed entries are skipped."""
@@ -200,8 +206,8 @@ class PresenceMonitor:
                     for b in bursts
                     if isinstance(b, (int, float)) and BURST_MIN <= b <= 3600
                 ]
-                if values:
-                    self._bursts[epc] = deque(values, maxlen=BURST_SAMPLES)
+                if values:  # older files hold a list of recent bursts
+                    self._bursts[epc] = (max(values), self._clock())
 
     def diagnostics(self) -> dict:
         """Aggregate observed gaps; never expose the EPC-keyed tracking maps."""
