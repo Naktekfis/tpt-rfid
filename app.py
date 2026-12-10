@@ -135,11 +135,11 @@ _missing_after = app.config.get("RFID_MISSING_AFTER", 1.5)
 _max_missing_after = app.config.get("RFID_ALARM_MAX_SECONDS", 15.0) - app.config.get(
     "RFID_ALARM_CONFIRM_SECONDS", 0.5
 )
-_engine = app.config.get("RFID_PRESENCE_ENGINE", "shadow")
+_engine = app.config.get("RFID_PRESENCE_ENGINE", "v2")
 _scheduler = app.config.get("RFID_SCHEDULER_MODE", "strict")
-if _engine not in ("legacy", "shadow") or _scheduler not in ("strict", "adaptive"):
+if _engine not in ("legacy", "shadow", "v2") or _scheduler not in ("strict", "adaptive"):
     raise ValueError(
-        "RFID_PRESENCE_ENGINE: legacy|shadow; RFID_SCHEDULER_MODE: strict|adaptive"
+        "RFID_PRESENCE_ENGINE: legacy|shadow|v2; RFID_SCHEDULER_MODE: strict|adaptive"
     )
 presence_service = ToolPresenceService(
     app,
@@ -154,8 +154,9 @@ presence_service = ToolPresenceService(
     if app.config.get("RFID_PRESENCE_PROFILES") is not None
     else os.path.join(app.instance_path, "presence_profiles.json"),
     shadow=AdaptivePresence(_missing_after, _max_missing_after)
-    if _engine == "shadow"
+    if _engine in ("shadow", "v2")
     else None,
+    shadow_acts=_engine == "v2",
 )
 if (
     _scheduler == "adaptive"
@@ -332,7 +333,11 @@ app.register_blueprint(
         lambda pin: check_password_hash(ADMIN_PIN_HASH, pin),
         admin_required,
         limiter,
-        presence_service.monitor.limit_for,
+        (
+            presence_service.shadow
+            if presence_service.shadow_acts
+            else presence_service.monitor
+        ).limit_for,
     )
 )
 

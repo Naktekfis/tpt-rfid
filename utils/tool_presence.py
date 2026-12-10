@@ -63,6 +63,7 @@ class ToolPresenceService:
         experiment=None,
         profile_path: Optional[str] = None,
         shadow=None,
+        shadow_acts: bool = False,
     ):
         self.app = app
         self.database = database
@@ -71,6 +72,9 @@ class ToolPresenceService:
         # Optional AdaptivePresence fed the same rounds; its events are only
         # counted (legacy vs shadow), never acted on.
         self.shadow = shadow
+        # RFID_PRESENCE_ENGINE=v2: the adaptive engine's events are acted on
+        # and the legacy ones are only counted (roles swapped).
+        self.shadow_acts = shadow_acts and shadow is not None
         self._compare: Dict[str, int] = {}
         self.alarm_enabled = alarm_enabled
         self._clock = clock
@@ -230,7 +234,10 @@ class ToolPresenceService:
             events = self.monitor.update(epcs, source)
             if self.shadow is not None:
                 self._count("legacy", events)
-                self._count("shadow", self.shadow.update(epcs, source))
+                adaptive = self.shadow.update(epcs, source)
+                self._count("shadow", adaptive)
+                if self.shadow_acts:
+                    events = adaptive
             item = (events, epcs, now, resume, source)
             work = self._queue
             if work is None:

@@ -584,6 +584,34 @@ def test_shadow_engine_counts_but_never_acts(app, database, tmp_path):
     assert again.shadow.profiles()["T1"]["links"]["0"][1] > 100
 
 
+def test_v2_engine_acts_and_legacy_is_only_counted(app, database):
+    from utils.presence_v2 import AdaptivePresence
+
+    clock = Clock()
+    reader = FakeReader()
+    service = ToolPresenceService(
+        app,
+        database,
+        reader,
+        PresenceMonitor(100, clock=clock),  # legacy never leaves in this test
+        True,
+        clock=clock,
+        shadow=AdaptivePresence(1.5, 4.5, clock=clock),
+        shadow_acts=True,
+    )
+    make_tool(database, "T1")
+    for step in range(1, 200):  # 10 s in the field
+        clock.t = step * 0.05
+        service.on_round(["T1"])
+    for step in range(200, 300):  # then 5 s of rounds without it
+        clock.t = step * 0.05
+        service.on_round([])
+    counts = service.diagnostics()["shadow"]
+    assert counts["shadow_left_total"] == 1 and "legacy_left_total" not in counts
+    assert reader.beeps == 1  # the alarm came from v2
+    service.stop()
+
+
 def test_damaged_profile_falls_back_to_previous_checkpoint(app, database, tmp_path):
     path = tmp_path / "profiles.json"
     (tmp_path / "profiles.json.bak").write_text('{"T1": [3.0]}')

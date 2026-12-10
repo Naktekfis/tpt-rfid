@@ -1,4 +1,5 @@
 import io
+import time
 
 import pytest
 
@@ -170,6 +171,8 @@ def test_create_unit_from_epc(admin, database, tool_type):
 
 def test_new_unit_in_field_stops_being_unknown(admin, database, tool_type):
     service = app_module.presence_service
+    service.on_round(["CAFE0001"])
+    time.sleep(0.31)  # the v2 engine needs two reads >= 0.3 s apart
     service.on_round(["CAFE0001"])
     assert "CAFE0001" in admin.get("/api/presence").get_json()["unknown_epcs"]
     resp = admin.post(
