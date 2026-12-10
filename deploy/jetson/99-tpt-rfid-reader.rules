@@ -6,4 +6,4 @@
 # keeps /dev/rfid-reader too, so an .env with only RFID_READER_PORT still works.
 SUBSYSTEM=="tty", KERNELS=="1-2.4", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="7523", SYMLINK+="rfid-reader-1 rfid-reader", GROUP="dialout", MODE="0660"
 # Reader 2 = B = above the top row (Jetson USB port 1-2.3 since 2026-12-04).
-SUBSYSTEM=="tty", KERNELS=="1-2.3", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="7523", SYMLINK+="rfid-reader-2", GROUP="dialout", MODE="0660"
+SUBSYSTEM=="tty", KERNELS=="1-2.1", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="7523", SYMLINK+="rfid-reader-2", GROUP="dialout", MODE="0660"
