@@ -10,8 +10,8 @@ from tests.conftest import add_roster, admin_session
 from tests.test_nfc_policy import EMONEY, FORM, KTM, policy_with_db
 from utils.models import NFCCardProfile
 
-PHONE_UID = "ff:4e:8e:f9"
-UID = "FF4E8EF9"
+PHONE_UID = "04:c0:ff:ee"
+UID = "04C0FFEE"
 
 
 @pytest.fixture()
@@ -49,7 +49,7 @@ def test_phone_capture_admin_only_validated_and_pending(client, database, policy
     url = "/api/admin/nfc/phone-capture"
     assert client.post(url, json={"uid": PHONE_UID}).status_code == 401
     admin_session(client)
-    for bad in ("ff:4e:8e", "zz:4e:8e:f9", 12345678, None):
+    for bad in ("04:c0:ff", "zz:c0:ff:ee", 12345678, None):
         assert client.post(url, json={"uid": bad}).status_code == 400
     assert phone_register(client).status_code == 200
     assert database.get_student_by_nfc(UID)
@@ -113,7 +113,7 @@ def test_pending_card_opens_with_any_chip_then_locks(client, reg_admin, database
     with caplog.at_level("WARNING"):
         state = tap(UID, KTM)  # same UID, other chip: a clone
     assert state["state"] == "unknown_card" and state["reason"] == "card_mismatch"
-    assert UID not in caplog.text and "...8EF9" in caplog.text
+    assert UID not in caplog.text and "...FFEE" in caplog.text
     assert tap(UID, dict(EMONEY, ats=""))["state"] == "unknown_card"
     assert tap(UID, EMONEY)["state"] == "session"
 

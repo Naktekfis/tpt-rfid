@@ -355,7 +355,7 @@
             resetCapture('Tidak dapat menghubungi server. Coba lagi.');
         }
     }
-    // Phone NFC (app bridge or Web NFC): the card serial ("ff:4e:8e:f9") goes to the
+    // Phone NFC (app bridge or Web NFC): the card serial ("04:c0:ff:ee") goes to the
     // admin-only endpoint, which validates it and returns a capture token.
     async function startPhoneRead() {
         resetCapture('Tempelkan ' + noun() + ' ke bagian belakang HP ini.');

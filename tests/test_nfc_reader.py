@@ -225,6 +225,8 @@ def test_rc522_reader_publishes_and_reconnects_when_chip_vanishes(caplog):
         polls = 0
 
         def init(self):
+            if self.polls >= 3:
+                raise RuntimeError("RC522 not answering")
             return 0x92
 
         def version(self):
@@ -279,3 +281,34 @@ def test_rc522_writes_fifo_one_byte_per_transfer():
     spi = Spi()
     RC522(spi)._write(0x09, 0x93, 0x20)
     assert spi.transfers == [[0x12, 0x93], [0x12, 0x20]]
+
+
+def test_rc522_brownout_reinitialises_without_disconnect_or_second_tap():
+    from utils.nfc_reader import RC522Reader
+
+    now = [0.0]
+
+    class Device:
+        inits = 0
+        glitch = True
+
+        def init(self):
+            self.inits += 1
+            return 0x82
+
+        def version(self):
+            if self.glitch:
+                self.glitch = False
+                return 0x00  # chip reset by a supply dip
+            return 0x82
+
+        def read(self):
+            return bytes.fromhex(UID), {"atqa": "0004", "sak": 0x28, "ats": ""}
+
+    reader = RC522Reader(clock=lambda: now[0])
+    device = Device()
+    assert reader.poll_once(device) is None
+    assert device.inits == 1
+    assert reader.poll_once(device)["sequence"] == 1
+    now[0] = 0.5
+    assert reader.poll_once(device) is None  # still the same tap
