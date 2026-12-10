@@ -185,3 +185,19 @@ def test_limit_for_reports_the_learned_deadline():
     clock.t = 4.0  # 3.5 s trusted gap: cold rule 1.5 x 3.5 capped at 4.5
     e.update(["A"])
     assert e.limit_for("A") == (4.5, True)
+
+
+def test_clear_profiles_keeps_runtime_state_so_a_present_tag_still_leaves():
+    e, clock = engine()
+    run(e, clock, 10, ["T1"])
+    e.clear_profiles()
+    events = run(e, clock, 20, [])
+    assert ("left", "T1") in kinds(events)
+
+
+def test_gap_longer_than_max_missing_is_not_learned():
+    e, clock = engine()
+    run(e, clock, 5, ["T1"])
+    clock.t += 20  # reader paused, no rounds
+    e.update(["T1"])
+    assert e.profiles()["T1"]["gaps"] == []
