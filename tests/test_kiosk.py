@@ -181,6 +181,7 @@ def test_session_return_own_and_others(env, kiosk, clock, alice, bob, database):
     database.borrow_tool_atomic(bob["student_id"], theirs["tool_id"])
     clock.t += 6
     service.on_round([])  # both leave: borrowed, no alarm
+    clock.t += 200  # past RETURN_HOLD_WINDOW: an ordinary return
     start_session(kiosk, clock, alice)
     tool_back(service, clock, "T1")
     tool_back(service, clock, "T2")
@@ -274,6 +275,7 @@ def test_no_session_back_of_borrowed_is_unverified_return(env, clock, alice, dat
     database.borrow_tool_atomic(alice["student_id"], t["tool_id"])
     clock.t += 6
     service.on_round([])
+    clock.t += 200  # past RETURN_HOLD_WINDOW
     tool_back(service, clock, "T1")
     txn = Transaction.query.one()
     assert txn.status == "returned" and txn.return_verified is False
@@ -294,7 +296,7 @@ def test_session_start_verifies_own_unverified_returns(
     database.borrow_tool_atomic(bob["student_id"], b["tool_id"])
     clock.t += 6
     service.on_round([])
-    clock.t += 1
+    clock.t += 200  # past RETURN_HOLD_WINDOW
     service.on_round(["T1", "T2"])
     service.on_round(["T1", "T2"])
     assert len(database.get_unverified_returns()) == 2
@@ -444,3 +446,75 @@ def test_exit_desktop_only_from_kiosk_screen(client, monkeypatch):
     assert remote.status_code == 403 and calls == []
     assert client.post("/api/kiosk/exit-desktop").status_code == 200
     assert calls == [["pkill", "-f", "chromium.*--kiosk"]]
+
+
+# ---- borrow bounce (tag read again while the borrower is still near) ----
+
+
+def test_session_borrow_refused_raises_no_alarm(env, kiosk, clock, alice, database):
+    service, reader = env
+    t = make_tool(database, "T1")
+    service.on_round(["T1"])
+    db.session.add(
+        Transaction(
+            student_id=int(alice["student_id"]),
+            student_name="S1",
+            tool_id=int(t["tool_id"]),
+            tool_name="T1",
+            status="borrowed",
+        )
+    )
+    db.session.commit()  # stale open borrow: borrow_tool_atomic refuses
+    start_session(kiosk, clock, alice)
+    tool_left(service, clock)
+    assert service.open_alarms() == [] and reader.beeps == 0
+
+
+def test_bounce_back_then_leave_after_session_keeps_borrow(
+    env, kiosk, clock, alice, database
+):
+    service, reader = env
+    make_tool(database, "T1")
+    service.on_round(["T1"])
+    start_session(kiosk, clock, alice)
+    tool_left(service, clock)  # borrowed
+    tool_back(service, clock, "T1")  # read again near the kiosk
+    assert Transaction.query.one().status == "borrowed"
+    kiosk.end()
+    clock.t += 5
+    kiosk.tick()
+    tool_left(service, clock)  # walks away after the session
+    clock.t += 60
+    service.on_round([])
+    assert Transaction.query.one().status == "borrowed"
+    assert service.open_alarms() == [] and reader.beeps == 0
+
+
+def test_put_back_and_kept_present_is_returned_by_borrower(
+    env, kiosk, clock, alice, database
+):
+    service, reader = env
+    t = make_tool(database, "T1")
+    service.on_round(["T1"])
+    start_session(kiosk, clock, alice)
+    tool_left(service, clock)
+    kiosk.end()
+    clock.t += 5
+    kiosk.tick()
+    tool_back(service, clock, "T1")
+    clock.t += 31
+    service.on_round(["T1"])
+    txn = Transaction.query.one()
+    assert txn.status == "returned" and txn.return_verified is True
+    assert txn.returned_by_id == int(alice["student_id"])
+    assert db.session.get(Tool, int(t["tool_id"])).status == "available"
+    assert service.open_alarms() == [] and reader.beeps == 0
+
+
+def test_stolen_tool_back_closes_alarm_at_once(env, clock, database):
+    service, _ = env
+    leave_and_return_setup(service, clock, "T1")
+    tool_left(service, clock)
+    assert len(service.open_alarms()) == 1
+    tool_back(service, clock, "T1")
+    assert service.open_alarms() == []
