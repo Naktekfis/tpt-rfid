@@ -281,12 +281,18 @@ def test_background_worker_handles_rounds_off_reader_thread(app, database):
     service.on_round(["T1"])
     clock.t = 6
     service.on_round([])
-    deadline = time.monotonic() + 3
+    deadline = (
+        time.monotonic() + 15
+    )  # the Jetson runs staging tests beside the live app
     while reader.beeps == 0 and time.monotonic() < deadline:
         time.sleep(0.01)
     worker = service.diagnostics()["worker"]
     assert worker["stuck"] is False and worker["queue_depth"] >= 0
     service.stop()
+    # The worker must be gone before teardown drops the tables it writes.
+    for thread in threading.enumerate():
+        if thread.name == "tool-presence":
+            thread.join(15)
     assert reader.beeps == 1
     assert threading.current_thread().name != "tool-presence"
 
