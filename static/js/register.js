@@ -54,6 +54,8 @@
     function updateSubmit() {
         updateSteps();
         $('form-submit').disabled = !ready || saving || !dataDone() || (photoRequired && !photoReady);
+        const missing = [!dataDone() && 'NIM', photoRequired && !photoReady && 'foto wajah', !ready && 'kartu'].filter(Boolean);
+        $('form-missing').textContent = missing.length && !saving ? 'Belum lengkap: ' + missing.join(', ') + '.' : '';
     }
 
     function photoStatus(text, hint) {
@@ -360,13 +362,15 @@
         phoneScan = ctl;
         $('nfc-phone').disabled = true;
         $('form-error').textContent = '';
-        let serial;
+        let serial, technologies;
         try {
-            serial = await window.TptNfc.readOnce({
+            const read = await window.TptNfc.read({
                 signal: ctl.signal,
                 timeoutMs: 120000,
                 onReadingError: function () { status('Kartu belum terbaca. Tahan ' + noun() + ' lebih lama di belakang HP.'); },
             });
+            serial = read.uid;
+            technologies = read.technologies;
         } catch (e) {
             if (current !== generation) return;
             resetCapture(e.name === 'NotAllowedError' ? 'Izin NFC ditolak. Izinkan NFC untuk situs ini, lalu ulangi.'
@@ -385,7 +389,7 @@
         }
         let res;
         try {
-            res = await UI.postJSON('/api/admin/nfc/phone-capture', { uid: serial });
+            res = await UI.postJSON('/api/admin/nfc/phone-capture', { uid: serial, technologies: technologies });
         } catch (e) {
             res = { success: false, error: 'Tidak dapat menghubungi server. Coba lagi.' };
         }
@@ -547,7 +551,7 @@
         }
     }
     resetCapture(idleText());
-    updateSteps();
+    updateSubmit();
     window.addEventListener('pagehide', function () {
         photoGen += 1;
         if (cam) cam.close();

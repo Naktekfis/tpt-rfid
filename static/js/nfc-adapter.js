@@ -136,5 +136,10 @@
         },
         /** Native only: {uid, technologies} for diagnostics. Technologies do not prove the card is a genuine KTM. */
         readNative: readNative,
+        /** {uid, technologies}: technologies is null with Web NFC, which does not report them. */
+        read: function (opts) {
+            return bridge() ? readNative(opts)
+                : readWeb(opts).then(function (uid) { return { uid: uid, technologies: null }; });
+        },
     };
 })(typeof window !== 'undefined' ? window : globalThis);

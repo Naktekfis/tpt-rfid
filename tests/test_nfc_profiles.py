@@ -166,3 +166,18 @@ def test_soft_delete_drops_the_profile(client, reg_admin, database, policy):
     student = database.get_student_by_nfc(UID)
     assert database.delete_student(student["student_id"]) == "ok"
     assert row() is None
+
+
+def test_phone_capture_refuses_card_the_kiosk_cannot_read(
+    client, database, policy, caplog
+):
+    add_roster(FORM["nim"])
+    admin_session(client)
+    url = "/api/admin/nfc/phone-capture"
+    type_b = ["android.nfc.tech.NfcB", "android.nfc.tech.IsoDep"]
+    res = client.post(url, json={"uid": PHONE_UID, "technologies": type_b})
+    assert res.status_code == 400 and "kiosk" in res.get_json()["error"]
+    assert "IsoDep,NfcB" in caplog.text and UID not in caplog.text
+    type_a = ["android.nfc.tech.IsoDep", "android.nfc.tech.NfcA"]
+    res = client.post(url, json={"uid": PHONE_UID, "technologies": type_a})
+    assert res.status_code == 200 and res.get_json()["token"]
