@@ -25,9 +25,10 @@
   html[data-variant] .ptop__left { display: flex; justify-self: start; align-items: center; gap: 8px; min-width: 0; }
   html[data-variant] .ptop__left .brandbar__logos { gap: 8px; }
   html[data-variant] .ptop__left img { height: 24px; width: auto; }
-  html[data-variant] .ptop__left .orbit { height: 32px; margin: -4px 0; }
+  html[data-variant] .ptop__left .orbit { height: 24px; }
   html[data-variant] .ptop__left .kbrand__rule { height: 20px; }
-  html[data-variant] .ptop__title { max-width: 13rem; overflow: hidden; color: #fff; font-size: 17px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  /* Title sits on the logo wordmark's baseline, not the bar's centre. */
+  html[data-variant] .ptop__title { align-self: end; max-width: 13rem; padding-bottom: 6px; overflow: hidden; color: #fff; font-size: 17px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
   html[data-variant] .ptop__right { display: flex; justify-self: end; align-items: center; min-width: 0; }
   html[data-variant] .ptop__action { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: #fff; font: inherit; font-size: 17px; cursor: pointer; }
   html[data-variant] .ptop__action:hover { color: #fff; text-decoration: none; }
