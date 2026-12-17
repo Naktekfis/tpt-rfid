@@ -636,6 +636,7 @@ img[src*="Logo_Teknik_Fisika"] { zoom: 0.7; }
 .credit__logos img + img { padding-left: var(--sp-4); border-left: 1px solid var(--c-hairline); }
 .credit--dark .credit__logos img + img { border-left-color: var(--c-dark-3); }
 .credit--dark { color: var(--c-on-dark-muted); }
+.credit__rule { display: none; }
 @media (max-width: 480px) {
   .credit, .credit__logos { gap: var(--sp-2) var(--sp-3); }
   .credit { font-size: var(--fs-xs); }

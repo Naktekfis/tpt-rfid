@@ -6,10 +6,11 @@
 {% macro credit(dark=true, cls='') -%}
 <div class="credit{{ ' credit--dark' if dark else '' }}{% if cls %} {{ cls }}{% endif %}">
     <span class="credit__label">Developed with</span>
+    <span class="credit__rule" aria-hidden="true"></span>
     <span class="credit__logos">
         <img src="{{ url_for('static', filename='assets/Logo_Teknik_Fisika_white.png' if dark else 'assets/Logo_Teknik_Fisika_wide.jpg') }}" alt="Teknik Fisika ITB">
         <img src="{{ url_for('static', filename='assets/Logo_ITB_white.png' if dark else 'assets/Logo_Institut_Teknologi_Bandung.png') }}" alt="Institut Teknologi Bandung">
     </span>
-    <span class="credit__name">Lab Fabrikasi TF ITB</span>
+    <span class="credit__name"><span>Lab Fabrikasi</span> <span>TF ITB</span></span>
 </div>
 {%- endmacro %}
