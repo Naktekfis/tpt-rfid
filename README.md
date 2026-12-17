@@ -5,7 +5,7 @@
   <img src="static/assets/orbit.svg" alt="Orbit" width="280">
 </picture>
 
-**Rak peminjaman alat pintar untuk workshop Lab Fabrikasi Teknik Fisika ITB**
+**Open-rack RFID-based Borrowing and Inventory Tracking**
 
 [Cara kerja](#cara-kerja) · [Memulai](#memulai) · [Deploy](#deploy-ke-jetson) · [Aplikasi admin](#aplikasi-admin) · [Konfigurasi](#konfigurasi) · [Runbook](#runbook)
 
