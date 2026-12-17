@@ -620,8 +620,15 @@ img[src*="Logo_Teknik_Fisika"] { zoom: 0.7; }
 
 /* Orbit logo (top-left everywhere) and the "Developed with" credit (templates/_brand.html). */
 .orbit { display: block; height: 2.5rem; width: auto; }
-.credit { display: flex; flex-direction: column; gap: var(--sp-2); font-weight: 300; font-size: var(--fs-xs); line-height: 1.2; color: var(--c-text-muted); }
-.credit__logos { display: flex; align-items: center; gap: var(--sp-3); }
-.credit__logos img { height: 1.75rem; width: auto; }
-.credit__name { font-size: var(--fs-sm); }
+.credit { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); font-weight: 300; font-size: var(--fs-sm); line-height: 1.2; color: var(--c-text-muted); }
+.credit__logos { display: flex; align-items: center; gap: var(--sp-4); }
+.credit__logos img { flex: none; height: 2rem; width: auto; }
+.credit__logos img + img { padding-left: var(--sp-4); border-left: 1px solid var(--c-hairline); }
+.credit--dark .credit__logos img + img { border-left-color: var(--c-dark-3); }
 .credit--dark { color: var(--c-on-dark-muted); }
+@media (max-width: 480px) {
+  .credit, .credit__logos { gap: var(--sp-2) var(--sp-3); }
+  .credit { font-size: var(--fs-xs); }
+  .credit__logos img { height: 1.5rem; }
+  .credit__logos img + img { padding-left: var(--sp-3); }
+}
