@@ -408,6 +408,10 @@ from routes.roster_routes import create_roster_blueprint  # noqa: E402
 
 app.register_blueprint(create_roster_blueprint(database, admin_required))
 
+from routes.analytics_routes import create_analytics_blueprint  # noqa: E402
+
+app.register_blueprint(create_analytics_blueprint(admin_required))
+
 
 def _serialize_borrow_timestamps(tools_data):
     """Convert datetime timestamps in tool list to JSON-serializable dicts."""

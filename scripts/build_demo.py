@@ -39,7 +39,10 @@ os.environ.update(
 
 import app as app_module  # noqa: E402
 import seed_database  # noqa: E402
+from datetime import datetime, timedelta  # noqa: E402
+
 from utils import Tool, db  # noqa: E402
+from utils.models import RosterStudent, Transaction  # noqa: E402
 
 PAGES = [
     "/kiosk",
@@ -50,6 +53,7 @@ PAGES = [
     "/admin/students",
     "/admin/security",
     "/admin/history",
+    "/admin/analytics",
     "/admin/register",
     "/admin/nfc-test",
 ]
@@ -130,6 +134,21 @@ def main() -> None:
         database.bind_student_nfc(siti["student_id"], "04C0FFEE")
         database.save_nfc_profile("04C0FFEE", None, "admin_phone")
 
+        # Analitik: 60 days of finished loans (07.00-17.00 WIB, every 11th one late) and a small Daftar NIM.
+        people = [ahmad, siti, budi]
+        units = Tool.query.order_by(Tool.id).all()
+        today = datetime.utcnow().replace(hour=1, minute=0, second=0, microsecond=0)  # 08.00 WIB
+        for i in range(60):
+            st, unit = people[i % 3], units[(i * 5) % len(units)]
+            start = today - timedelta(days=1 + i, hours=-(i * 7 % 9))
+            db.session.add(Transaction(
+                student_id=int(st["student_id"]), student_name=st["name"], tool_id=unit.id, tool_name=unit.name,
+                borrow_time=start, return_time=start + timedelta(hours=30 if i % 11 == 0 else 1 + i % 4),
+                due_at=start + timedelta(days=1), status="returned"))
+        for n in range(1, 13):
+            db.session.add(RosterStudent(nim="1332%04d" % n, name="Mahasiswa %d" % n))
+        db.session.commit()
+
         # Some history: one finished loan, one still open.
         database.borrow_tool_atomic(budi["student_id"], str(tool("Obeng Set #1").id))
         database.close_borrow(tool("Obeng Set #1").id, int(budi["student_id"]), True)
@@ -170,6 +189,11 @@ def main() -> None:
             assert res.status_code == 200, f"{page}: HTTP {res.status_code}"
             write_page(page, res.get_data(as_text=True))
         apis = {url.split("?")[0]: get_json(client, url) for url in APIS}
+        # The page opens on "30 hari"; record that range so the deltas show.
+        end = (datetime.utcnow() + timedelta(hours=7)).date()
+        apis["/api/admin/analytics"] = get_json(
+            client, "/api/admin/analytics?start=%s&end=%s" % (end - timedelta(days=29), end)
+        )
 
     for name in ("manifest.webmanifest", "sw.js"):
         (DIST / name).write_bytes(client.get("/" + name).get_data())
