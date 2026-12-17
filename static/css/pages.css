@@ -508,7 +508,7 @@ input[type="date"].input {
   font-size: var(--fs-xl);
   margin-bottom: var(--sp-3);
 }
-.dialog p {
+.dialog p:not(.field__hint) {
   font-size: var(--fs-lg);
   line-height: var(--lh-normal);
 }
@@ -1325,8 +1325,12 @@ input[type="date"].input {
   .roster__file { flex: 1 1 100%; }
   .input--nim { max-width: none; font-size: 24px; }
 }
-.students-layout { display: flex; flex-direction: column; }
-.students-layout > .roster-section { order: -1; margin-top: 0; margin-bottom: var(--sp-8); }
+.dialog--wide { width: min(64rem, 94vw); }
+.dialog__head { display: flex; align-items: center; gap: var(--sp-4); margin-bottom: var(--sp-4); }
+.dialog__head h2 { margin: 0; }
+.dialog__head .section-head__meta { margin-left: auto; }
+.dialog__close { flex: none; margin-left: auto; width: 3rem; height: 3rem; border: 1px solid var(--c-ink); background: none; color: var(--c-ink); font-size: var(--fs-xl); cursor: pointer; }
+.dialog__head .section-head__meta + .dialog__close { margin-left: 0; }
 .roster__note { margin: 0 0 var(--sp-2); }
 .roster__sample + .roster__note { margin: var(--sp-2) 0 0; }
 
