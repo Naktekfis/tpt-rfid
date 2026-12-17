@@ -7,7 +7,7 @@
 {% block page %}
 <div class="page-head">
     <div><h1>Peminjam</h1><p>Semua yang bisa meminjam alat.</p></div>
-    <div class="page-head__actions"><span class="section-head__meta num" id="updated"></span>{% if non_tab or not on_kiosk %}<a class="btn btn--primary no-phone" href="{{ register_url }}">+ {{ register_label }}</a>{% endif %}</div>
+    <div class="page-head__actions">{% if not non_tab %}<button type="button" class="btn btn--secondary" id="roster-open" aria-haspopup="dialog">Daftar NIM</button>{% endif %}<a class="btn btn--primary no-phone" href="{{ register_url }}">+ {{ register_label }}</a><span class="section-head__meta num" id="updated"></span></div>
 </div>
 <div class="atabs" role="tablist" aria-label="Jenis peminjam">
     <a href="{{ url_for('admin_api.students_page') }}" role="tab" aria-selected="{{ 'false' if non_tab else 'true' }}">Mahasiswa</a>
@@ -16,9 +16,7 @@
 
 <div class="load-notice" id="students-error" role="status" hidden></div>
 
-{# Kiosk/PC show Daftar NIM above the list (order: -1); the phone makes them segments, Mahasiswa first. #}
-<div class="students-layout">
-<section class="section" aria-labelledby="students-title"{% if not non_tab %} data-pane="Mahasiswa"{% endif %}>
+<section class="section" aria-labelledby="students-title">
     <div class="section-head">
         <h2 id="students-title">{{ 'Non-mahasiswa' if non_tab else 'Mahasiswa' }}</h2>
         <span class="section-head__meta" id="students-count"></span>
@@ -59,12 +57,14 @@
         </tbody>
     </table>
 </section>
-
+{% endblock %}
+{% block overlays %}
 {% if not non_tab %}
-<section class="section roster-section" aria-labelledby="roster-title" data-pane="Daftar NIM">
-    <div class="section-head">
+<dialog class="dialog dialog--wide sheet" id="roster-dialog" aria-labelledby="roster-title">
+    <div class="dialog__head">
         <h2 id="roster-title">Daftar NIM</h2>
         <span class="section-head__meta num" id="roster-updated"></span>
+        <button type="button" class="dialog__close" id="roster-close" aria-label="Tutup">×</button>
     </div>
     <div class="roster">
         <div>
@@ -99,11 +99,8 @@
             <p class="field__hint roster__note">Email pengingat dibuat otomatis: NIM@mahasiswa.itb.ac.id.</p>
         </div>
     </div>
-</section>
+</dialog>
 {% endif %}
-</div>
-{% endblock %}
-{% block overlays %}
 <dialog class="dialog" id="reminder" aria-labelledby="reminder-title">
     <form method="dialog">
         <h2 id="reminder-title">Kirim pengingat?</h2>

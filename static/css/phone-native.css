@@ -172,6 +172,7 @@
   html[data-variant] .sheet .toolbar .field { flex: none; width: 100%; }
   html[data-variant] .sheet .toolbar > button[type="submit"] { display: none; }
   html[data-variant] .sheet .input { width: 100%; }
+  html[data-variant] .sheet .dialog__head { padding-top: 12px; }
   html[data-variant] .sheet__foot { position: sticky; bottom: 0; padding: 8px 0 12px; background: var(--c-surface); }
   html[data-variant] .sheet__apply { width: 100%; min-height: 48px; font-size: 17px; }
 
@@ -256,7 +257,6 @@
   html[data-variant] #students-body td[data-label="Kartu"] .sub { display: inline; margin-left: 6px; }
   html[data-variant] #students-body td[data-label="Pinjaman aktif"]::before, html[data-variant] #students-body td[data-label="Email"]::before { display: none; }
   /* Mahasiswa first as a segment; the Daftar NIM is the second. */
-  html[data-variant] .students-layout { display: block; }
   html[data-variant] #students-body td[data-label="Tindakan"] { grid-column: 3; grid-row: 1 / span 3; align-self: stretch; display: flex; }
   html[data-variant] #students-body td[data-label="Tindakan"] > .rowmenu__button { flex: 1; }
   html[data-variant] #students-body td[data-label="Mahasiswa"] .person-cell img, html[data-variant] #students-body td[data-label="Mahasiswa"] .person-cell__blank { display: none; }

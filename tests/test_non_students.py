@@ -75,3 +75,5 @@ def test_page_admin_only(client):
     assert "listUrl: \"/admin/students?tab=non\"" in page and "registration-done" not in page
     students = client.get("/admin/students?tab=non").get_data(as_text=True)
     assert "Non-mahasiswa" in students and "Daftar NIM" not in students
+    roster = client.get("/admin/students").get_data(as_text=True)
+    assert 'id="roster-open"' in roster and '<dialog class="dialog dialog--wide sheet" id="roster-dialog"' in roster

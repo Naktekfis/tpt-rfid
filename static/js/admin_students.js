@@ -189,6 +189,17 @@
     }
     // ---------- Daftar NIM: stats and upload (adds or renames, never deletes) ----------
 
+    const rosterDialog = $('roster-dialog');
+    if (rosterDialog) {
+        $('roster-open').addEventListener('click', function () { loadRoster(); rosterDialog.showModal(); });
+        $('roster-close').addEventListener('click', function () { rosterDialog.close(); });
+        // A tap on the backdrop closes it (backdrop clicks land on the dialog, outside its box).
+        rosterDialog.addEventListener('click', function (e) {
+            const r = rosterDialog.getBoundingClientRect();
+            if (e.target === rosterDialog && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) rosterDialog.close();
+        });
+    }
+
     async function loadRoster() {
         try {
             const r = await UI.fetchJSON('/api/admin/roster');
