@@ -1,30 +1,30 @@
 /*
- * Design tokens for the kiosk pages (kiosk_base.html), design "D".
- * Plain CSS custom properties, no build step, all local. Components live in ui.css.
+ * Design tokens for every page (kiosk and admin). Components live in ui.css.
+ * Plain CSS custom properties, no build step, all local.
  *
- * One family (Source Sans 3, self-hosted), square corners, hairlines instead
- * of shadows. Dark is only for the camera side; everything else is white.
+ * Poppins (self-hosted), palette: teal #0A464E, gold #EEB23A, cream #F2EAD3;
+ * red only for warnings/alarms. Square corners, hairlines instead of shadows.
  * Sizes are rem against a 1440x810 comp; ui.css scales the root font size
  * with the viewport, so 1rem = 16px at 1440x810, ~21px at 1920x1080.
  */
 
 @font-face {
-  font-family: "Source Sans 3";
-  src: url("../fonts/SourceSans3-Regular.woff2") format("woff2");
+  font-family: "Poppins";
+  src: url("../fonts/Poppins-Regular.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
-  font-family: "Source Sans 3";
-  src: url("../fonts/SourceSans3-Semibold.woff2") format("woff2");
+  font-family: "Poppins";
+  src: url("../fonts/Poppins-SemiBold.woff2") format("woff2");
   font-weight: 600;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
-  font-family: "Source Sans 3";
-  src: url("../fonts/SourceSans3-Bold.woff2") format("woff2");
+  font-family: "Poppins";
+  src: url("../fonts/Poppins-Bold.woff2") format("woff2");
   font-weight: 700;
   font-style: normal;
   font-display: swap;
@@ -32,34 +32,35 @@
 
 :root {
   /* Light surfaces */
-  --c-ink: #15191e;            /* text, "di rak" marker, strong rules */
-  --c-text-muted: #55606c;     /* secondary text, counts */
-  --c-text-subtle: #6b7580;    /* hints, placeholders */
+  --c-ink: #0b2a2e;            /* text, "di rak" marker, strong rules */
+  --c-text-muted: #4a5f61;     /* secondary text, counts */
+  --c-text-subtle: #66787a;    /* hints, placeholders */
   --c-surface: #ffffff;
-  --c-fill: #e9ecef;           /* photo tiles, subtle fills */
-  --c-hairline: #d5d9df;
+  --c-fill: #f2ead3;           /* cream: photo tiles, subtle fills */
+  --c-hairline: #ddd3b8;
 
-  /* Dark (camera side) */
-  --c-dark: #12161b;
-  --c-dark-2: #1e242b;         /* camera box */
-  --c-dark-3: #3a434d;         /* rules, photo fill on dark */
-  --c-dark-4: #4a535d;         /* inactive progress */
+  /* Dark (camera side): teal */
+  --c-dark: #0a464e;
+  --c-dark-2: #08373d;         /* camera box */
+  --c-dark-3: #2a5f66;         /* rules, photo fill on dark */
+  --c-dark-4: #3c6f75;         /* inactive progress */
   --c-on-dark: #ffffff;
-  --c-on-dark-muted: #c3cbd3;
-  --c-on-dark-soft: #dde2e7;   /* body copy on dark */
-  --c-on-dark-subtle: #9aa4af;
-  --c-on-dark-line: #6b7580;   /* secondary button outline */
+  --c-on-dark-muted: #d6dccb;
+  --c-on-dark-soft: #f2ead3;   /* body copy on dark */
+  --c-on-dark-subtle: #a9bfbf;
+  --c-on-dark-line: #6f9599;   /* secondary button outline */
 
   /* Accents (each has one job) */
-  --c-brand: #005aab;          /* ITB blue: links, primary, "Anda pinjam" */
-  --c-brand-hover: #003f7a;
+  --c-brand: #0a464e;          /* teal: links, primary, "Anda pinjam" */
+  --c-brand-hover: #062f34;
+  --c-accent: #eeb23a;         /* gold: highlights on teal, focus */
   --c-face-ok: #3fb37f;        /* face recognised, dark side only */
-  --c-warn: #b25e00;           /* overdue */
+  --c-warn: #a86a00;           /* overdue (darker gold, readable on white) */
   --c-danger: #b42318;         /* missing, alarm */
   --c-danger-hover: #971c13;
 
   /* Type */
-  --font-sans: "Source Sans 3", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-sans: "Poppins", "Segoe UI", Roboto, Arial, sans-serif;
   --fs-xs: 0.8125rem;   /* 13 captions */
   --fs-sm: 0.875rem;    /* 14 counts, legend */
   --fs-md: 0.9375rem;   /* 15 secondary */
@@ -87,7 +88,7 @@
   /* Shape: square. No shadows anywhere. */
   --radius: 2px;
   --hairline: 1px solid var(--c-hairline);
-  --focus-ring: 0 0 0 3px rgba(0, 90, 171, 0.45);
+  --focus-ring: 0 0 0 3px rgba(238, 178, 58, 0.7);
 
   --dur: 120ms;
 }

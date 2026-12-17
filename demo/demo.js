@@ -102,7 +102,7 @@
             '.demo-bar b{margin-right:4px;letter-spacing:.04em}' +
             '.demo-bar button,.demo-bar a{font:inherit;color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);' +
             'border-radius:8px;padding:6px 10px;cursor:pointer;text-decoration:none}' +
-            '.demo-bar button[aria-pressed="true"]{background:#005aab;border-color:#4d9be6}' +
+            '.demo-bar button[aria-pressed="true"]{background:#0a464e;border-color:#eeb23a}' +
             '.demo-bar button:focus-visible,.demo-bar a:focus-visible{outline:2px solid #fff;outline-offset:2px}' +
             '.demo-bar--hidden>:not(.demo-toggle){display:none}';
         document.head.appendChild(style);

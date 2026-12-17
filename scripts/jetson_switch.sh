@@ -6,7 +6,7 @@
 # each switch happened, to split the alarm log per algorithm afterwards.
 set -euo pipefail
 BRANCH="${1:?usage: $0 presence-lama|presence-baru}"
-HOST="${JETSON_HOST:-tpt@10.42.0.14}"
+HOST="${JETSON_HOST:-tpt-jetson}"
 ssh -o BatchMode=yes -o ConnectTimeout=10 "$HOST" "set -e
 cd tpt-rfid
 git fetch -q origin '$BRANCH'

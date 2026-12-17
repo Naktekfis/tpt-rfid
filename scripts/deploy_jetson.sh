@@ -10,7 +10,7 @@
 set -euo pipefail
 
 TAG="${1:-}"
-HOST="${JETSON_HOST:-tpt@10.42.0.14}"
+HOST="${JETSON_HOST:-tpt-jetson}"
 APP_DIR="${JETSON_APP_DIR:-tpt-rfid}"
 
 die() { printf 'deploy_jetson.sh: %s\n' "$*" >&2; exit 1; }

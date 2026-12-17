@@ -28,8 +28,8 @@ def test_kiosk_static_assets_are_local():
         text = (STATIC / rel).read_text(encoding="utf-8")
         assert not EXTERNAL.search(text), rel
         assert "http://" not in text and "https://" not in text, rel
-    for weight in ("Regular", "Semibold", "Bold"):
-        assert (STATIC / "fonts" / f"SourceSans3-{weight}.woff2").stat().st_size > 10000
+    for weight in ("Regular", "SemiBold", "Bold"):
+        assert (STATIC / "fonts" / f"Poppins-{weight}.woff2").stat().st_size > 5000
 
 
 def test_tool_type_photo_and_board_url(client, database):

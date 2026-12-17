@@ -502,7 +502,7 @@ input[type="date"].input {
   background: var(--c-surface);
 }
 .dialog::backdrop {
-  background: rgba(21, 25, 30, 0.45);
+  background: rgba(10, 70, 78, 0.45);
 }
 .dialog h2 {
   font-size: var(--fs-xl);
@@ -946,9 +946,9 @@ input[type="date"].input {
 .section-head { flex-wrap: wrap; }
 .table-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
 .table-scroll .table { min-width: 40rem; }
-.table th { background: #f3f6f9; white-space: nowrap; }
+.table th { background: #f7f2e4; white-space: nowrap; }
 .table td { overflow-wrap: break-word; }
-.table tbody tr:hover { background: #f8fafc; }
+.table tbody tr:hover { background: #fbf8ef; }
 .table .empty { padding: var(--sp-6) var(--sp-3); }
 .menu__link { position: relative; padding-right: var(--sp-10); }
 .menu__link::after { content: "→"; position: absolute; right: var(--sp-3); top: var(--sp-4); font-size: var(--fs-xl); color: var(--c-brand); }
@@ -1026,7 +1026,7 @@ input[type="date"].input {
 .brandbar__brand { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; font-weight: 600; }
 .brandbar__logos { display: flex; align-items: center; gap: var(--sp-3); flex: none; }
 .topbar .brandbar__logos img, .brandbar__logos img { height: 2rem; width: auto; }
-.eyebrow { font-size: var(--fs-sm); font-weight: 400; letter-spacing: 0.12em; text-transform: uppercase; color: var(--c-on-dark-muted); }
+.eyebrow { font-size: var(--fs-sm); font-weight: 400; letter-spacing: 0.12em; text-transform: uppercase; color: var(--c-accent); }
 .topbar--admin .topbar__clock { margin-left: auto; font-size: 1.25rem; font-weight: 700; }
 
 /* Bottom tab bar and phone title bar: phone only (below). */
@@ -1103,7 +1103,7 @@ input[type="date"].input {
   margin-bottom: var(--sp-6);
   padding: var(--sp-6) var(--sp-8);
   color: var(--c-on-dark);
-  background: linear-gradient(90deg, var(--c-dark) 30%, rgb(18 22 27 / 0.35)), url("../assets/hero_itb.jpg") 55% 40% / cover var(--c-dark);
+  background: linear-gradient(90deg, var(--c-dark) 30%, rgb(10 70 78 / 0.35)), url("../assets/hero_itb.jpg") 55% 40% / cover var(--c-dark);
 }
 /* "N perlu tindakan →": top-right of the hero, only while something is open. */
 .dash-hero__cta { position: absolute; top: var(--sp-6); right: var(--sp-8); }
@@ -1210,7 +1210,7 @@ input[type="date"].input {
   .page.login { display: block; padding: 0; }
   /* Phone: the PC photo panel becomes a photo banner over the form (as the dashboard hero). */
   /* Short banner: PIN and Masuk must stay above the keyboard that autofocus opens. */
-  .login__hero { min-height: 0; justify-content: space-between; background: linear-gradient(rgb(18 22 27 / 0.35), rgb(18 22 27 / 0.9)), url("../assets/hero_itb.jpg") 55% 40% / cover var(--c-dark); }
+  .login__hero { min-height: 0; justify-content: space-between; background: linear-gradient(rgb(10 70 78 / 0.35), rgb(10 70 78 / 0.9)), url("../assets/hero_itb.jpg") 55% 40% / cover var(--c-dark); }
   .login__hero > .brandbar__brand { padding: max(var(--sp-4), env(safe-area-inset-top, 0px)) var(--sp-5) var(--sp-4); }
   .login__photo, .login__hero-text .eyebrow, .login__hero-text .hero-sub { display: none; }
   .login__hero-text { padding: var(--sp-5) var(--sp-5) var(--sp-6); }
@@ -1219,7 +1219,7 @@ input[type="date"].input {
   .login__brand { display: none; }
   .login .form__actions { flex-wrap: wrap; }
   .login .form__actions .btn, .login #face-start { flex: 1 1 100%; width: 100%; min-height: 48px; }
-  .dash-hero { min-height: 8.5rem; padding: var(--sp-5); background: linear-gradient(rgb(18 22 27 / 0.7), rgb(18 22 27 / 0.7)), url("../assets/hero_itb.jpg") 55% 40% / cover var(--c-dark); }
+  .dash-hero { min-height: 8.5rem; padding: var(--sp-5); background: linear-gradient(rgb(10 70 78 / 0.7), rgb(10 70 78 / 0.7)), url("../assets/hero_itb.jpg") 55% 40% / cover var(--c-dark); }
   .dash-hero .hero { font-size: var(--fs-2xl); }
   .dash-hero__cta { top: var(--sp-4); right: var(--sp-4); }
 

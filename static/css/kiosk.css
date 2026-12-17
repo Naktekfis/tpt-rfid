@@ -562,11 +562,11 @@
 }
 
 /* A workshop kiosk: one instruction, three clear steps, a live rack. */
-.eyebrow { font-size: var(--fs-sm); letter-spacing: 0.12em; text-transform: uppercase; color: var(--c-on-dark-muted); margin-bottom: var(--sp-2); }
+.eyebrow { font-size: var(--fs-sm); letter-spacing: 0.12em; text-transform: uppercase; color: var(--c-accent); margin-bottom: var(--sp-2); }
 .kiosk-steps { display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-5); padding: 0 var(--sp-8) var(--sp-6); color: var(--c-on-dark-muted); font-size: var(--fs-sm); }
 .kiosk-steps li { display: flex; align-items: center; gap: var(--sp-2); }
-.kiosk-steps span { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; border: 1px solid var(--c-on-dark-line); color: #fff; font-weight: 700; }
-.nfc-panel { border: 0; background: linear-gradient(135deg, #1e2c3a, var(--c-dark-2)); }
+.kiosk-steps span { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; border: 1px solid var(--c-accent); color: var(--c-accent); font-weight: 700; }
+.nfc-panel { border: 0; background: linear-gradient(135deg, #0f5a63, var(--c-dark-2)); }
 .rack-list > .empty, .rack-grid > .empty { grid-column: 1 / -1; padding: var(--sp-6) 0; }
 .rack-item__name, .rack-tile__name, .side__name { overflow-wrap: anywhere; }
 .rack__foot { flex-wrap: wrap; gap: var(--sp-3); }
@@ -603,7 +603,7 @@
 .rack__hint { display: flex; flex-direction: column; gap: 2px; }
 .rack__hint strong { font-weight: 600; color: var(--c-ink); }
 .kdetail { width: 34rem; max-width: calc(100% - 2rem); max-height: calc(100% - 4rem); overflow: auto; padding: var(--sp-6); background: var(--c-surface); color: var(--c-ink); border: 1px solid var(--c-ink); }
-.kdetail::backdrop { background: rgb(18 22 27 / 0.55); }
+.kdetail::backdrop { background: rgb(10 70 78 / 0.55); }
 .kdetail__head { display: flex; align-items: center; gap: var(--sp-4); padding-bottom: var(--sp-4); border-bottom: 2px solid var(--c-ink); }
 .kdetail__head h2 { font-size: var(--fs-2xl); line-height: 1.1; }
 .kdetail__head p { color: var(--c-text-muted); }
