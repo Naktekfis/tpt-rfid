@@ -28,7 +28,7 @@
 {% set nav_groups = [
     ('Alat', [('Alat di rak', '/admin/monitor'), ('Tambah alat', '/admin/input_tool')]),
     ('Mahasiswa', [('Mahasiswa', '/admin/students'), ('Daftar mahasiswa', '/admin/register')]),
-    ('Lainnya', [('Riwayat', '/admin/history'), ('Keamanan', '/admin/security'), ('Perekaman UHF', '/admin/uhf-recording')]),
+    ('Lainnya', [('Riwayat', '/admin/history'), ('Analitik', '/admin/analytics'), ('Keamanan', '/admin/security'), ('Perekaman UHF', '/admin/uhf-recording')]),
 ] %}
 {# Phone tabs: (label, path, icon, paths that light it up). Lainnya opens a sheet. #}
 {% set phone_tabs = [
@@ -37,7 +37,7 @@
     ('Mahasiswa', '/admin/students', 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8', ('/admin/students', '/admin/register')),
 ] %}
 {% set phone_titles = {'/admin': 'Ringkasan', '/admin/monitor': 'Alat', '/admin/students': 'Mahasiswa',
-    '/admin/register': 'Daftar mahasiswa', '/admin/history': 'Riwayat', '/admin/security': 'Keamanan',
+    '/admin/register': 'Daftar mahasiswa', '/admin/history': 'Riwayat', '/admin/analytics': 'Analitik', '/admin/security': 'Keamanan',
     '/admin/input_tool': 'Tambah alat', '/admin/uhf-recording': 'Perekaman UHF'} %}
 
 {% from "_brand.html" import orbit, credit %}
@@ -84,7 +84,7 @@
             <span>{{ label }}</span>
         </a></li>
         {% endfor %}
-        <li><a href="#lainnya" data-psheet="psheet-more" aria-haspopup="dialog"{% if request.path.startswith(('/admin/history', '/admin/security', '/admin/uhf-recording', '/admin/nfc-test')) %} aria-current="page"{% endif %}>
+        <li><a href="#lainnya" data-psheet="psheet-more" aria-haspopup="dialog"{% if request.path.startswith(('/admin/history', '/admin/analytics', '/admin/security', '/admin/uhf-recording', '/admin/nfc-test')) %} aria-current="page"{% endif %}>
             <svg class="tab__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"/></svg>
             <span>Lainnya</span>
         </a></li>
@@ -95,6 +95,7 @@
     <div class="sheet__title">Lainnya</div>
     <ul class="psheet__list">
         <li><a href="/admin/history"{% if request.path == '/admin/history' %} aria-current="page"{% endif %}>Riwayat</a></li>
+        <li><a href="/admin/analytics"{% if request.path == '/admin/analytics' %} aria-current="page"{% endif %}>Analitik</a></li>
         <li><a href="/admin/security"{% if request.path == '/admin/security' %} aria-current="page"{% endif %}>Keamanan</a></li>
         <li class="psheet__gap"><a class="psheet__out" href="{{ url_for('admin_logout') }}">Keluar</a></li>
     </ul>

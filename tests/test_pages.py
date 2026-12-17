@@ -21,6 +21,7 @@ ADMIN = [
     "/admin/security",
     "/admin/input_tool",
     "/admin/history",
+    "/admin/analytics",
     "/admin/register",
     "/admin/nfc-test",
 ]
