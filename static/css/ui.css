@@ -618,7 +618,7 @@ img[src*="Logo_Teknik_Fisika"] { zoom: 0.7; }
 .vkb .vkb__key--space { flex: 5 1 0; max-width: none; }
 .vkb .vkb__key.is-on, .vkb .btn--secondary:active { background: var(--c-fill); }
 
-/* Orbit logo (top-left everywhere) and the "In collaboration with" credit (templates/_brand.html). */
+/* Orbit logo (top-left everywhere) and the "Developed with" credit (templates/_brand.html). */
 .orbit { display: block; height: 2.5rem; width: auto; }
 .credit { display: flex; flex-direction: column; gap: var(--sp-2); font-weight: 300; font-size: var(--fs-xs); line-height: 1.2; color: var(--c-text-muted); }
 .credit__logos { display: flex; align-items: center; gap: var(--sp-3); }
