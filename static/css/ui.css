@@ -201,7 +201,7 @@ a:hover {
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color var(--dur), border-color var(--dur), color var(--dur);
+  transition: background-color var(--dur), border-color var(--dur), color var(--dur), transform var(--dur) var(--ease-out);
 }
 .btn:hover {
   text-decoration: none;
@@ -493,6 +493,16 @@ a:hover {
   color: var(--c-danger);
 }
 .btn[aria-busy="true"] { cursor: progress; }
+/* Motion: transform/opacity only (cheap on the Jetson). Fill mode "backwards" so no transform
+   stays on the element afterwards: a lingering transform would re-anchor position:fixed children. */
+@keyframes ui-enter { from { opacity: 0; transform: translateY(8px); } }
+@keyframes ui-pop { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes ui-fade { from { opacity: 0; } }
+.btn:active:not(:disabled), .menu__link:active, .knav__panel a:active, .rowmenu__item:active { transform: scale(0.97); }
+.menu__link, .knav__panel a, .rowmenu__item { transition: transform var(--dur) var(--ease-out), background-color var(--dur); }
+.app-main, [data-view]:not([hidden]) { animation: ui-enter var(--dur-enter) var(--ease-out) backwards; }
+.knav__item[open] > .knav__panel, .rowmenu, .toast { animation: ui-pop 160ms var(--ease-out) backwards; }
+html[data-variant] .rowmenu { animation-name: ui-fade; } /* phone bottom sheet: its scrim is position:fixed */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
 }
