@@ -98,4 +98,6 @@
   --focus-ring: 0 0 0 3px rgba(238, 178, 58, 0.7);
 
   --dur: 120ms;
+  --dur-enter: 220ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
