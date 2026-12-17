@@ -1,11 +1,11 @@
-{# Orbit brand pieces shared by the kiosk, admin shell and login. `credit` text lives here only. #}
+{# Orbit brand pieces shared by the kiosk, admin shell and login. `credit` text ("Developed with") lives here only. #}
 {% macro orbit(light=true, cls='') -%}
 <img class="orbit{% if cls %} {{ cls }}{% endif %}" src="{{ url_for('static', filename='assets/orbit-light.svg' if light else 'assets/orbit.svg') }}" alt="Orbit" width="271" height="108">
 {%- endmacro %}
 
 {% macro credit(dark=true, cls='') -%}
 <div class="credit{{ ' credit--dark' if dark else '' }}{% if cls %} {{ cls }}{% endif %}">
-    <span class="credit__label">In collaboration with</span>
+    <span class="credit__label">Developed with</span>
     <span class="credit__logos">
         <img src="{{ url_for('static', filename='assets/Logo_Teknik_Fisika_white.png' if dark else 'assets/Logo_Teknik_Fisika.jpg') }}" alt="Teknik Fisika ITB">
         <img src="{{ url_for('static', filename='assets/Logo_ITB_white.png' if dark else 'assets/Logo_Institut_Teknologi_Bandung.png') }}" alt="Institut Teknologi Bandung">
