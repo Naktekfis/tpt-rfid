@@ -72,5 +72,6 @@ def test_page_admin_only(client):
     admin_session(client)
     page = client.get("/admin/register/non").get_data(as_text=True)
     assert "Daftar non-mahasiswa" in page and 'id="nm-email"' in page
+    assert "listUrl: \"/admin/students?tab=non\"" in page and "registration-done" not in page
     students = client.get("/admin/students?tab=non").get_data(as_text=True)
     assert "Non-mahasiswa" in students and "Daftar NIM" not in students

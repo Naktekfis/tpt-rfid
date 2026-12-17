@@ -76,6 +76,11 @@
         setTimeout(function () { el.remove(); }, ms || 4000);
     }
 
+    // A toast for the next page (survives one navigation).
+    function flash(message) {
+        try { sessionStorage.setItem('ui-flash', message); } catch (e) { /* private mode: no toast */ }
+    }
+
     // Build an element: h('div', {class: 'x', text: 'y'}, child, ...)
     function h(tag, attrs) {
         const el = document.createElement(tag);
@@ -229,6 +234,9 @@
     }
 
     document.addEventListener('DOMContentLoaded', function () {
+        let flashed = null;
+        try { flashed = sessionStorage.getItem('ui-flash'); sessionStorage.removeItem('ui-flash'); } catch (e) { /* no storage */ }
+        if (flashed) toast(flashed, 'ok');
         document.querySelectorAll('.page .table').forEach(function (table) {
             labelCells(table);
             if (table.tBodies[0]) new MutationObserver(function () { labelCells(table); }).observe(table.tBodies[0], { childList: true });
@@ -365,6 +373,7 @@
         fetchJSON: fetchJSON,
         postJSON: postJSON,
         toast: toast,
+        flash: flash,
         h: h,
         parseWib: parseWib,
         formatWibTime: formatWibTime,
