@@ -1,6 +1,7 @@
 {% extends "app_base.html" %}
+{% from "_brand.html" import orbit, credit %}
 {# No admin shell here: hero + form on PC, just the form with a small logo header on phones. #}
-{% block title %}Login Admin — Lab Fabrikasi{% endblock %}
+{% block title %}Login Admin — Orbit{% endblock %}
 
 {% block header %}{% endblock %}
 
@@ -10,23 +11,12 @@
         {% if on_kiosk %}
         <div class="login__top">
             <a class="kback" href="{{ url_for('kiosk_page') }}"><span aria-hidden="true">‹</span> Home</a>
-            <div class="brandbar__brand" aria-hidden="true">
-                <span class="brandbar__logos">
-                    <img src="{{ url_for('static', filename='assets/Logo_ITB_white.png') }}" alt="">
-                    <img src="{{ url_for('static', filename='assets/Logo_Teknik_Fisika_white.png') }}" alt="">
-                </span>
-                <span>Lab Fabrikasi · TF ITB</span>
-            </div>
+            <div class="brandbar__brand">{{ orbit() }}</div>
         </div>
         {% else %}
         {# PC and phone (canvas HPLogin): lockup A. #}
         <div class="login__top">
-            <div class="brandbar__brand kbrand">
-                <img class="kbrand__logo" src="{{ url_for('static', filename='assets/Logo_ITB_white.png') }}" alt="Institut Teknologi Bandung">
-                <span class="kbrand__rule" aria-hidden="true"></span>
-                <img class="kbrand__logo" src="{{ url_for('static', filename='assets/Logo_Teknik_Fisika_white.png') }}" alt="Teknik Fisika ITB">
-                <span class="kbrand__text"><span>Lab Fabrikasi</span><span>TF ITB</span></span>
-            </div>
+            <div class="brandbar__brand">{{ orbit() }}</div>
         </div>
         {% endif %}
         <div class="login__photo"></div>
@@ -41,16 +31,11 @@
             <p class="eyebrow">Admin</p>
             <p class="hero">Kelola peminjaman alat</p>
             <p class="hero-sub">Pantau rak, mahasiswa, dan riwayat peminjaman Lab Fabrikasi.</p>
+            {{ credit(cls='login__credit') }}
         </div>
     </aside>
     <div class="login__panel">
-        <div class="login__brand">
-            <span class="brandbar__logos">
-                <img src="{{ url_for('static', filename='assets/Logo_ITB_white.png') }}" alt="Institut Teknologi Bandung">
-                <img src="{{ url_for('static', filename='assets/Logo_Teknik_Fisika_white.png') }}" alt="Teknik Fisika ITB">
-            </span>
-            <span>Lab Fabrikasi · TF ITB</span>
-        </div>
+        <div class="login__brand">{{ orbit(light=false) }}</div>
         <div class="menu-hero">
             <h1>Mode Admin</h1>
         </div>

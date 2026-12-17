@@ -1445,3 +1445,9 @@ input[type="date"].input {
 .keypad .btn { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .keypad .btn--secondary:active { background: var(--c-fill); }
 .keypad .btn--primary:active { filter: brightness(0.85); }
+
+/* Orbit in the bars; credit at the foot of every app page and under the login hero text. */
+.topbar__brand .orbit { height: 2.25rem; }
+.page__credit { margin: var(--sp-12) 0 var(--sp-8); padding-top: var(--sp-5); border-top: var(--hairline); }
+.login__credit { margin-top: var(--sp-6); }
+.login__brand .orbit { height: 2rem; }

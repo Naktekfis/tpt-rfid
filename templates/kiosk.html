@@ -1,6 +1,6 @@
 {% extends "kiosk_base.html" %}
 
-{% block title %}Home — Lab Fabrikasi{% endblock %}
+{% block title %}Home — Orbit{% endblock %}
 
 {% block extra_head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/kiosk.css') }}">
@@ -9,14 +9,9 @@
 {# The kiosk draws its own brand line and clock inside the NFC side. #}
 {% block header %}{% endblock %}
 
-{# Brand lockup A: ITB logo | TF logo, name on two lines. #}
+{% from "_brand.html" import orbit, credit %}
 {% macro brand() -%}
-<span class="brandbar__brand kbrand">
-    <img class="kbrand__logo" src="{{ url_for('static', filename='assets/Logo_ITB_white.png') }}" alt="Institut Teknologi Bandung">
-    <span class="kbrand__rule" aria-hidden="true"></span>
-    <img class="kbrand__logo" src="{{ url_for('static', filename='assets/Logo_Teknik_Fisika_white.png') }}" alt="Teknik Fisika ITB">
-    <span class="kbrand__text"><span>Lab Fabrikasi</span><span>TF ITB</span></span>
-</span>
+<span class="brandbar__brand">{{ orbit() }}</span>
 {%- endmacro %}
 
 {% block content %}
@@ -54,6 +49,7 @@
                 <li><span>2</span> Ambil atau kembalikan alat</li>
                 <li><span>3</span> Tekan Selesai</li>
             </ol>
+            {{ credit(cls='side__credit') }}
         </div>
 
         <div class="rack">
