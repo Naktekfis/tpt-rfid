@@ -7,9 +7,9 @@
 {% else %}
 {% set crumbs = [("Admin", url_for('admin_menu')), ("Daftar mahasiswa", None)] %}
 {% endif %}
+{% set list_url = url_for('admin_api.students_page', tab='non') if non_student else url_for('admin_api.students_page') %}
 {% block title %}{% if non_student %}Daftar non-mahasiswa{% else %}Daftar mahasiswa{% endif %} — Orbit Admin{% endblock %}
 {% block page %}
-{% set list_url = url_for('admin_api.students_page', tab='non') if non_student else url_for('admin_api.students_page') %}
 {% set face_icon %}<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>{% endset %}
 {% set card_icon %}<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12"></rect><path d="M19 9a5 5 0 0 1 0 6M21.5 7a8.5 8.5 0 0 1 0 10"></path></svg>{% endset %}
 <section class="reg-step" id="step-form">
@@ -123,20 +123,12 @@
         </div>
     </form>
 </section>
-<section class="result result--ok" id="registration-done" role="status" hidden>
-    <h2>{% if enroll_student %}Kartu tersimpan.{% elif non_student %}Peminjam terdaftar.{% else %}Mahasiswa terdaftar.{% endif %}</h2>
-    <p>Minta {% if non_student %}peminjam{% else %}mahasiswa{% endif %} mengangkat kartu dari pembaca, lalu menempelkannya di kiosk untuk mulai meminjam.</p>
-    <div class="form__actions">
-        <a class="btn btn--primary btn--lg" href="{{ list_url }}">Kembali ke Peminjam</a>
-        {% if non_student %}<a href="{{ url_for('admin_register_non') }}">Daftar non-mahasiswa lain</a>
-        {% elif not enroll_student %}<a href="{{ url_for('admin_register') }}">Daftar mahasiswa lain</a>{% endif %}
-    </div>
-</section>
 {% endblock %}
 {% block page_scripts %}
 <script>
     window.REGISTER_CONFIG = {
-        student: {% if enroll_student %}{{ {"student_id": enroll_student.student_id} | tojson }}{% else %}null{% endif %},
+        student: {% if enroll_student %}{{ {"student_id": enroll_student.student_id, "name": enroll_student.name} | tojson }}{% else %}null{% endif %},
+        listUrl: {{ list_url | tojson }},
         remotePhoto: {{ 'true' if remote_photo else 'false' }},
         admin: true,
         nonStudent: {{ 'true' if non_student else 'false' }},

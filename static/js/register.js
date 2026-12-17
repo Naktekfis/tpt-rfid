@@ -469,9 +469,9 @@
                 return;
             }
             generation += 1;
-            $('step-form').hidden = true;
-            $('registration-done').hidden = false;
-            $('registration-done').querySelector('a').focus();
+            const who = (res.student && res.student.name) || (CFG.student && CFG.student.name) || 'Peminjam';
+            UI.flash(who + (CFG.student ? ': kartu tersimpan.' : ' terdaftar.'));
+            location.href = CFG.listUrl;
         } catch (e) {
             fail(null, 'Tidak dapat menghubungi server. Periksa daftar Mahasiswa sebelum mengulangi pendaftaran.');
         } finally {
