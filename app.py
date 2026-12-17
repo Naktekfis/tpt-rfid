@@ -40,6 +40,7 @@ from utils import (
     create_rfid_reader,
 )
 from utils.camera import create_camera
+from utils.borrowers import parse_non_student
 from utils.helpers import is_kiosk_request
 from utils.kiosk import Kiosk
 from utils.nfc_policy import CardPolicy
@@ -137,7 +138,10 @@ _max_missing_after = app.config.get("RFID_ALARM_MAX_SECONDS", 15.0) - app.config
 )
 _engine = app.config.get("RFID_PRESENCE_ENGINE", "v2")
 _scheduler = app.config.get("RFID_SCHEDULER_MODE", "strict")
-if _engine not in ("legacy", "shadow", "v2") or _scheduler not in ("strict", "adaptive"):
+if _engine not in ("legacy", "shadow", "v2") or _scheduler not in (
+    "strict",
+    "adaptive",
+):
     raise ValueError(
         "RFID_PRESENCE_ENGINE: legacy|shadow|v2; RFID_SCHEDULER_MODE: strict|adaptive"
     )
@@ -472,7 +476,20 @@ def admin_register():
     return render_template(
         "register.html",
         enroll_student=enroll_student,
+        non_student=False,
         # Off the kiosk the photo comes from this device's camera, not the kiosk's.
+        remote_photo=not is_kiosk_request(request),
+    )
+
+
+@app.route("/admin/register/non")
+@admin_required
+def admin_register_non():
+    """Daftar non-mahasiswa: Dosen/Tendik/Lain-lain with name, email, photo, card."""
+    return render_template(
+        "register.html",
+        enroll_student=None,
+        non_student=True,
         remote_photo=not is_kiosk_request(request),
     )
 
@@ -597,36 +614,54 @@ def check_rfid():
 @limiter.limit("10 per minute")
 def api_register():
     """Register a student from the roster with a fresh server-side NFC capture.
-    Admin only; name from the roster, email from the NIM, no phone number."""
+    Admin only; name from the roster, email from the NIM, no phone number.
+    kind=non: a non-student (name, email, category, unit from the form) gets
+    an "NM…" id and any NFC card, tied to that id."""
     try:
-        nim = sanitize_input(request.form.get("nim", ""))
         nfc_token = request.form.get("nfc_token", "")
-        # "" = KTM; "other" = no KTM, another card tied to this NIM.
-        card_exception = request.form.get("card_exception", "")
-        if card_exception:
-            if card_exception != "other":
-                return jsonify(success=False, error="Jenis kartu tidak valid"), 400
-            if not card_policy.can_hash:
-                return jsonify(success=False, error=PEPPER_MISSING), 409
+        if request.form.get("kind") == "non":
+            person, error = parse_non_student(request.form)
+            if error:
+                return jsonify(success=False, error=error), 400
+            nim = database.next_non_student_id()
+            name = person["name"]
+            # Tie the card to the NM id so the KTM chip check lets it through.
+            card_exception = "other" if card_policy.can_hash else ""
+            student_data = {
+                "name": name,
+                "nim": nim,
+                "email": person["email"],
+                "phone": "",
+                "profile": {"category": person["category"], "unit": person["unit"]},
+            }
+        else:
+            nim = sanitize_input(request.form.get("nim", ""))
+            # "" = KTM; "other" = no KTM, another card tied to this NIM.
+            card_exception = request.form.get("card_exception", "")
+            if card_exception:
+                if card_exception != "other":
+                    return jsonify(success=False, error="Jenis kartu tidak valid"), 400
+                if not card_policy.can_hash:
+                    return jsonify(success=False, error=PEPPER_MISSING), 409
 
-        if not roster.valid_nim(nim):
-            return jsonify(
-                success=False, error="NIM harus 8 digit angka dan diawali 133"
-            ), 400
-        name = roster.name_for(nim)
-        if name is None:
-            return jsonify(
-                success=False, error=f"NIM {nim} belum ada di Daftar NIM"
-            ), 400
-        if database.get_student_by_nim(nim):
-            return jsonify({"success": False, "error": "NIM sudah terdaftar"}), 400
+            if not roster.valid_nim(nim):
+                return jsonify(
+                    success=False, error="NIM harus 8 digit angka dan diawali 133"
+                ), 400
+            name = roster.name_for(nim)
+            if name is None:
+                return jsonify(
+                    success=False, error=f"NIM {nim} belum ada di Daftar NIM"
+                ), 400
+            if database.get_student_by_nim(nim):
+                return jsonify({"success": False, "error": "NIM sudah terdaftar"}), 400
 
-        student_data = {
-            "name": name,
-            "nim": nim,
-            "email": roster.student_email(nim),
-            "phone": "",
-        }
+            student_data = {
+                "name": name,
+                "nim": nim,
+                "email": roster.student_email(nim),
+                "phone": "",
+            }
 
         # Face photo taken on the server by the guided capture (a student can
         # never upload one); required whenever the kiosk camera can take it.

@@ -124,6 +124,16 @@ class DeletedStudent(db.Model):
     deleted_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
 
+class BorrowerProfile(db.Model):
+    """Non-student borrower (Dosen/Tendik/Lain-lain). Its Student row holds a
+    synthetic id ("NM0001") in nim, so loans, cards and reminders stay as they are."""
+
+    __tablename__ = "borrower_profiles"
+    student_id = db.Column(db.Integer, db.ForeignKey("students.id"), primary_key=True)
+    category = db.Column(db.String(20), nullable=False)
+    unit = db.Column(db.String(200), nullable=False, default="")
+
+
 class FaceEmbedding(db.Model):
     """One face embedding of a student (float32 bytes), per face engine."""
 

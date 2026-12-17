@@ -55,6 +55,7 @@ PAGES = [
     "/admin/history",
     "/admin/analytics",
     "/admin/register",
+    "/admin/register/non",
     "/admin/nfc-test",
 ]
 

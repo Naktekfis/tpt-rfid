@@ -22,6 +22,7 @@ from .models import (
     ToolType,
     Transaction,
     AlarmEvent,
+    BorrowerProfile,
     DeletedStudent,
     FaceEmbedding,
     NFCCardException,
@@ -141,10 +142,14 @@ class DatabaseHandler:
                     rfid_uid=data.get("rfid_uid"),
                 )
                 db.session.add(student)
+            db.session.flush()
             if data.get("nfc_uid"):
-                db.session.flush()
                 db.session.add(
                     StudentNFCCard(student_id=student.id, uid=data["nfc_uid"])
+                )
+            if data.get("profile"):
+                db.session.add(
+                    BorrowerProfile(student_id=student.id, **data["profile"])
                 )
             db.session.commit()
 
@@ -158,6 +163,16 @@ class DatabaseHandler:
             db.session.rollback()
             logger.error("Error creating student (%s)", type(e).__name__)
             raise
+
+    @staticmethod
+    def next_non_student_id() -> str:
+        """Next synthetic id for a non-student ("NM0001"); never starts with 133,
+        so the Daftar NIM and angkatan code skip it. Counts deleted ones too."""
+        ids = [
+            n for (n,) in db.session.query(Student.nim).filter(Student.nim.like("NM%"))
+        ]
+        last = max((int(n[2:]) for n in ids if n[2:].isdigit()), default=0)
+        return "NM{:04d}".format(last + 1)
 
     def get_student_by_nfc(self, uid):
         student = (
@@ -704,6 +719,7 @@ class DatabaseHandler:
         face_ids = {
             sid for (sid,) in db.session.query(FaceEmbedding.student_id).distinct()
         }
+        profiles = {p.student_id: p for p in BorrowerProfile.query}
         loans = dict(
             db.session.query(Transaction.student_id, db.func.count(Transaction.id))
             .filter(Transaction.status == "borrowed")
@@ -729,6 +745,9 @@ class DatabaseHandler:
                 "nfc_profile_complete": s.id in complete_ids,
                 "open_loans": loans.get(s.id, 0),
                 "created_at": utc_to_wib(s.created_at).isoformat(),
+                # Non-students only; None marks a student.
+                "category": profiles[s.id].category if s.id in profiles else None,
+                "unit": profiles[s.id].unit if s.id in profiles else "",
             }
             for s in students
         ]
