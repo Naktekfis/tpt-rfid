@@ -178,7 +178,7 @@
         }
     }
 
-    const EMAIL_KINDS = { due: 'Batas waktu', overdue: 'Terlambat', manual: 'Manual admin' };
+    const EMAIL_KINDS = { due: 'Batas waktu', overdue: 'Terlambat', manual: 'Manual admin', qr: 'QR login' };
 
     async function loadEmails() {
         const body = $('emails-body');

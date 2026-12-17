@@ -1,6 +1,6 @@
 /*
  * Kiosk screen (design D): polls /api/kiosk/state every second and shows one
- * screen per kiosk state (idle / unknown_card, session /
+ * screen per kiosk state (idle / unknown_card, qr_nim / qr_wait, session /
  * summary) plus the alarm. The kiosk logic runs server-side; this page only
  * shows it and sends "Selesai" / "Bukan saya" / admin alarm acknowledge.
  */
@@ -13,7 +13,14 @@
     const POLL_MS = 500;
     const DEVICE_POLL_MS = 5000;
     const REASON_SHOW_MS = 8000;
-    const STATES = ['idle', 'unknown_card', 'session', 'summary'];
+    const STATES = ['idle', 'unknown_card', 'qr_nim', 'qr_wait', 'session', 'summary'];
+
+    // unknown_card reasons with their own title and line.
+    const UNKNOWN = {
+        experiment: ['Peminjaman ditutup sementara', 'Rak sedang dipakai untuk pengukuran. Silakan bertemu Pak Indra.'],
+        not_registered: ['NIM belum terdaftar', 'Silakan hubungi Pak Indra untuk mendaftar.'],
+        qr_rejected: ['QR tidak berlaku', 'QR sudah dipakai atau kedaluwarsa. Ketuk QR login lagi.'],
+    };
 
     const REASONS = {
         cancelled: 'Sesi dibatalkan. Tidak ada alat yang tercatat.',
@@ -380,10 +387,9 @@
         if (s.state === 'unknown_card') {
             // A cloned UID: same number as a registered card, other chip.
             // A chip mismatch reads like an unknown card: a cloned UID learns nothing (the admin log keeps it).
-            const paused = s.reason === 'experiment';
-            $('unknown-title').textContent = paused ? 'Peminjaman ditutup sementara' : 'Kartu belum terdaftar';
-            $('unknown-sub').textContent = paused ? 'Rak sedang dipakai untuk pengukuran. Silakan bertemu Pak Indra.'
-                : 'Silakan bertemu Pak Indra untuk mendaftarkan kartu.';
+            const text = UNKNOWN[s.reason] || ['Kartu belum terdaftar', 'Silakan bertemu Pak Indra untuk mendaftarkan kartu.'];
+            $('unknown-title').textContent = text[0];
+            $('unknown-sub').textContent = text[1];
             $('unknown-ends').textContent = 'Kembali ke Home dalam ' + Math.ceil(s.unknown_ends_in || 0) + ' detik';
         }
     }
@@ -392,6 +398,88 @@
         const st = s.student || {};
         $('ses-name').textContent = st.name || '';
         $('ses-nim').textContent = st.nim || '';
+        $('ses-via').textContent = s.via === 'qr' ? 'Sesi QR' : 'Sesi KTM';
+    }
+
+    // ---------- QR login (keypad -> emailed QR -> camera) ----------
+
+    let camFailed = false;
+
+    function renderQr(s, entering) {
+        const wait = s.state === 'qr_wait';
+        if (entering && !wait) {
+            $('qr-nim').value = '';
+            $('qr-error').textContent = '';
+            updateQrSend();
+        }
+        $('qr-title').textContent = wait ? 'Cek email di HP Anda' : 'Ketik NIM Anda';
+        Array.prototype.forEach.call($('qr-steps').children, function (li, i) {
+            li.classList.toggle('is-done', wait && i === 0);
+            li.classList.toggle('is-active', i === (wait ? 1 : 0));
+        });
+        if (wait) {
+            $('qr-email').textContent = s.qr_email || '';
+            $('qr-left').textContent = fmtLeft(s.qr_ends_in);
+        }
+        const img = $('qr-cam-img');
+        if (wait && !camFailed && !img.getAttribute('src')) img.src = '/camera/stream';
+        if (!wait) stopCam();
+    }
+
+    function stopCam() {
+        camFailed = false;
+        $('qr-cam-img').removeAttribute('src');   // closes the MJPEG stream
+    }
+
+    function updateQrSend() {
+        $('qr-send').disabled = $('qr-nim').value.length !== 8;
+    }
+
+    async function qrPost(url, body) {
+        try {
+            return await UI.postJSON(url, body);
+        } catch (e) {
+            return { success: false, error: 'Tidak dapat menghubungi server.' };
+        }
+    }
+
+    function initQr() {
+        $('qr-open').addEventListener('click', async function () {
+            const res = await qrPost('/api/kiosk/qr/open');
+            if (!res.success) UI.toast(res.error || 'QR login tidak tersedia', 'danger');
+            poll();
+        });
+        $('qr-cancel').addEventListener('click', async function () {
+            await qrPost('/api/kiosk/qr/cancel');
+            poll();
+        });
+        $('qr-form').querySelector('.qr-pad__keys').addEventListener('click', function (e) {
+            const key = e.target.closest('[data-key]');
+            if (!key) return;
+            const k = key.getAttribute('data-key');
+            const input = $('qr-nim');
+            if (k === 'C') input.value = '';
+            else if (k === 'B') input.value = input.value.slice(0, -1);
+            else if (input.value.length < 8) input.value += k;
+            $('qr-error').textContent = '';
+            updateQrSend();
+        });
+        $('qr-form').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const send = $('qr-send');
+            if (send.disabled) return;
+            send.disabled = true;
+            send.textContent = 'Mengirim…';
+            const res = await qrPost('/api/kiosk/qr/request', { nim: $('qr-nim').value });
+            send.textContent = 'Kirim QR';
+            updateQrSend();
+            if (!res.success) $('qr-error').textContent = res.error || 'QR belum terkirim.';
+            poll();
+        });
+        $('qr-cam-img').addEventListener('error', function () {
+            // No camera (or mock): keep the dark box, do not retry every poll.
+            if ($('qr-cam-img').getAttribute('src')) { camFailed = true; $('qr-cam-img').removeAttribute('src'); }
+        });
     }
 
     function render(s) {
@@ -401,7 +489,12 @@
         summaryExitTimer = null;
         showScreen(state);
         if (state === 'session' || state === 'summary') closeDetail();
-        if (state === 'idle' || state === 'unknown_card') {
+        const qr = state === 'qr_nim' || state === 'qr_wait';
+        if (!qr) stopCam();
+        if (qr) {
+            closeDetail();
+            renderQr(s, lastState !== 'qr_nim' && lastState !== 'qr_wait');
+        } else if (state === 'idle' || state === 'unknown_card') {
             renderIdle(s);
         } else {
             renderPerson(s);
@@ -649,6 +742,7 @@
         $('alarm-admin-btn').addEventListener('click', openAdmin);
         $('alarm-admin-close').addEventListener('click', closeAdmin);
         $('alarm-admin-form').addEventListener('submit', ackAlarms);
+        initQr();
         document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape') closeAdmin();
         });

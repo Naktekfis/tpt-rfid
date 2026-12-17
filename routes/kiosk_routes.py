@@ -16,8 +16,16 @@ from flask import Blueprint, Response, jsonify, request
 from utils.helpers import is_kiosk_request
 
 
+QR_ERRORS = {
+    "invalid": ("NIM harus 8 angka, diawali 133.", 400),
+    "rate_limited": ("Sudah 3 kali dalam 10 menit. Coba lagi nanti.", 429),
+    "busy": ("Layar QR login sudah ditutup.", 409),
+    "mail_failed": ("Email belum terkirim. Coba lagi atau hubungi Pak Indra.", 502),
+}
+
+
 def create_kiosk_blueprint(
-    database, kiosk, admin_required, alarm_overlay_seconds: int = 30
+    database, kiosk, admin_required, alarm_overlay_seconds: int = 30, qr_login=None
 ) -> Blueprint:
     bp = Blueprint("kiosk", __name__)
 
@@ -85,6 +93,43 @@ def create_kiosk_blueprint(
             else "Sesi sudah mencatat alat, tidak bisa dibatalkan"
         )
         return jsonify({"success": False, "error": error}), 409
+
+    # ---- QR login: only the kiosk screen itself may send QR emails ----
+
+    def _kiosk_only():
+        if not is_kiosk_request(request):
+            return jsonify({"success": False, "error": "Hanya dari layar kiosk"}), 403
+        return None
+
+    @bp.route("/api/kiosk/qr/open", methods=["POST"])
+    def api_kiosk_qr_open():
+        refused = _kiosk_only()
+        if refused:
+            return refused
+        if qr_login is None or not kiosk.qr_open():
+            return jsonify({"success": False, "error": "QR login tidak tersedia"}), 409
+        return jsonify({"success": True})
+
+    @bp.route("/api/kiosk/qr/request", methods=["POST"])
+    def api_kiosk_qr_request():
+        refused = _kiosk_only()
+        if refused:
+            return refused
+        if qr_login is None:
+            return jsonify({"success": False, "error": "QR login tidak tersedia"}), 409
+        nim = str((request.get_json(silent=True) or {}).get("nim", ""))
+        status, email = qr_login.request(nim)
+        if status == "sent":
+            return jsonify({"success": True, "email": email})
+        if status == "not_registered":  # the kiosk state shows it
+            return jsonify({"success": True, "not_registered": True})
+        error, code = QR_ERRORS[status]
+        return jsonify({"success": False, "error": error}), code
+
+    @bp.route("/api/kiosk/qr/cancel", methods=["POST"])
+    def api_kiosk_qr_cancel():
+        kiosk.qr_cancel()
+        return jsonify({"success": True})
 
     @bp.route(
         "/api/admin/transactions/<int:transaction_id>/verify_return", methods=["POST"]
