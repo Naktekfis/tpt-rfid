@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Orbit palette: teal #0A464E bars, gold #EEB23A accent (matches static/css/tokens.css). -->
+    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">#0A464E</item>
+        <item name="android:colorPrimaryDark">#0A464E</item>
+        <item name="android:colorAccent">#EEB23A</item>
+        <item name="android:statusBarColor">#0A464E</item>
+    </style>
 </resources>

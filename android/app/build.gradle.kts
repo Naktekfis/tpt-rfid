@@ -13,8 +13,8 @@ android {
         applicationId = "id.my.labfabrikasiitb.tptrfid"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         buildConfigField("String", "APP_ORIGIN", "\"${prop("tpt.appOrigin")}\"")
         buildConfigField("String", "ACCESS_ORIGIN", "\"${prop("tpt.accessOrigin")}\"")
         buildConfigField("String", "START_PATH", "\"${prop("tpt.startPath")}\"")

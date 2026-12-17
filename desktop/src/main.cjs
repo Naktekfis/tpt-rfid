@@ -7,7 +7,7 @@ const { spawn } = require('child_process');
 const { app, BrowserWindow, Menu, dialog, session } = require('electron');
 const policy = require('./policy.cjs');
 
-const APP_NAME = 'Admin Lab Fabrikasi TF ITB';
+const APP_NAME = 'Orbit Admin';
 
 // Squirrel.Windows install/update/uninstall hooks: make or remove shortcuts, then quit.
 function handleSquirrel() {
