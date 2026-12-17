@@ -19,6 +19,7 @@ logger = logging.getLogger(__name__)
 
 UNKNOWN_CARD_SECONDS = 4.0
 SUMMARY_SECONDS = 3.0
+QR_NIM_SECONDS = 60.0  # NIM keypad left untouched goes back Home
 
 
 class Kiosk:
@@ -55,6 +56,9 @@ class Kiosk:
         self._tool_events = 0
         self._borrowed: List[Dict[str, Any]] = []
         self._returned: List[Dict[str, Any]] = []
+        self._via = "ktm"  # how the session started: ktm | qr
+        self._qr_nonce: Optional[str] = None
+        self._qr_email: Optional[str] = None
 
     def _to_idle(self, reason: Optional[str] = None) -> None:
         self._reset_all()
@@ -72,7 +76,7 @@ class Kiosk:
             self._end_locked()
         if self._state == "summary" and now >= self._until:
             self._to_idle()
-        elif self._state == "unknown_card" and now >= self._until:
+        elif self._state in ("unknown_card", "qr_nim", "qr_wait") and now >= self._until:
             self._to_idle()
 
     # ---- NFC identity ----
@@ -110,6 +114,56 @@ class Kiosk:
             self._reason = reason
             return result
 
+    # ---- QR login (utils/qr_login.py): keypad -> emailed QR -> camera ----
+
+    def qr_open(self) -> bool:
+        """Show the NIM keypad; False while a session runs."""
+        with self._lock:
+            self._tick_locked()
+            if self._state == "session" or self._experiment_active():
+                return False
+            self._reset_all()
+            self._state = "qr_nim"
+            self._until = self._clock() + QR_NIM_SECONDS
+            return True
+
+    def qr_wait(self, nonce: str, email: str, seconds: float) -> bool:
+        """The QR was emailed: wait for it at the camera. Only from the keypad."""
+        with self._lock:
+            self._tick_locked()
+            if self._state != "qr_nim":
+                return False
+            self._state = "qr_wait"
+            self._qr_nonce = nonce
+            self._qr_email = email
+            self._until = self._clock() + seconds
+            return True
+
+    def qr_pending(self) -> Optional[str]:
+        """The nonce the camera may accept now, or None."""
+        with self._lock:
+            self._tick_locked()
+            return self._qr_nonce if self._state == "qr_wait" else None
+
+    def qr_refuse(self, reason: str) -> bool:
+        """Leave the QR flow on the unknown-card screen (reason: not_registered |
+        qr_rejected); False if no QR flow is on screen."""
+        with self._lock:
+            self._tick_locked()
+            if self._state not in ("qr_nim", "qr_wait"):
+                return False
+            self._unknown_card_locked()
+            self._reason = reason
+            return True
+
+    def qr_cancel(self) -> bool:
+        with self._lock:
+            self._tick_locked()
+            if self._state not in ("qr_nim", "qr_wait"):
+                return False
+            self._to_idle()
+            return True
+
     def _unknown_card_locked(self) -> str:
         self._reset_all()
         self._state = "unknown_card"
@@ -118,13 +172,14 @@ class Kiosk:
 
     # ---- session ----
 
-    def start_session(self, student: Dict[str, Any]) -> bool:
+    def start_session(self, student: Dict[str, Any], via: str = "ktm") -> bool:
         """Start a session for a known student; False if one is already running."""
         with self._lock:
             self._tick_locked()
             if self._state == "session" or self._experiment_active():
                 return False
             self._start_session_locked(student)
+            self._via = via
             return True
 
     def in_session(self) -> bool:
@@ -232,6 +287,7 @@ class Kiosk:
                 "reason": self._reason,
                 "student": self._student if self._state != "idle" else None,
                 "experiment_mode": self._experiment_active(),
+                "via": self._via,
             }
             if self._state == "session":
                 out["expires_in"] = round(max(0.0, self._expires - now), 1)
@@ -243,6 +299,9 @@ class Kiosk:
                 out["summary_ends_in"] = round(max(0.0, self._until - now), 1)
             elif self._state == "unknown_card":
                 out["unknown_ends_in"] = round(max(0.0, self._until - now), 1)
+            elif self._state in ("qr_nim", "qr_wait"):
+                out["qr_ends_in"] = round(max(0.0, self._until - now), 1)
+                out["qr_email"] = self._qr_email
             return out
 
 

@@ -58,6 +58,7 @@ from utils.tool_presence import ToolPresenceService
 from utils.experiment_mode import ExperimentMode
 from utils.security import SecurityService
 from utils.loan_reminders import LoanReminderService, log_email
+from utils.qr_login import QRLogin
 from utils import roster
 
 # Configure logging
@@ -230,6 +231,20 @@ def send_reminder_mail(recipient: str, subject: str, body: str) -> None:
     )
 
 
+def send_qr_mail(recipient: str, subject: str, text: str, html: str, png: bytes) -> None:
+    msg = Message(
+        subject=subject,
+        sender=("Lab Fabrikasi Teknik Fisika ITB", app.config["MAIL_USERNAME"]),
+        recipients=[recipient],
+        body=text,
+        html=html,
+    )
+    msg.attach("qr-orbit.png", "image/png", png, "inline", {"Content-ID": "<orbitqr>"})
+    mail.send(msg)
+
+
+qr_login = QRLogin(app, database, kiosk, camera, send_qr_mail, log_email=log_email)
+
 loan_reminders = LoanReminderService(
     app,
     send_reminder_mail,
@@ -239,6 +254,7 @@ loan_reminders = LoanReminderService(
 if not _reloader_parent:
     rfid_reader.start()
     camera.start()
+    qr_login.start()
     nfc_reader.start()
     security_service.start()
     if app.config.get("LOAN_REMINDERS_ENABLED"):
@@ -389,6 +405,7 @@ app.register_blueprint(
         kiosk,
         admin_required,
         alarm_overlay_seconds=app.config.get("ALARM_OVERLAY_SECONDS", 30),
+        qr_login=qr_login,
     )
 )
 

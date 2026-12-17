@@ -63,7 +63,54 @@
             <div class="legend" id="rack-legend"></div>
             <div class="rack__foot">
                 <span class="rack__hint"><strong>Ketuk alat untuk melihat detail</strong><span>Pinjaman berlaku {{ config.get('LOAN_DAYS', 2) }} hari</span></span>
-                <a class="rack__admin" href="{{ url_for('admin_login') }}">Admin</a>
+                <span class="rack__links">
+                    <button type="button" class="rack__qr" id="qr-open">QR login</button>
+                    <a class="rack__admin" href="{{ url_for('admin_login') }}">Admin</a>
+                </span>
+            </div>
+        </div>
+    </section>
+
+    <!-- QR login: NIM keypad, then the emailed QR at the camera (utils/qr_login.py) -->
+    <section class="screen screen--session screen--qr" data-screen="qr_nim qr_wait" hidden>
+        <div class="side side--narrow">
+            <div class="brandbar">
+                {{ brand() }}
+                <span class="brandbar__clock num" data-clock>--.--</span>
+            </div>
+            <p class="eyebrow">QR login</p>
+            <h1 class="qr__title" id="qr-title">Ketik NIM Anda</h1>
+            <ol class="qr-steps" id="qr-steps">
+                <li><span>1</span><p>Ketik NIM, lalu tekan <strong>Kirim QR</strong>.</p></li>
+                <li><span>2</span><p>Buka email <strong>QR login Orbit</strong> di HP.</p></li>
+                <li><span>3</span><p>Tunjukkan QR ke kamera kiosk.</p></li>
+            </ol>
+            <p class="side__copy" data-view="qr_wait">QR dikirim ke <strong class="qr__email" id="qr-email"></strong>.</p>
+            <div class="side__bottom">
+                <p class="side__countdown num" data-view="qr_wait">QR berlaku <strong id="qr-left"></strong></p>
+                <button type="button" class="btn btn--on-dark-secondary btn--lg btn--block" id="qr-cancel">Batal</button>
+            </div>
+        </div>
+        <div class="qr-main">
+            <form class="qr-pad" data-view="qr_nim" id="qr-form" autocomplete="off" novalidate>
+                <label class="field__label" for="qr-nim">NIM</label>
+                <input class="input qr-pad__nim num" id="qr-nim" type="text" inputmode="none" maxlength="8" readonly>
+                <div class="qr-pad__keys" role="group" aria-label="Papan angka NIM">
+                    {% for k in ['1', '2', '3', '4', '5', '6', '7', '8', '9'] %}<button type="button" class="btn btn--secondary" data-key="{{ k }}">{{ k }}</button>{% endfor %}
+                    <button type="button" class="btn btn--secondary btn--fn" data-key="C" aria-label="Hapus semua">C</button>
+                    <button type="button" class="btn btn--secondary" data-key="0">0</button>
+                    <button type="button" class="btn btn--secondary btn--fn" data-key="B" aria-label="Hapus satu angka">⌫</button>
+                </div>
+                <button type="submit" class="btn btn--primary btn--lg btn--block" id="qr-send" disabled>Kirim QR</button>
+                <p class="qr-pad__error" id="qr-error" role="alert"></p>
+            </form>
+            <div class="qr-cam" data-view="qr_wait">
+                <div class="qr-cam__view">
+                    <img id="qr-cam-img" alt="">
+                    <span class="qr-cam__live">Kamera</span>
+                    <span class="qr-cam__box" aria-hidden="true"></span>
+                </div>
+                <p class="qr-cam__hint">Belum masuk? Cek folder Junk, atau tekan Batal dan coba lagi.</p>
             </div>
         </div>
     </section>
@@ -75,7 +122,7 @@
                 {{ brand() }}
                 <span class="brandbar__clock num" data-clock>--.--</span>
             </div>
-            <p class="side__copy">Sesi KTM</p>
+            <p class="side__copy" id="ses-via">Sesi KTM</p>
             <div class="stack-xs">
                 <span class="side__name" id="ses-name"></span>
                 <span class="side__nim num" id="ses-nim"></span>

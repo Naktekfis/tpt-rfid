@@ -413,3 +413,16 @@ class RosterStudent(db.Model):
     updated_at = db.Column(
         db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow
     )
+
+
+class QRLoginToken(db.Model):
+    """One-time kiosk QR login (utils/qr_login.py): emailed to NIM@mahasiswa,
+    valid 2 minutes, used once. The rows also count sends per NIM."""
+
+    __tablename__ = "qr_login_tokens"
+    id = db.Column(db.Integer, primary_key=True)
+    nim = db.Column(db.String(20), nullable=False, index=True)
+    nonce = db.Column(db.String(64), nullable=False, unique=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    expires_at = db.Column(db.DateTime, nullable=False)
+    used_at = db.Column(db.DateTime, nullable=True)
