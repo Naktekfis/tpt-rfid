@@ -19,13 +19,18 @@
         return tools.filter(function (t) { return t.status === 'borrowed' && t.borrower_nim === student.nim; });
     }
 
+    const NON = !!CFG.nonTab;  // tab Non-mahasiswa: rows with a category, no Daftar NIM
+    const NOUN = NON ? 'peminjam' : 'mahasiswa';
+
     function person(student) {
         const img = student.photo_url
             ? h('img', { src: student.photo_url, alt: '', loading: 'lazy' })
             : h('span', { class: 'person-cell__blank', 'aria-hidden': 'true' });
         if (student.photo_url) img.onerror = function () { img.onerror = null; img.src = CFG.placeholderPhoto; };
         return h('div', { class: 'person-cell' }, img, h('div', null,
-            h('strong', { text: student.name }), h('span', { class: 'sub num', text: student.nim })));
+            h('strong', { text: student.name }), NON
+                ? h('span', { class: 'sub' }, h('span', { class: 'nm-tag', text: student.category }), student.unit || '')
+                : h('span', { class: 'sub num', text: student.nim })));
     }
 
     function confirmation(text, title, okLabel, danger) {
@@ -68,8 +73,8 @@
             return;
         }
         const ok = await confirmation(student.name + ' (' + student.nim + ') hilang dari daftar, kartu dan fotonya dilepas. ' +
-            'Riwayat peminjamannya tetap tersimpan. Kalau mendaftar lagi dengan NIM yang sama, datanya dipulihkan.',
-            'Hapus mahasiswa?', 'Hapus mahasiswa', true);
+            'Riwayat peminjamannya tetap tersimpan.' + (NON ? '' : ' Kalau mendaftar lagi dengan NIM yang sama, datanya dipulihkan.'),
+            'Hapus ' + NOUN + '?', 'Hapus ' + NOUN, true);
         if (!ok) return;
         button.disabled = true;
         try {
@@ -108,21 +113,23 @@
     function render() {
         const query = $('student-search').value.trim().toLowerCase();
         const filter = $('student-filter').value;
-        const rows = students.filter(function (student) {
+        const mine = students.filter(function (s) { return NON ? !!s.category : !s.category; });
+        const rows = mine.filter(function (student) {
             const loans = loansFor(student);
+            if (['Dosen', 'Tendik', 'Lain-lain'].indexOf(filter) >= 0 && student.category !== filter) return false;
             if (filter === 'borrowed' && !loans.length) return false;
             if (filter === 'overdue' && !loans.some(function (t) { return t.is_overdue; })) return false;
             if (filter === 'no-card' && student.has_nfc) return false;
-            return !query || [student.name, student.nim, student.email, student.phone].some(function (value) {
+            return !query || [student.name, student.nim, student.email, student.phone, student.unit].some(function (value) {
                 return value && value.toLowerCase().indexOf(query) >= 0;
             });
         });
-        $('students-count').textContent = students.length + ' mahasiswa · ' +
-            students.filter(function (s) { return s.has_nfc; }).length + ' dengan kartu terdaftar';
+        $('students-count').textContent = mine.length + (NON ? ' orang' : ' mahasiswa') + ' · ' +
+            mine.filter(function (s) { return s.has_nfc; }).length + ' dengan kartu terdaftar';
         const body = $('students-body');
         body.textContent = '';
         if (!rows.length) {
-            body.appendChild(h('tr', null, h('td', { colspan: '5', class: 'empty', text: students.length ? 'Tidak ada mahasiswa yang cocok dengan pencarian atau filter.' : 'Belum ada mahasiswa terdaftar.' })));
+            body.appendChild(h('tr', null, h('td', { colspan: '5', class: 'empty', text: mine.length ? 'Tidak ada ' + NOUN + ' yang cocok dengan pencarian atau filter.' : 'Belum ada ' + NOUN + ' terdaftar.' })));
         }
         rows.forEach(function (student) {
             const loans = loansFor(student);
@@ -145,7 +152,7 @@
                 items.push({ label: 'Kirim pengingat', desc: loan.name + ' · ke ' + student.email,
                     onSelect: function () { remind(student, loan, menu); } });
             });
-            items.push({ label: 'Hapus mahasiswa', danger: true, separate: true,
+            items.push({ label: 'Hapus ' + NOUN, danger: true, separate: true,
                 desc: loans.length ? 'Kembalikan semua pinjaman dulu' : 'Riwayat peminjaman tetap tersimpan',
                 onSelect: function () { removeStudent(student, loans, menu); } });
             const menu = UI.rowMenu('Kelola', items);
@@ -206,6 +213,13 @@
             box.appendChild(ul);
         }
         box.hidden = false;
+    }
+    if (NON) {
+        $('student-search').addEventListener('input', render);
+        $('student-filter').addEventListener('change', render);
+        load();
+        setInterval(load, 15000);
+        return;
     }
     $('roster-file').addEventListener('change', function () {
         const f = $('roster-file').files[0];

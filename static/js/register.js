@@ -7,7 +7,8 @@
  * (remotePhoto) the photo comes from this device's camera: required on a phone
  * with a camera, optional on a PC. The reader read skips the KTM chip check, and
  * an Android phone with Web NFC can read the card itself ("Baca dengan HP ini");
- * the server turns its UID into the same capture token. */
+ * the server turns its UID into the same capture token.
+ * nonStudent (/admin/register/non): category, name, email and unit replace the NIM. */
 (function () {
     'use strict';
     const UI = window.UI;
@@ -34,8 +35,12 @@
     let phoneScan = null;  // AbortController of a running phone NFC scan
 
     // Step cues: a check on finished steps, the next open one filled in.
+    const NON = !!CFG.nonStudent;
+    const WHO = NON ? 'peminjam' : 'mahasiswa';
+    function nameOk() { return !!$('nm-name').value.trim(); }
+    function emailOk() { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test($('nm-email').value.trim()); }
     function dataDone() {
-        return !!CFG.student || nimOk;
+        return !!CFG.student || nimOk || (NON && nameOk() && emailOk());
     }
     function updateSteps() {
         const steps = [['step-nim', dataDone()]];
@@ -54,8 +59,11 @@
     function updateSubmit() {
         updateSteps();
         $('form-submit').disabled = !ready || saving || !dataDone() || (photoRequired && !photoReady);
-        const missing = [!dataDone() && 'NIM', photoRequired && !photoReady && 'foto wajah', !ready && 'kartu'].filter(Boolean);
+        const data = NON ? [!nameOk() && 'nama', !emailOk() && 'email'] : [!dataDone() && 'NIM'];
+        const missing = data.concat([photoRequired && !photoReady && 'foto wajah', !ready && 'kartu']).filter(Boolean);
         $('form-missing').textContent = missing.length && !saving ? 'Belum lengkap: ' + missing.join(', ') + '.' : '';
+        $('card-empty').textContent = ready ? 'Kartu terbaca' : 'Belum ada kartu';
+        $('card-frame').classList.toggle('is-ready', ready);
     }
 
     function photoStatus(text, hint) {
@@ -246,18 +254,12 @@
             }
             photoRequired = camera;
         }
-        $('photo-req').textContent = photoRequired ? 'wajib' : 'opsional';
         $('photo-start').hidden = !camera;
-        if (!photoRequired && $('reg-lead')) {
-            $('reg-lead').textContent = REMOTE
-                ? 'Ketik NIM, lalu tempelkan kartu di kiosk. Foto boleh dilewati.'
-                : 'Ketik NIM, lalu tempelkan kartu. Foto boleh dilewati.';
-        }
         if (!camera) {
             photoStatus(REMOTE ? 'Perangkat ini tidak punya kamera. Foto boleh dilewati.'
                 : 'Kamera kiosk tidak aktif. Foto boleh dilewati.');
         } else if (REMOTE) {
-            photoStatus(photoRequired ? 'Tekan Ambil foto, lalu arahkan kamera HP ke wajah mahasiswa.'
+            photoStatus(photoRequired ? 'Tekan Ambil foto, lalu arahkan kamera HP ke wajah ' + WHO + '.'
                 : 'Tekan Ambil foto, lalu lihat ke kamera perangkat ini. Foto diambil setelah hitungan 3-2-1.',
                 photoRequired ? '' : 'Foto tidak wajib.');
         }
@@ -271,7 +273,7 @@
     function idleText() {
         const n = noun();
         if (REMOTE && PHONE_NFC) return 'Tempelkan ' + n + ' ke belakang HP ini, atau tekan Baca di kiosk dan tempelkan ke pembaca kiosk.';
-        if (REMOTE) return 'Tekan Baca di kiosk, lalu minta mahasiswa menempelkan ' + n + ' ke pembaca di kiosk.';
+        if (REMOTE) return 'Tekan Baca di kiosk, lalu minta ' + WHO + ' menempelkan ' + n + ' ke pembaca di kiosk.';
         return 'Tekan ' + readLabel() + ', lalu tempelkan ' + n + ' ke pembaca.';
     }
     function status(message) { $('nfc-status').textContent = message; }
@@ -410,6 +412,11 @@
     }
     function validate() {
         if (CFG.student || nimOk) return true;
+        if (NON) {
+            if (!nameOk()) fail('nm-name', 'Isi nama lengkap.');
+            else if (!emailOk()) fail('nm-email', 'Periksa email: contoh nama@itb.ac.id.');
+            return nameOk() && emailOk();
+        }
         fail('nim', $('nim').value.trim().length < 8 ? 'Ketik 8 digit NIM.' : 'Periksa NIM: harus ada di Daftar NIM dan belum terdaftar.');
         return false;
     }
@@ -440,7 +447,13 @@
                     { nfc_token: token });
             } else {
                 const data = new FormData();
-                data.append('nim', $('nim').value.trim());
+                if (NON) {
+                    data.append('kind', 'non');
+                    data.append('category', $('reg-form').elements.category.value);
+                    ['name', 'email', 'unit'].forEach(function (k) { data.append(k, $('nm-' + k).value.trim()); });
+                } else {
+                    data.append('nim', $('nim').value.trim());
+                }
                 data.append('nfc_token', token);
                 if (photoRequired || photoReady) data.append('photo_token', photoToken);
                 res = await UI.postForm('/api/register', data);
@@ -494,7 +507,7 @@
         box.appendChild(el);
     }
     async function checkNim() {
-        if (CFG.student) return;
+        if (CFG.student || NON) return;
         const nim = $('nim').value.trim();
         const current = ++nimCheck;
         nimOk = false;
@@ -517,7 +530,14 @@
         else $('nim').setAttribute('aria-invalid', 'true');
         updateSubmit();
     }
-    if (!CFG.student) {
+    if (NON) {
+        ['nm-name', 'nm-email'].forEach(function (id) {
+            $(id).addEventListener('input', function () {
+                $(id).removeAttribute('aria-invalid');
+                updateSubmit();
+            });
+        });
+    } else if (!CFG.student) {
         $('nim').addEventListener('input', function () {
             $('nim').removeAttribute('aria-invalid');
             checkNim();

@@ -66,7 +66,10 @@ def create_admin_blueprint(
     @bp.route("/admin/students")
     @admin_required
     def students_page():
-        return render_template("admin_students.html")
+        # Peminjam: tab Mahasiswa (with the Daftar NIM) or Non-mahasiswa.
+        return render_template(
+            "admin_students.html", non_tab=request.args.get("tab") == "non"
+        )
 
     @bp.route("/api/admin/tool_types/<int:type_id>/edit", methods=["POST"])
     @admin_required

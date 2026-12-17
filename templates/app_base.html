@@ -27,17 +27,17 @@
 {# Header dropdowns (kiosk, PC): (group, [(label, path)]) #}
 {% set nav_groups = [
     ('Alat', [('Alat di rak', '/admin/monitor'), ('Tambah alat', '/admin/input_tool')]),
-    ('Mahasiswa', [('Mahasiswa', '/admin/students'), ('Daftar mahasiswa', '/admin/register')]),
+    ('Peminjam', [('Peminjam', '/admin/students'), ('Daftar mahasiswa', '/admin/register'), ('Daftar non-mahasiswa', '/admin/register/non')]),
     ('Lainnya', [('Riwayat', '/admin/history'), ('Analitik', '/admin/analytics'), ('Keamanan', '/admin/security'), ('Perekaman UHF', '/admin/uhf-recording')]),
 ] %}
 {# Phone tabs: (label, path, icon, paths that light it up). Lainnya opens a sheet. #}
 {% set phone_tabs = [
     ('Ringkasan', '/admin', 'M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5', ('/admin',)),
     ('Alat', '/admin/monitor', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', ('/admin/monitor', '/admin/input_tool')),
-    ('Mahasiswa', '/admin/students', 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8', ('/admin/students', '/admin/register')),
+    ('Peminjam', '/admin/students', 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8', ('/admin/students', '/admin/register', '/admin/register/non')),
 ] %}
-{% set phone_titles = {'/admin': 'Ringkasan', '/admin/monitor': 'Alat', '/admin/students': 'Mahasiswa',
-    '/admin/register': 'Daftar mahasiswa', '/admin/history': 'Riwayat', '/admin/analytics': 'Analitik', '/admin/security': 'Keamanan',
+{% set phone_titles = {'/admin': 'Ringkasan', '/admin/monitor': 'Alat', '/admin/students': 'Peminjam',
+    '/admin/register': 'Daftar mahasiswa', '/admin/register/non': 'Daftar non-mahasiswa', '/admin/history': 'Riwayat', '/admin/analytics': 'Analitik', '/admin/security': 'Keamanan',
     '/admin/input_tool': 'Tambah alat', '/admin/uhf-recording': 'Perekaman UHF'} %}
 
 {% from "_brand.html" import orbit, credit %}
@@ -70,7 +70,7 @@
 </header>
 <header class="topbar topbar--admin ptop">
     <span class="ptop__left">
-        {% if pushed %}<a class="topbar__back" href="/admin/students"><span aria-hidden="true">‹</span> Mahasiswa</a>
+        {% if pushed %}<a class="topbar__back" href="/admin/students{% if request.path == '/admin/register/non' %}?tab=non{% endif %}">Batal</a>
         {% else %}{{ orbit() }}{% endif %}
     </span>
     <span class="ptop__title">{{ phone_titles.get(request.path) or (crumbs[-1][0] if crumbs else '') }}</span>
