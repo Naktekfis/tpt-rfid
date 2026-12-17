@@ -1,6 +1,6 @@
 {
-  "name": "Admin Lab Fabrikasi TF ITB",
-  "short_name": "Admin Lab",
+  "name": "Orbit Admin — Lab Fabrikasi TF ITB",
+  "short_name": "Orbit",
   "description": "Admin peminjaman alat Lab Fabrikasi Teknik Fisika ITB",
   "lang": "id",
   "start_url": "/admin",

@@ -17,7 +17,7 @@
 <meta name="theme-color" content="#0a464e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Admin Lab">
+<meta name="apple-mobile-web-app-title" content="Orbit">
 {% block page_head %}{% endblock %}
 {% endblock %}
 
@@ -40,11 +40,7 @@
     '/admin/register': 'Daftar mahasiswa', '/admin/history': 'Riwayat', '/admin/security': 'Keamanan',
     '/admin/input_tool': 'Tambah alat', '/admin/uhf-recording': 'Perekaman UHF'} %}
 
-{% macro logos(cls='') -%}
-<img{% if cls %} class="{{ cls }}"{% endif %} src="{{ url_for('static', filename='assets/Logo_ITB_white.png') }}" alt="Institut Teknologi Bandung">
-<span class="kbrand__rule" aria-hidden="true"></span>
-<img{% if cls %} class="{{ cls }}"{% endif %} src="{{ url_for('static', filename='assets/Logo_Teknik_Fisika_white.png') }}" alt="Teknik Fisika ITB">
-{%- endmacro %}
+{% from "_brand.html" import orbit, credit %}
 
 {% block app_class %}{% if pushed %} app--pushed{% endif %}{% endblock %}
 
@@ -53,8 +49,7 @@
 {# Kiosk and PC: one row. Phone: .ptop below; pages.css shows one of the two. #}
 <header class="topbar topbar--admin topbar--kiosk">
     <a class="topbar__brand kbrand" href="{{ url_for('admin_menu') }}">
-        {{ logos('kbrand__logo') }}
-        <span class="kbrand__text"><span>Lab Fabrikasi</span><span>TF ITB</span></span>
+        {{ orbit() }}
     </a>
     <div class="knav__scrim" hidden></div>
     <nav class="knav" aria-label="Menu admin">
@@ -76,7 +71,7 @@
 <header class="topbar topbar--admin ptop">
     <span class="ptop__left">
         {% if pushed %}<a class="topbar__back" href="/admin/students"><span aria-hidden="true">‹</span> Mahasiswa</a>
-        {% else %}<span class="brandbar__logos">{{ logos() }}</span>{% endif %}
+        {% else %}{{ orbit() }}{% endif %}
     </span>
     <span class="ptop__title">{{ phone_titles.get(request.path) or (crumbs[-1][0] if crumbs else '') }}</span>
     <span class="ptop__right">{% block phone_action %}{% endblock %}</span>
@@ -107,10 +102,7 @@
 {% else %}
 <header class="topbar">
     <a class="topbar__brand" href="{{ url_for('kiosk_page') }}">
-        <img src="{{ url_for('static', filename='assets/Logo_Institut_Teknologi_Bandung.png') }}"
-            alt="Institut Teknologi Bandung">
-        <img src="{{ url_for('static', filename='assets/Logo_Teknik_Fisika.jpg') }}" alt="Teknik Fisika ITB">
-        <span>Lab Fabrikasi · Teknik Fisika ITB</span>
+        {{ orbit(light=false) }}
     </a>
     {% if crumbs %}
     <nav class="crumbs" aria-label="Lokasi halaman">
@@ -134,6 +126,7 @@
     <a class="pback no-phone" href="{{ url_for('admin_menu') }}"><span aria-hidden="true">‹</span> Kembali</a>
     {% endif %}
     {% block page %}{% endblock %}
+    {{ credit(dark=false, cls='page__credit') }}
 </div>
 {% endblock %}
 
