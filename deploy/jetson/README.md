@@ -36,4 +36,5 @@ ITB blocks Tailscale, ZeroTier and ngrok; Cloudflare Tunnel passes (ports 443 an
 - Route: tunnel `tpt-jetson`, published application `admin` -> `http://localhost:5000`.
 - Access: Zero Trust application on `admin.labfabrikasi-itb.my.id`, Allow policy `admin-lab` on listed emails, One-time PIN login. Create or change Access before any new route, or the route is public.
 - The app treats a loopback request with `X-Forwarded-For` (cloudflared adds it) as remote: face login stays kiosk-only, logout goes to `/admin/login` (`utils/helpers.is_kiosk_request`).
+- SSH (deploys without the cable): route `ssh.labfabrikasi-itb.my.id` -> `ssh://localhost:22` behind its own Access app (policy `admin-lab`). Laptop `~/.ssh/config` host `tpt-jetson` with `ProxyCommand cloudflared access ssh --hostname %h`; `scripts/deploy_jetson.sh` and `jetson_switch.sh` default to it (`JETSON_HOST=tpt@10.42.0.14` for the cable). First use: `cloudflared access login https://ssh.labfabrikasi-itb.my.id`.
 - Off: `sudo systemctl stop cloudflared` (disable to keep it off after reboot). The Jetson's internet currently comes through the dev laptop (`10.42.0.1`).

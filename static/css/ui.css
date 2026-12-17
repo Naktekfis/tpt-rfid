@@ -532,7 +532,7 @@ a:hover {
 }
 .rowmenu__item:hover,
 .rowmenu__item:focus-visible {
-  background: #f3f6f9;
+  background: #f7f2e4;
   outline: none;
 }
 .rowmenu__label { font-weight: 600; }
@@ -560,7 +560,7 @@ a:hover {
   background: var(--c-dark);
 }
 .lightbox[open] { display: flex; flex-direction: column; }
-.lightbox::backdrop { background: rgba(16, 24, 32, 0.7); }
+.lightbox::backdrop { background: rgba(6, 47, 52, 0.7); }
 .lightbox__bar {
   display: flex;
   align-items: center;
