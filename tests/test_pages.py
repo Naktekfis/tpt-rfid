@@ -100,14 +100,13 @@ def test_admin_cards_redirects_to_registration(admin_client):
     assert resp.headers["Location"].endswith("/admin/register")
 
 
-def test_dashboard_has_cta_instead_of_todo_panel(admin_client):
+def test_home_has_flags_and_no_todo_panel(admin_client):
     admin_client.post("/api/admin/login", json={"pin": TEST_PIN})
     html = admin_client.get("/admin").get_data(as_text=True)
-    assert 'id="todo-cta"' in html
-    assert 'id="todo-list"' not in html and "Perlu tindakan</h2>" not in html
-    # Order: hero, stats, devices; the old Menu list is gone (the header has it).
+    assert 'id="todo-cta"' not in html and 'id="todo-list"' not in html
+    # Order: hero, "tanpa izin" flags, stats, devices; the old Menu list is gone (the header has it).
     assert "menu--dash" not in html
-    order = [html.index(m) for m in ('id="hero-title"', 'class="stats"', 'id="devices-title"')]
+    order = [html.index(m) for m in ('id="hero-title"', 'id="dash-flags"', 'class="stats"', 'id="devices-title"')]
     assert order == sorted(order)
 
 

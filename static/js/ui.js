@@ -130,6 +130,12 @@
         return t.d + ' ' + MONTHS[t.mo - 1] + (short ? '' : ' ' + t.y) + ', ' + t.h + '.' + t.mi;
     }
 
+    // Date for list cells: the full date on station/PC, "18 Des" on the phone (CSS shows .due-l or .due-s).
+    function wibDateEl(value, short) {
+        const full = formatWibDate(value, short);
+        return h('span', null, h('span', { class: 'due-l', text: full }), h('span', { class: 'due-s', text: full.split(',')[0].replace(/ \d{4}$/, '') }));
+    }
+
     const DAYS = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
     const MONTHS_LONG = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus',
         'September', 'Oktober', 'November', 'Desember'];
@@ -378,6 +384,7 @@
         parseWib: parseWib,
         formatWibTime: formatWibTime,
         formatWibDate: formatWibDate,
+        wibDateEl: wibDateEl,
         formatWibDay: formatWibDay,
     };
 })();

@@ -377,15 +377,6 @@
 .kdetail .status--danger { color: var(--c-danger); }
 .kdetail .status--muted { color: var(--c-text-muted); font-weight: 400; }
 
-/* Credit at the foot of the idle side, under the steps. */
-/* One row: label, a rule filling the gap, ITB + TF logos (no divider), name on two lines. */
-.side__credit { flex-wrap: nowrap; margin: calc(-1 * var(--sp-2)) var(--sp-8) var(--sp-6); }
-.side__credit .credit__rule { display: block; flex: 1 1 auto; min-width: var(--sp-4); border-top: 1px solid var(--c-dark-3); }
-.side__credit .credit__logos img:last-child { order: -1; }
-.side__credit .credit__logos img + img { padding-left: 0; border-left: 0; }
-.side__credit .credit__name > span { display: block; }
-.side__credit .credit__name > span:first-child { font-weight: 600; color: var(--c-on-dark); }
-.brandbar__brand .orbit { height: 2.625rem; }
 
 /* ===== Station round 2 (handoff 2026-12-18-layout: login/deltas/kiosk.css + station/deltas/station.css) ===== */
 /* Brand line: logo left at the content inset, clock + date right. */

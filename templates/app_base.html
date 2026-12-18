@@ -14,7 +14,7 @@
 <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
 <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#0a464e">
+<meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Orbit">
@@ -32,11 +32,11 @@
 ] %}
 {# Phone tabs: (label, path, icon, paths that light it up). Lainnya opens a sheet. #}
 {% set phone_tabs = [
-    ('Ringkasan', '/admin', 'M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5', ('/admin',)),
+    ('Home', '/admin', 'M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5', ('/admin',)),
     ('Alat', '/admin/monitor', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', ('/admin/monitor', '/admin/input_tool')),
     ('Peminjam', '/admin/students', 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8', ('/admin/students', '/admin/register', '/admin/register/non')),
 ] %}
-{% set phone_titles = {'/admin': 'Ringkasan', '/admin/monitor': 'Alat', '/admin/students': 'Peminjam',
+{% set phone_titles = {'/admin': 'Home', '/admin/monitor': 'Alat', '/admin/students': 'Peminjam',
     '/admin/register': 'Daftar mahasiswa', '/admin/register/non': 'Daftar non-mahasiswa', '/admin/history': 'Riwayat', '/admin/analytics': 'Analitik', '/admin/security': 'Keamanan',
     '/admin/input_tool': 'Tambah alat', '/admin/uhf-recording': 'Perekaman UHF'} %}
 
@@ -71,9 +71,10 @@
 <header class="topbar topbar--admin ptop">
     <span class="ptop__left">
         {% if pushed %}<a class="topbar__back" href="/admin/students{% if request.path == '/admin/register/non' %}?tab=non{% endif %}">Batal</a>
-        {% else %}{{ orbit() }}{% endif %}
+        {% elif request.path == '/admin/input_tool' %}<a class="topbar__back" href="/admin/monitor"><span aria-hidden="true">‹</span> Kembali</a>
+        {% elif request.path == '/admin' %}{{ orbit(light=false) }}{% endif %}
     </span>
-    <span class="ptop__title">{{ phone_titles.get(request.path) or (crumbs[-1][0] if crumbs else '') }}</span>
+    <span class="ptop__title"><span>{{ phone_titles.get(request.path) or (crumbs[-1][0] if crumbs else '') }}</span><small class="ptop__sub" id="ptop-sub">{% block phone_sub %}{% endblock %}</small></span>
     <span class="ptop__right">{% block phone_action %}{% endblock %}</span>
 </header>
 <nav class="site-nav" aria-label="Menu admin">

@@ -3,14 +3,15 @@
 <img class="orbit{% if cls %} {{ cls }}{% endif %}" src="{{ url_for('static', filename='assets/orbit-light.svg' if light else 'assets/orbit.svg') }}" alt="Orbit" width="246" height="73">
 {%- endmacro %}
 
+{# Row 1: label + hairline to the end. Row 2: ITB | TF logos, then the lab name on two lines, flush left. #}
 {% macro credit(dark=true, cls='') -%}
 <div class="credit{{ ' credit--dark' if dark else '' }}{% if cls %} {{ cls }}{% endif %}">
-    <span class="credit__label">Developed with</span>
-    <span class="credit__rule" aria-hidden="true"></span>
-    <span class="credit__logos">
-        <img src="{{ url_for('static', filename='assets/Logo_Teknik_Fisika_white.png' if dark else 'assets/Logo_Teknik_Fisika_wide.jpg') }}" alt="Teknik Fisika ITB">
-        <img src="{{ url_for('static', filename='assets/Logo_ITB_white.png' if dark else 'assets/Logo_Institut_Teknologi_Bandung.png') }}" alt="Institut Teknologi Bandung">
-    </span>
-    <span class="credit__name"><span>Lab Fabrikasi</span> <span>TF ITB</span></span>
+    <div class="credit__head"><span class="credit__label">Developed with</span><span class="credit__rule" aria-hidden="true"></span></div>
+    <div class="credit__row">
+        <img src="{{ url_for('static', filename='assets/Logo_ITB_white.png' if dark else 'assets/Logo_Institut_Teknologi_Bandung.png') }}" alt="Institut Teknologi Bandung" width="32" height="32">
+        <span class="credit__sep" aria-hidden="true"></span>
+        <img src="{{ url_for('static', filename='assets/Logo_Teknik_Fisika_white.png' if dark else 'assets/Logo_Teknik_Fisika_wide.jpg') }}" alt="Teknik Fisika ITB" width="57" height="32">
+        <span class="credit__name"><strong>Lab Fabrikasi</strong><span>TF ITB</span></span>
+    </div>
 </div>
 {%- endmacro %}

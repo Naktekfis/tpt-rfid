@@ -976,8 +976,16 @@ input[type="date"].input {
   background: linear-gradient(90deg, var(--c-dark) 30%, rgb(10 70 78 / 0.35)), url("../assets/hero_itb.jpg") 55% 40% / cover var(--c-dark);
 }
 /* "N perlu tindakan →": top-right of the hero, only while something is open. */
-.dash-hero__cta { position: absolute; top: var(--sp-6); right: var(--sp-8); }
-.dash-hero__cta[hidden] { display: none; }
+/* Home: one compact item per unit taken without permission, no close button. */
+.dash-flags:empty { display: none; }
+.dash-flags { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0 0 var(--sp-6); }
+.dash-flag { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-5); border: var(--hairline); border-left: 3px solid var(--c-danger); color: var(--c-ink); text-decoration: none; }
+.dash-flag:hover { background: var(--c-fill); color: var(--c-ink); text-decoration: none; }
+.dash-flag .unit-mark { flex: none; width: 0.875rem; height: 0.875rem; }
+.dash-flag__text { display: flex; flex-direction: column; min-width: 0; }
+.dash-flag__text strong { font-weight: 600; }
+.dash-flag__text .sub { font-size: var(--fs-sm); color: var(--c-text-muted); }
+.dash-flag__go { flex: none; margin-left: auto; font-weight: 600; white-space: nowrap; }
 .hero { font-size: var(--fs-3xl); font-weight: 700; line-height: var(--lh-tight); }
 .hero-sub { font-size: var(--fs-lg); line-height: 1.35; color: var(--c-on-dark-muted); }
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-4); margin-bottom: var(--sp-8); }
@@ -1010,17 +1018,15 @@ input[type="date"].input {
 .marker { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); }
 .marker__text { color: var(--c-danger); font-weight: 600; }
 .marker-row { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); padding: var(--sp-3) 0; }
-.marker__clip { flex: none; }
+.marker__clip { flex: none; font-size: var(--fs-sm); font-weight: 600; color: var(--c-ink); text-decoration: underline; text-underline-offset: 3px; }
+#loans-body .marker__text { color: var(--c-text-muted); font-size: var(--fs-sm); font-weight: 400; }
+#loans-body tr.row--taken > td:first-child { box-shadow: inset 3px 0 0 var(--c-danger); padding-left: var(--sp-4); }
+/* Alat dates: "18 Des, 14.20" on station/PC, "18 Des" on the phone; the marker copy under the name is phone-only. */
+.due-s, .taken-m { display: none; }
 
 /* ---------- Login ---------- */
 
-.page.login { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0; }
-.login__hero { display: flex; flex-direction: column; min-height: 0; background: var(--c-dark); color: var(--c-on-dark); }
-.login__hero > .brandbar__brand { padding: var(--sp-6) var(--sp-8); }
-.login__photo { flex: 1; min-height: 0; margin: 0 var(--sp-8); background: url("../assets/hero_itb.jpg") 55% 40% / cover var(--c-dark-2); }
-.login__hero-text { display: flex; flex-direction: column; gap: 0.375rem; padding: var(--sp-7) var(--sp-8) var(--sp-8); }
-.login__panel { width: 100%; max-width: 26rem; margin: auto; padding: var(--sp-10) var(--sp-5); }
-.login__brand { display: none; }
+/* Login: see the "Login (2026-12-18)" block at the end of this file. */
 .login .face-login { max-width: none; }
 
 /* ---------- 601-1100px ---------- */
@@ -1082,21 +1088,8 @@ input[type="date"].input {
   .tab__icon { display: block; }
 
   .page--admin, .page { padding: var(--sp-4) max(var(--sp-4), env(safe-area-inset-right, 0px)) var(--sp-6) max(var(--sp-4), env(safe-area-inset-left, 0px)); }
-  .page.login { display: block; padding: 0; }
-  /* Phone: the PC photo panel becomes a photo banner over the form (as the dashboard hero). */
-  /* Short banner: PIN and Masuk must stay above the keyboard that autofocus opens. */
-  .login__hero { min-height: 0; justify-content: space-between; background: linear-gradient(rgb(10 70 78 / 0.35), rgb(10 70 78 / 0.9)), url("../assets/hero_itb.jpg") 55% 40% / cover var(--c-dark); }
-  .login__hero > .brandbar__brand { padding: max(var(--sp-4), env(safe-area-inset-top, 0px)) var(--sp-5) var(--sp-4); }
-  .login__photo, .login__hero-text .eyebrow, .login__hero-text .hero-sub { display: none; }
-  .login__hero-text { padding: var(--sp-5) var(--sp-5) var(--sp-6); }
-  .login__hero-text .hero { font-size: var(--fs-2xl); line-height: 1.15; }
-  .login__panel { padding: var(--sp-6) var(--sp-5) var(--sp-8); }
-  .login__brand { display: none; }
-  .login .form__actions { flex-wrap: wrap; }
-  .login .form__actions .btn, .login #face-start { flex: 1 1 100%; width: 100%; min-height: 48px; }
   .dash-hero { min-height: 8.5rem; padding: var(--sp-5); background: linear-gradient(rgb(10 70 78 / 0.7), rgb(10 70 78 / 0.7)), url("../assets/hero_itb.jpg") 55% 40% / cover var(--c-dark); }
   .dash-hero .hero { font-size: var(--fs-2xl); }
-  .dash-hero__cta { top: var(--sp-4); right: var(--sp-4); }
 
   /* Forms: one column, full-width fields. */
   .toolbar .input, .form .input { width: 100%; }
@@ -1384,11 +1377,6 @@ input[type="date"].input {
 .roster__note { margin: 0 0 var(--sp-2); }
 .roster__sample + .roster__note { margin: var(--sp-2) 0 0; }
 
-/* Kiosk login (canvas KioskLogin): back top-left on the dark side, panel from the top so the PIN pad fits 800 px. */
-.login__top { display: flex; align-items: center; gap: var(--sp-5); padding: var(--sp-4) var(--sp-8); }
-.login__top .brandbar__brand { padding: 0; }
-.login--kiosk .login__panel { margin: var(--sp-10) auto 0; }
-.login__panel .keypad-pop { width: 100%; }
 .keypad .btn--ok { font-size: var(--fs-lg); }
 
 /* Back above the page title: plain text, not a box (2026-11-30). */
@@ -1411,20 +1399,14 @@ input[type="date"].input {
 /* Kiosk face login (canvas KioskLogin, mode face): camera fills the dark hero, the panel keeps only the instructions. */
 .login__cam { display: none; }
 .login--kiosk.is-face .login__cam { display: flex; flex: 1; min-height: 0; margin: 0 var(--sp-8) var(--sp-8); }
-.login--kiosk.is-face .login__photo, .login--kiosk.is-face .login__hero-text,
-.login--kiosk.is-face .login-form, .login--kiosk.is-face .face-login .menu-label { display: none; }
+.login--kiosk.is-face .login__photo, .login--kiosk.is-face .login__line, .login--kiosk.is-face .login__credit,
+.login--kiosk.is-face .login__head p, .login--kiosk.is-face .login-form { display: none; }
 .login--kiosk .face-login__instruction { font-size: var(--fs-3xl); }
 /* Number pads: instant pressed state on touch, no double-tap zoom wait. */
 .keypad .btn { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .keypad .btn--secondary:active { background: var(--c-fill); }
 .keypad .btn--primary:active { filter: brightness(0.85); }
 
-/* Orbit in the bars; credit at the foot of every app page and under the login hero text. */
-.topbar__brand .orbit { height: 2.25rem; } /* ~half the bar height, matches the menu text */
-.page__credit { margin: var(--sp-12) 0 var(--sp-8); padding-top: var(--sp-5); border-top: var(--hairline); }
-.login__credit { margin-top: var(--sp-6); }
-.login__brand .orbit { height: 2rem; }
-.login__top .orbit { height: 3.25rem; margin: -0.375rem 0; }
 
 /* ---------- Analitik (/admin/analytics): .an-d = station/PC markup, .an-m = phone markup ---------- */
 .an-m { display: none; }
@@ -1545,4 +1527,65 @@ input[type="date"].input {
   .m-key strong { color: var(--c-ink); font-weight: 600; }
   .m-report { padding-bottom: 24px; }
   .m-report__btn { width: 100%; min-height: 48px; }
+}
+
+/* ---------- Login (2026-12-18): PC, phone and station ---------- */
+/* Login, all three: dark hero left (logo, photo, line, credit), form right. Phone: photo banner on top, form, credit. */
+.page.login { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); min-height: 100vh; min-height: 100dvh; padding: 0; }
+.login__hero { display: flex; flex-direction: column; gap: var(--sp-6); min-height: 0; padding: var(--sp-8); background: var(--c-dark); color: var(--c-on-dark); }
+.login__top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); padding: 0; }
+.login__top .brandbar__brand { padding: 0; }
+.login__top .orbit { margin: 0; }
+.login__clock { font-size: 1.25rem; font-weight: 700; }
+.login__photo { flex: 1; min-height: 8rem; margin: 0; background: url("../assets/hero_itb.jpg") 55% 40% / cover var(--c-dark-2); }
+.login__line { display: flex; flex-direction: column; gap: var(--sp-2); }
+.login__line .hero { font-size: var(--fs-3xl); line-height: 1.1; text-wrap: balance; }
+.login__line .hero-sub { font-size: var(--fs-lg); line-height: 1.4; color: var(--c-on-dark-muted); text-wrap: pretty; }
+.login__panel { width: 100%; max-width: 26rem; margin: auto; padding: var(--sp-10) var(--sp-8); }
+.login__head { display: flex; flex-direction: column; gap: var(--sp-2); margin-bottom: var(--sp-8); }
+.login__head h1 { font-size: var(--fs-3xl); line-height: 1.05; }
+.login__head p { color: var(--c-text-muted); text-wrap: pretty; }
+.login-form { display: flex; flex-direction: column; gap: var(--sp-3); max-width: none; }
+.login-form .keypad-anchor { width: 100%; }
+.login-form .field__label { font-weight: 600; }
+.login-form .form-error { min-height: 1.4em; margin: 0; color: var(--c-danger); font-weight: 600; }
+.login-form .btn--primary { width: 100%; min-height: 3.25rem; }
+.login__brand { display: none; }
+
+/* Station (on_kiosk): same panel as PC, centred; face only. PIN pad only after 3 failed face tries. */
+.login--kiosk .login__panel { max-width: 26rem; margin: auto; padding: var(--sp-8); }
+.login--kiosk .pback { margin: 0 0 var(--sp-3); }
+.login--kiosk .login__head { margin-bottom: var(--sp-6); }
+.face-btn { width: 100%; min-height: 3.5rem; gap: var(--sp-3); justify-content: center; }
+.face-btn svg { flex: none; width: 1.5rem; height: 1.5rem; fill: none; stroke: var(--c-accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.login--kiosk .form-error { min-height: 1.4em; margin: var(--sp-3) 0 0; color: var(--c-danger); font-weight: 600; }
+.face-fail { margin: calc(-1 * var(--sp-3)) 0 var(--sp-5); padding: var(--sp-3) var(--sp-4); background: rgb(238 178 58 / 0.2); border-left: 4px solid var(--c-accent); color: var(--c-ink); }
+.face-fail strong { display: block; font-weight: 700; }
+.login--kiosk.is-typing .login__head { margin-bottom: var(--sp-5); }
+.login--kiosk .pin__cell { height: 4rem; }
+.login--kiosk .keypad-pop { position: static; width: 100%; margin-top: var(--sp-3); padding: 0; border: 0; }
+.login--kiosk .keypad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
+.login--kiosk .keypad .btn { min-height: 4rem; height: 4rem; justify-content: center; }
+.login--kiosk .keypad .btn--fn { font-size: var(--fs-lg); }
+
+/* Admin page foot: the credit draws its own rule, so no border; clear of the phone tab bar. */
+.page__credit { margin: var(--sp-12) 0 var(--sp-8); padding-top: 0; border-top: 0; }
+
+.login__foot { display: none; }
+
+@media (max-width: 600px) {
+  .login__top .orbit { height: 1.5rem; }
+  .page.login { display: flex; flex-direction: column; grid-template-columns: none; }
+  .login__hero { flex: 1 1 auto; gap: 0; min-height: 13rem; justify-content: space-between;
+    padding: max(var(--sp-4), env(safe-area-inset-top, 0px)) max(var(--sp-5), env(safe-area-inset-right, 0px)) var(--sp-6) max(var(--sp-5), env(safe-area-inset-left, 0px));
+    background: linear-gradient(rgb(10 70 78 / 0.25), rgb(10 70 78 / 0.92)), url("../assets/hero_itb.jpg") 55% 40% / cover var(--c-dark); }
+  .login__photo, .login__hero .login__credit, .login__clock { display: none; }
+  .login__line .hero { font-size: 1.625rem; }
+  .login__line .hero-sub { font-size: var(--fs-md); color: var(--c-on-dark-soft); }
+  .login__panel { flex: none; max-width: none; margin: 0; padding: var(--sp-6) max(var(--sp-5), env(safe-area-inset-right, 0px)) var(--sp-4) max(var(--sp-5), env(safe-area-inset-left, 0px)); }
+  .login__head { margin-bottom: var(--sp-5); }
+  .login__head h1 { font-size: var(--fs-2xl); }
+  .login-form .btn--primary { min-height: 3.25rem; }
+  .login__foot { display: block; padding: var(--sp-4) max(var(--sp-5), env(safe-area-inset-right, 0px)) max(var(--sp-5), env(safe-area-inset-bottom, 0px)) max(var(--sp-5), env(safe-area-inset-left, 0px)); }
+  .page__credit { margin: var(--sp-10) 0 calc(var(--sp-6) + env(safe-area-inset-bottom, 0px)); }
 }

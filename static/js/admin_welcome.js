@@ -1,8 +1,7 @@
 /*
- * /admin dashboard: today's date, a "N perlu tindakan" button in the hero
- * (tools taken without permission + overdue loans), three counters, the
- * "Diambil tanpa izin" markers with their clip, the open loans (late first,
- * at most 5) and device state. Polls every 10 s.
+ * /admin (Home): today's date, one compact item per "Diambil tanpa izin"
+ * marker with its clip, three counters (dipinjam, terlambat, di rak), the
+ * open loans (late first, at most 5) and device state. Polls every 10 s.
  */
 (function (root) {
     'use strict';
@@ -55,27 +54,25 @@
     function renderAlerts(markers, tools) {
         const borrowed = tools.filter(function (t) { return t.status === 'borrowed'; });
         const overdue = borrowed.filter(function (t) { return t.is_overdue; });
-        setStat('stat-markers', markers.length);
+        const onRack = tools.filter(function (t) { return t.status === 'available' && t.presence === 'present'; });
         setStat('stat-borrowed', borrowed.length);
         setStat('stat-overdue', overdue.length);
-
-        const total = markers.length + overdue.length;
-        $('todo-cta').hidden = total === 0;
-        $('todo-cta').textContent = total + ' perlu tindakan →';
+        $('stat-rack').textContent = onRack.length + ' / ' + tools.length;
         renderMarkers(markers);
         renderLoans(borrowed);
     }
 
     // Passive: a marker clears by itself when the tool is read on the rack.
     function renderMarkers(markers) {
-        const list = $('dash-markers');
-        list.textContent = '';
-        $('dash-markers-section').hidden = markers.length === 0;
+        const box = $('dash-flags');
+        box.textContent = '';
         markers.forEach(function (m) {
-            list.append(UI.h('li', null, UI.h('span', { class: 'marker-row' },
-                UI.h('span', null, UI.h('strong', { text: m.name }),
-                    UI.h('span', { class: 'sub marker__text', text: 'Diambil tanpa izin · ' + m.since })),
-                m.clip_url ? UI.h('a', { class: 'marker__clip', href: m.clip_url, text: 'Lihat klip' }) : null)));
+            box.append(UI.h('a', { class: 'dash-flag', href: m.clip_url || '/admin/monitor' },
+                UI.h('span', { class: 'unit-mark unit-mark--missing', 'aria-hidden': 'true' }),
+                UI.h('span', { class: 'dash-flag__text' },
+                    UI.h('span', null, UI.h('strong', { text: m.name }), ' diambil tanpa izin'),
+                    UI.h('span', { class: 'sub', text: 'sejak ' + m.since + ' · hilang sendiri saat kembali ke rak' })),
+                UI.h('span', { class: 'dash-flag__go', text: m.clip_url ? 'Lihat klip ›' : 'Lihat alat ›' })));
         });
     }
 
@@ -118,7 +115,7 @@
             renderDevices(results[2], results[3]);
             UI.loadNotice('dash-error', '');
         } catch (e) {
-            UI.loadNotice('dash-error', 'Data ringkasan belum dapat dimuat.', refresh);
+            UI.loadNotice('dash-error', 'Data Home belum dapat dimuat.', refresh);
         }
     }
 
