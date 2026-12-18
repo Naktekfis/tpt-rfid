@@ -1,8 +1,9 @@
 /*
- * /admin/monitor: open alarms (acknowledge), unverified returns (verify),
- * tools and loans (search, filters, and a "Kelola" menu per row: warning
- * email, edit unit, edit type, delete unit). Alarms and returns
- * poll alerts every 500 ms, tools every second and types every minute/after edits.
+ * /admin/monitor: tools and loans (search, filters, and a "Kelola" menu per
+ * row: warning email, edit unit, edit type, delete unit). A tool taken
+ * without a session shows a passive "Diambil tanpa izin" label with its clip;
+ * it clears when the tool is read on the rack again. Markers poll every 5 s,
+ * tools every second and types every minute/after edits.
  * With several UHF readers the status cell shows each reader's read rate.
  */
 (function () {
@@ -12,7 +13,7 @@
     const B = window.Board;
     const h = UI.h;
     const CFG = window.ADMIN_MONITOR_CONFIG || {};
-    const STATE_MS = 500;
+    const MARKERS_MS = 5000;
     const LIST_MS = 1000;
     const TYPES_MS = 60000;
     const DAY = 24 * 3600 * 1000;
@@ -26,10 +27,11 @@
     let readers = null; // {epc: [per reader {rate, age_s} or null]} with several readers
     let types = [];
     let editing = null;
-    let lastStateKey = '';
+    let markers = {}; // tool_id -> {since, clip_url}
+    let markersKey = '';
     let toolsLoaded = false;
     let listsLoading = false;
-    let stateLoading = false;
+    let markersLoading = false;
     let typesLoading = false;
     let lastToolsKey = '';
 
@@ -95,72 +97,29 @@
             h('div', null, h('span', { text: name || '-' }), nim ? h('span', { class: 'sub', text: nim }) : null));
     }
 
-    // ---------- Alarms + unverified returns ----------
+    // ---------- "Diambil tanpa izin" markers ----------
 
-    function renderAlarms(alarms) {
-        const body = $('alarms-body');
-        body.textContent = '';
-        $('alarms-count').textContent = alarms.length + ' alat';
-        $('alarms-head').classList.toggle('section-head--danger', alarms.length > 0);
-        if (!alarms.length) {
-            emptyRow(body, 3, 'Tidak ada alarm terbuka.');
-            return;
-        }
-        alarms.forEach(function (a) {
-            const btn = h('button', { type: 'button', class: 'btn btn--danger btn--sm', text: 'Matikan alarm' });
-            btn.addEventListener('click', async function () {
-                if (await act(btn, '/api/alarms/' + a.alarm_id + '/ack', undefined, 'Alarm ' + (a.tool_name || '') + ' dimatikan.')) refreshState();
-            });
-            body.appendChild(h('tr', null,
-                h('td', null, h('strong', { text: a.tool_name || 'Alat #' + a.tool_id })),
-                h('td', { class: 'num', text: UI.formatWibDate(a.started_at) }),
-                h('td', { class: 'actions' }, btn)));
-        });
-    }
-
-    function renderUnverified(rows) {
-        const body = $('unverified-body');
-        body.textContent = '';
-        $('unverified-count').textContent = rows.length + ' alat';
-        if (!rows.length) {
-            emptyRow(body, 4, 'Semua pengembalian sudah diverifikasi.');
-            return;
-        }
-        rows.forEach(function (r) {
-            const btn = h('button', { type: 'button', class: 'btn btn--secondary btn--sm', text: 'Verifikasi' });
-            btn.addEventListener('click', async function () {
-                if (await act(btn, '/api/admin/transactions/' + r.transaction_id + '/verify_return', undefined,
-                    r.tool_name + ' diverifikasi.')) refreshState();
-            });
-            body.appendChild(h('tr', null,
-                h('td', null, h('strong', { text: r.tool_name })),
-                h('td', { text: r.borrower_name || '-' }),
-                h('td', { class: 'num', text: UI.formatWibDate(r.return_time) }),
-                h('td', { class: 'actions' }, btn)));
-        });
-    }
-
-    async function refreshState() {
-        if (stateLoading) return;
-        stateLoading = true;
+    async function loadMarkers() {
+        if (markersLoading) return;
+        markersLoading = true;
         try {
-            const s = await UI.fetchJSON('/api/admin/kiosk/alerts');
-            if (!s.success) throw new Error('State unavailable');
-            UI.loadNotice('state-error', '');
-            const key = JSON.stringify([s.alarms, s.unverified_returns]);
-            if (key !== lastStateKey) {
-                lastStateKey = key;
-                renderAlarms(s.alarms || []);
-                renderUnverified(s.unverified_returns || []);
-            }
+            const res = await UI.fetchJSON('/api/admin/markers');
+            if (!res.success) return;
+            const key = JSON.stringify(res.markers || []);
+            if (key === markersKey) return;
+            markersKey = key;
+            markers = {};
+            (res.markers || []).forEach(function (m) { markers[m.tool_id] = m; });
+            if (toolsLoaded) renderTools();
         } catch (e) {
-            UI.loadNotice('state-error', 'Alarm dan pengembalian belum dapat diperbarui. Data terakhir tetap ditampilkan; mencoba kembali otomatis.', refreshState);
-            if (!lastStateKey) {
-                ['alarms-body', 'unverified-body'].forEach(function (id) {
-                    $(id).querySelector('.empty').textContent = 'Data belum tersedia. Periksa pesan di atas.';
-                });
-            }
-        } finally { stateLoading = false; }
+            // Keep the last markers; the tool list reports connection problems.
+        } finally { markersLoading = false; }
+    }
+
+    function markerLabel(m) {
+        return h('span', { class: 'marker' },
+            h('span', { class: 'marker__text', text: 'Diambil tanpa izin · ' + m.since }),
+            m.clip_url ? h('a', { class: 'marker__clip', href: m.clip_url, text: 'Lihat klip' }) : null);
     }
 
     // ---------- Tools and loans ----------
@@ -210,7 +169,7 @@
         const range = $('loan-date').value;
         // Inventory timestamps change every scan, without changing anything shown.
         // Include fields used by button closures as well as visible/filter fields.
-        const key = JSON.stringify([q, status, range, range ? Math.floor(nowWib() / DAY) : null, !!readers,
+        const key = JSON.stringify([q, status, range, range ? Math.floor(nowWib() / DAY) : null, !!readers, markersKey,
             tools.map(function (t) {
                 return [t.tool_id, t.type_id, t.name, t.category, t.rfid_uid,
                     t.status, t.presence, t.is_overdue, t.borrower_name, t.borrower_nim,
@@ -257,7 +216,8 @@
                 h('td', null, borrowed ? personCell(t.borrower_name, t.borrower_nim, t.borrower_photo_url) : h('span', { class: 'muted', text: '-' })),
                 h('td', { class: 'num', text: borrowed ? UI.formatWibDate(t.borrow_time_wib, true) : '' }),
                 h('td', { class: 'num' + (t.is_overdue ? ' status status--warn' : ''), text: borrowed ? UI.formatWibDate(t.due_at, true) : '' }),
-                h('td', null, toolStatus(t), readers && t.rfid_uid ? h('span', {
+                h('td', null, toolStatus(t), markers[t.tool_id] ? markerLabel(markers[t.tool_id]) : null,
+                    readers && t.rfid_uid ? h('span', {
                     class: 'sub num', 'data-reader-epc': t.rfid_uid,
                     title: 'Persentase putaran baca 10 detik terakhir per pembaca',
                 }) : null),
@@ -277,7 +237,6 @@
         if (await act(button, '/api/admin/tool_units/' + t.tool_id + '/delete', {}, t.name + ' dihapus.')) {
             loadLists();
             loadTypes();
-            refreshState();
         }
     }
 
@@ -326,7 +285,6 @@
             $('edit-tool').close();
             loadLists();
             loadTypes();
-            refreshState();
         }
     });
 
@@ -375,10 +333,10 @@
     $('loan-status').addEventListener('change', renderTools);
     $('loan-date').addEventListener('change', renderTools);
 
-    refreshState();
+    loadMarkers();
     loadLists();
     loadTypes();
-    setInterval(refreshState, STATE_MS);
+    setInterval(loadMarkers, MARKERS_MS);
     setInterval(loadLists, LIST_MS);
     setInterval(loadTypes, TYPES_MS);
 })();

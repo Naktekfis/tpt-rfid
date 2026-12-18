@@ -1,7 +1,8 @@
 /*
  * /admin dashboard: today's date, a "N perlu tindakan" button in the hero
- * (alarms + unverified returns + overdue loans), four counters, the open
- * loans (late first, at most 5) and device state. Polls every 10 s.
+ * (tools taken without permission + overdue loans), three counters, the
+ * "Diambil tanpa izin" markers with their clip, the open loans (late first,
+ * at most 5) and device state. Polls every 10 s.
  */
 (function (root) {
     'use strict';
@@ -51,20 +52,31 @@
         $(id).parentNode.classList.toggle('stat--on', n > 0);
     }
 
-    function renderAlerts(alerts, tools) {
-        const alarms = alerts.alarms || [];
-        const returns = alerts.unverified_returns || [];
+    function renderAlerts(markers, tools) {
         const borrowed = tools.filter(function (t) { return t.status === 'borrowed'; });
         const overdue = borrowed.filter(function (t) { return t.is_overdue; });
-        setStat('stat-alarms', alarms.length);
-        setStat('stat-unverified', returns.length);
+        setStat('stat-markers', markers.length);
         setStat('stat-borrowed', borrowed.length);
         setStat('stat-overdue', overdue.length);
 
-        const total = alarms.length + returns.length + overdue.length;
+        const total = markers.length + overdue.length;
         $('todo-cta').hidden = total === 0;
         $('todo-cta').textContent = total + ' perlu tindakan →';
+        renderMarkers(markers);
         renderLoans(borrowed);
+    }
+
+    // Passive: a marker clears by itself when the tool is read on the rack.
+    function renderMarkers(markers) {
+        const list = $('dash-markers');
+        list.textContent = '';
+        $('dash-markers-section').hidden = markers.length === 0;
+        markers.forEach(function (m) {
+            list.append(UI.h('li', null, UI.h('span', { class: 'marker-row' },
+                UI.h('span', null, UI.h('strong', { text: m.name }),
+                    UI.h('span', { class: 'sub marker__text', text: 'Diambil tanpa izin · ' + m.since })),
+                m.clip_url ? UI.h('a', { class: 'marker__clip', href: m.clip_url, text: 'Lihat klip' }) : null)));
+        });
     }
 
     const MAX_LOANS = 5;
@@ -98,11 +110,11 @@
     async function refresh() {
         try {
             const results = await Promise.all([
-                get('/api/admin/kiosk/alerts'), get('/api/admin/tools_status'),
+                get('/api/admin/markers'), get('/api/admin/tools_status'),
                 get('/api/devices/status'), get('/api/admin/security'),
             ]);
             if (results.indexOf(null) !== -1) return;
-            renderAlerts(results[0], results[1].tools || []);
+            renderAlerts(results[0].markers || [], results[1].tools || []);
             renderDevices(results[2], results[3]);
             UI.loadNotice('dash-error', '');
         } catch (e) {

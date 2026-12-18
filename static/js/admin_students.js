@@ -148,6 +148,8 @@
             if (student.has_nfc && student.nfc_profile_complete) items.push({ label: 'Reset sidik kartu',
                 desc: 'Kiosk menyimpan ulang chip kartu pada tempelan berikutnya',
                 onSelect: function () { resetProfile(student, menu); } });
+            items.push({ label: 'Hubungkan HP', desc: 'Passkey HP lama (jika ada) diganti',
+                onSelect: function () { linkPhone(student); } });
             if (student.email) loans.forEach(function (loan) {
                 items.push({ label: 'Kirim pengingat', desc: loan.name + ' · ke ' + student.email,
                     onSelect: function () { remind(student, loan, menu); } });
@@ -162,6 +164,23 @@
                 cardCell(student),
                 details, actions));
         });
+    }
+
+    // shortcut: QR shown in the photo lightbox; session B replaces this with the R2StTautkanHP dialog.
+    async function linkPhone(student) {
+        const r = await UI.postJSON('/api/admin/phone-link/start', { student_id: student.student_id });
+        if (!r.qr) { UI.toast(r.error || 'Gagal membuat QR.', 'danger'); return; }
+        UI.lightbox(r.qr, 'Minta ' + student.name + ' men-scan QR ini dengan HP-nya');
+        const box = document.querySelector('dialog.lightbox');
+        const poll = setInterval(async function () {
+            if (!box.open) { clearInterval(poll); return; }
+            const st = await UI.fetchJSON('/api/admin/phone-link/' + encodeURIComponent(r.token) + '/status');
+            if (st.status === 'pending') return;
+            clearInterval(poll);
+            box.close();
+            UI.toast(st.status === 'done' ? 'HP ' + student.name + ' terhubung.' : 'QR kedaluwarsa, coba lagi.',
+                st.status === 'done' ? 'ok' : 'danger');
+        }, 2000);
     }
 
     async function load() {

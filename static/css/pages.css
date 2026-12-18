@@ -980,7 +980,7 @@ input[type="date"].input {
 .dash-hero__cta[hidden] { display: none; }
 .hero { font-size: var(--fs-3xl); font-weight: 700; line-height: var(--lh-tight); }
 .hero-sub { font-size: var(--fs-lg); line-height: 1.35; color: var(--c-on-dark-muted); }
-.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-4); margin-bottom: var(--sp-8); }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-4); margin-bottom: var(--sp-8); }
 .stat {
   display: flex;
   flex-direction: column;
@@ -1006,6 +1006,11 @@ input[type="date"].input {
 .dash-loans__due { flex: none; margin-left: auto; color: var(--c-text-muted); text-align: right; }
 .dash-loans__due--late { color: var(--c-warn); font-weight: 600; }
 .dash-loans__empty { padding: var(--sp-3) 0; color: var(--c-text-muted); }
+/* "Diambil tanpa izin": passive marker on Alat and Home; clears on a rack read. */
+.marker { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); }
+.marker__text { color: var(--c-danger); font-weight: 600; }
+.marker-row { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); padding: var(--sp-3) 0; }
+.marker__clip { flex: none; }
 
 /* ---------- Login ---------- */
 

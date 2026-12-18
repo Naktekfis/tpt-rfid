@@ -172,7 +172,11 @@ def test_session_borrow_on_left(env, kiosk, clock, alice, database):
     assert st["can_cancel"] is False
 
 
-def test_session_return_own_and_others(env, kiosk, clock, alice, bob, database):
+def test_rack_read_closes_any_loan_in_a_session(
+    env, kiosk, clock, alice, bob, database
+):
+    """Borrow-only station: a tool back on the rack closes its loan, whoever
+    is logged in; the session neither records nor extends on it."""
     service, _ = env
     mine = make_tool(database, "T1")
     theirs = make_tool(database, "T2")
@@ -190,13 +194,11 @@ def test_session_return_own_and_others(env, kiosk, clock, alice, bob, database):
         alice["student_id"]
     )
     assert rows["T2"].status == "returned" and rows["T2"].returned_by_id == int(
-        alice["student_id"]
+        bob["student_id"]
     )
-    assert rows["T2"].student_id == int(bob["student_id"])
-    assert rows["T2"].return_verified is True
     assert Tool.query.filter_by(status="available").count() == 2
-    ret = kiosk.state_dict()["returned"]
-    assert [r["own"] for r in ret] == [True, False]
+    st = kiosk.state_dict()
+    assert "returned" not in st and st["can_cancel"] is True
 
 
 def test_extension_and_cap(env, kiosk, clock, alice, database):
@@ -268,7 +270,7 @@ def test_no_session_left_raises_alarm(env, kiosk, clock, database):
     assert len(service.open_alarms()) == 1 and reader.beeps == 1
 
 
-def test_no_session_back_of_borrowed_is_unverified_return(env, clock, alice, database):
+def test_no_session_back_of_borrowed_closes_the_loan(env, clock, alice, database):
     service, reader = env
     t = make_tool(database, "T1")
     service.on_round(["T1"])
@@ -278,35 +280,10 @@ def test_no_session_back_of_borrowed_is_unverified_return(env, clock, alice, dat
     clock.t += 200  # past RETURN_HOLD_WINDOW
     tool_back(service, clock, "T1")
     txn = Transaction.query.one()
-    assert txn.status == "returned" and txn.return_verified is False
-    assert txn.returned_by_id is None
+    assert txn.status == "returned" and txn.return_verified is True
+    assert txn.returned_by_id == int(alice["student_id"])
     assert db.session.get(Tool, int(t["tool_id"])).status == "available"
     assert service.open_alarms() == [] and reader.beeps == 0
-    assert [u["tool_id"] for u in database.get_unverified_returns()] == [t["tool_id"]]
-
-
-def test_session_start_verifies_own_unverified_returns(
-    env, kiosk, clock, alice, bob, database
-):
-    service, _ = env
-    a = make_tool(database, "T1")
-    b = make_tool(database, "T2")
-    service.on_round(["T1", "T2"])
-    database.borrow_tool_atomic(alice["student_id"], a["tool_id"])
-    database.borrow_tool_atomic(bob["student_id"], b["tool_id"])
-    clock.t += 6
-    service.on_round([])
-    clock.t += 200  # past RETURN_HOLD_WINDOW
-    service.on_round(["T1", "T2"])
-    service.on_round(["T1", "T2"])
-    assert len(database.get_unverified_returns()) == 2
-    start_session(kiosk, clock, alice)
-    left = database.get_unverified_returns()
-    assert [u["tool_id"] for u in left] == [b["tool_id"]]
-    own = Transaction.query.filter_by(tool_id=int(a["tool_id"])).one()
-    assert own.return_verified is True and own.returned_by_id == int(
-        alice["student_id"]
-    )
 
 
 # ---- alarm grace ----
@@ -378,7 +355,8 @@ def test_state_shape(client, app_kiosk, database):
     make_tool(database, "T1")
     data = client.get("/api/kiosk/state").get_json()
     assert data["success"] is True and data["state"] == "idle"
-    assert set(data) >= {"board", "alarms", "unverified_returns", "student", "reason"}
+    assert set(data) >= {"board", "alarms", "student", "reason"}
+    assert "unverified_returns" not in data
     unit = data["board"][0]["units"][0]
     assert set(unit) >= {
         "tool_id",
@@ -421,18 +399,21 @@ def test_cancel_conflict_after_tool_event(client, app_kiosk, alice, database):
     assert client.post("/api/kiosk/cancel").status_code == 409
 
 
-def test_verify_return_requires_admin(client, database, alice):
+def test_markers_are_admin_only_and_passive(client, database):
+    """An open alarm is the "Diambil tanpa izin" marker; there is no ack."""
     t = make_tool(database, "T1")
-    database.borrow_tool_atomic(alice["student_id"], t["tool_id"])
-    database.close_borrow(int(t["tool_id"]), None, False)
-    txn = Transaction.query.one()
-    url = f"/api/admin/transactions/{txn.id}/verify_return"
-    assert client.post(url, headers={"Accept": "application/json"}).status_code == 401
-    assert Transaction.query.one().return_verified is False
+    database.create_alarm(int(t["tool_id"]))
+    url = "/api/admin/markers"
+    assert client.get(url, headers={"Accept": "application/json"}).status_code == 401
     assert client.post("/api/admin/login", json={"pin": TEST_PIN}).status_code == 200
-    assert client.post(url).get_json() == {"success": True}
-    assert Transaction.query.one().return_verified is True
-    assert client.post(url).status_code == 404
+    markers = client.get(url).get_json()["markers"]
+    assert len(markers) == 1
+    m = markers[0]
+    assert set(m) == {"tool_id", "tag", "name", "since", "clip_url"}
+    assert m["tool_id"] == t["tool_id"] and m["tag"] == "T1" and m["clip_url"] is None
+    assert client.post("/api/alarms/1/ack").status_code != 200  # no ack route
+    database.close_alarms_for_tool(int(t["tool_id"]), "returned")
+    assert client.get(url).get_json()["markers"] == []
 
 
 def test_exit_desktop_only_from_kiosk_screen(client, monkeypatch):

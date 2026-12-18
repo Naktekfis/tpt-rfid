@@ -77,6 +77,12 @@
         return new Date(value).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' });
     }
     function alarmDate(value) { return value ? UI.formatWibDate(value) : '—'; }
+    // A "Diambil tanpa izin" marker is passive: it ends when the tool is read on the rack.
+    const ENDED = { returned: 'Kembali ke rak', late_identify: 'Dicatat sebagai pinjaman', admin: 'Ditutup admin' };
+    function markerState(alarm) {
+        return alarm.ended_at ? (ENDED[alarm.ended_by] || 'Selesai') + ' · ' + alarmDate(alarm.ended_at) : 'Belum kembali';
+    }
+    let openedHash = false;
     async function refresh() {
         try {
             const result = await UI.fetchJSON('/api/admin/security');
@@ -95,7 +101,7 @@
             rows.forEach(function (event) {
                 const alarm = alarmMap[event.alarm_id];
                 if (event.alarm_id) seen[event.alarm_id] = true;
-                const title = event.kind === 'tool_alarm' ? 'Alarm alat · ' + (event.tool_name || 'Alat #' + event.tool_id) : labels[event.kind];
+                const title = event.kind === 'tool_alarm' ? 'Diambil tanpa izin · ' + (event.tool_name || 'Alat #' + event.tool_id) : labels[event.kind];
                 let photo = h('span', { text: photos[event.photo_status] || 'Foto tidak tersedia' });
                 if (event.photo_status === 'captured') {
                     photo = h('a', { href: '/api/admin/security/events/' + event.event_id + '/photo', 'data-lightbox': title + ' · ' + date(event.started_at), text: 'Lihat foto' });
@@ -109,11 +115,18 @@
                     clipCell = h('span', { class: 'muted', text: clips[clip.status] });
                 }
                 if (clipCell) photo = h('div', { class: 'toolbar', style: 'align-items:center' }, photo, clipCell);
-                const resolved = alarm ? (alarm.ended_at ? 'Selesai · ' + (alarm.ended_by || '') + ' · ' + alarmDate(alarm.ended_at) : 'Alarm alat terbuka')
+                const resolved = alarm ? markerState(alarm)
                     : (event.recovered_at ? (event.recovery_reason === 'healthy' ? 'Kamera pulih · ' : 'Kondisi berubah · ') + date(event.recovered_at) : 'Gangguan masih aktif');
-                const action = event.acknowledged_at ? h('span', { text: 'Diperiksa · ' + date(event.acknowledged_at) })
+                if (event.kind === 'tool_alarm' && !openedHash && location.hash === '#clip-' + event.event_id &&
+                    clip.status === 'captured' && clip.offsets && clip.offsets.length) {
+                    openedHash = true;  // link from Alat / Home: open this clip once
+                    playClip(event, title + ' · ' + date(event.started_at));
+                }
+                // Camera problems are checked by an admin; tool markers end by themselves.
+                const action = event.kind === 'tool_alarm' ? h('span', { class: 'muted', text: '—' })
+                    : event.acknowledged_at ? h('span', { text: 'Diperiksa · ' + date(event.acknowledged_at) })
                     : h('button', { type: 'button', class: 'btn btn--secondary btn--sm', text: 'Tandai diperiksa' });
-                if (!event.acknowledged_at) action.addEventListener('click', async function () {
+                if (event.kind !== 'tool_alarm' && !event.acknowledged_at) action.addEventListener('click', async function () {
                     action.disabled = true;
                     try {
                         const response = await UI.postJSON('/api/admin/security/events/' + event.event_id + '/ack', {});
@@ -127,9 +140,9 @@
             });
             (result.alarms || []).filter(function (alarm) { return !seen[alarm.alarm_id]; }).forEach(function (alarm) {
                 body.appendChild(h('tr', null,
-                    h('td', { text: 'Alarm alat · ' + alarm.tool_name }), h('td', { text: alarmDate(alarm.started_at) }),
+                    h('td', { text: 'Diambil tanpa izin · ' + alarm.tool_name }), h('td', { text: alarmDate(alarm.started_at) }),
                     h('td', { text: 'Belum ada dokumentasi foto' }),
-                    h('td', { text: alarm.ended_at ? 'Selesai · ' + alarm.ended_by : 'Alarm alat terbuka' }), h('td', { text: '—' })));
+                    h('td', { text: markerState(alarm) }), h('td', { text: '—' })));
             });
             if (!body.children.length) body.appendChild(h('tr', null, h('td', { colspan: '5', class: 'empty', text: 'Belum ada kejadian keamanan.' })));
         } catch (error) {

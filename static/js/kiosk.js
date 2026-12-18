@@ -1,8 +1,9 @@
 /*
- * Kiosk screen (design D): polls /api/kiosk/state every second and shows one
- * screen per kiosk state (idle / unknown_card, qr_nim / qr_wait, session /
- * summary) plus the alarm. The kiosk logic runs server-side; this page only
- * shows it and sends "Selesai" / "Bukan saya" / admin alarm acknowledge.
+ * Station screen (code name kiosk): polls /api/kiosk/state and shows one
+ * screen per state (idle / unknown_card, qr_login / qr_expired /
+ * phone_unlinked, session / summary), plus the client-side guide and the
+ * passive "diambil tanpa izin" notice. The logic runs server-side; this page
+ * only shows it and sends "Selesai" / "Bukan saya" and the QR login open/cancel.
  */
 (function () {
     'use strict';
@@ -13,13 +14,17 @@
     const POLL_MS = 500;
     const DEVICE_POLL_MS = 5000;
     const REASON_SHOW_MS = 8000;
-    const STATES = ['idle', 'unknown_card', 'qr_nim', 'qr_wait', 'session', 'summary'];
+    const STATES = ['idle', 'unknown_card', 'qr_login', 'qr_expired', 'phone_unlinked', 'session', 'summary'];
+    const QR_STATES = ['qr_login', 'qr_expired', 'phone_unlinked'];
+    const QR_ROTATE_S = 30;
+    const NOTICE_S = 4;        // qr_expired / phone_unlinked, then the backend returns to qr_login
+    const GUIDE_S = 60;
+    const TANPA_IZIN_S = 10;   // how long the passive notice stays
 
     // unknown_card reasons with their own title and line.
     const UNKNOWN = {
         experiment: ['Peminjaman ditutup sementara', 'Rak sedang dipakai untuk pengukuran. Silakan bertemu Pak Indra.'],
         not_registered: ['NIM belum terdaftar', 'Silakan hubungi Pak Indra untuk mendaftar.'],
-        qr_rejected: ['QR tidak berlaku', 'QR sudah dipakai atau kedaluwarsa. Ketuk QR login lagi.'],
     };
 
     const REASONS = {
@@ -31,7 +36,7 @@
         ['present', 'di rak'],
         ['borrowed', 'dipinjam'],
         ['overdue', 'terlambat'],
-        ['missing', 'hilang'],
+        ['missing', 'diambil tanpa izin'],
         ['unknown', 'belum terbaca'],
     ];
 
@@ -40,12 +45,9 @@
     let lastState = null;
     let lastBoardKey = '';
     let lastListsKey = '';
-    let lastAlarmKey = '';
     let reasonShownAt = 0;
     let summaryExitTimer = null;
     let summaryExpiredAt = null;
-    let alarmIds = [];
-    const closedAlarms = {};   // alarm_id -> true once "Tutup" was pressed
     let serverDown = false;
     let devices = null;
     let lastBannersKey = '';
@@ -60,10 +62,18 @@
         timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false,
     });
 
+    const dateFmt = new Intl.DateTimeFormat('id-ID', {
+        timeZone: 'Asia/Jakarta', weekday: 'long', day: 'numeric', month: 'long',
+    });
+
     function tickClock() {
         const text = timeFmt.format(new Date()).replace(':', '.');
         document.querySelectorAll('[data-clock]').forEach(function (el) {
             if (el.textContent !== text) el.textContent = text;
+        });
+        const day = dateFmt.format(new Date());
+        document.querySelectorAll('[data-date]').forEach(function (el) {
+            if (el.textContent !== day) el.textContent = day;
         });
     }
 
@@ -195,7 +205,7 @@
             kind = ' count--warn';
         }
         if (g.missing) {
-            text += ' · ' + g.missing + ' hilang';
+            text += ' · ' + g.missing + ' tanpa izin';
             kind = ' count--danger';
         }
         return h('div', { class: 'count' + kind, text: text });
@@ -219,7 +229,7 @@
         if (kind === 'present') return ['Di rak', '', ''];
         if (kind === 'borrowed') return ['Dipinjam', '', who()];
         if (kind === 'overdue') return ['Terlambat', ' status--warn', who()];
-        if (kind === 'missing') return ['Hilang', ' status--danger', 'Tidak terbaca di rak'];
+        if (kind === 'missing') return ['Diambil tanpa izin', ' status--danger', 'Tidak terbaca di rak'];
         return ['Belum terbaca', ' status--muted', ''];
     }
 
@@ -317,42 +327,48 @@
         if (detailName) renderDetail();
     }
 
-    // ---------- Log of this session ----------
+    // ---------- What was borrowed (no return rows: returning needs no UI) ----------
 
-    function logRow(it, returned) {
+    function logRow(it) {
         const info = toolInfo[String(it.tool_id)] || {};
-        let meta = returned ? 'Dikembalikan' : 'Diambil';
-        if (!returned && it.due_at) meta += ' · kembalikan paling lambat ' + UI.formatWibDay(it.due_at);
-        if (it.late_identify) meta += ' · dicatat setelah alarm';
+        const meta = h('div', { class: 'txn__meta' }, 'Kembalikan paling lambat ');
+        if (it.due_at) meta.appendChild(h('span', { class: 'txn__due', text: UI.formatWibDay(it.due_at) }));
         return h('li', { class: 'txn' },
             toolPhoto(info.photo, info.typeName || it.tool_name, 'lg'),
             h('div', { class: 'txn__text' },
                 h('div', { class: 'txn__name', text: it.tool_name }),
-                h('div', { class: 'txn__meta' + (returned ? ' txn__meta--muted' : ''), text: meta })),
+                it.due_at ? meta : null),
             h('span', { class: 'txn__time num', text: it.at ? UI.formatWibTime(it.at) : '' }));
     }
 
     function renderLists(s, summary) {
-        const borrowed = s.borrowed || [];
-        const returned = s.returned || [];
+        const borrowed = (s.borrowed || []).slice()
+            .sort(function (a, b) { return String(b.at || '').localeCompare(String(a.at || '')); });
         const name = (s.student && s.student.name) || '';
-        const key = JSON.stringify([summary, name, borrowed, returned, Object.keys(toolInfo).length]);
+        const key = JSON.stringify([summary, name, borrowed, Object.keys(toolInfo).length]);
         if (key === lastListsKey) return;
         lastListsKey = key;
 
-        const rows = borrowed.map(function (it) { return { it: it, returned: false }; })
-            .concat(returned.map(function (it) { return { it: it, returned: true }; }))
-            .sort(function (a, b) { return String(b.it.at || '').localeCompare(String(a.it.at || '')); });
-        const box = $('ses-lists');
+        const box = summary ? $('sum-list') : $('ses-scroll');
         box.textContent = '';
-        box.appendChild(h('h1', { class: 'txn-group__title', text: summary ? 'Selesai. Terima kasih, ' + name : 'Riwayat sesi' }));
-        if (!rows.length) {
-            box.appendChild(h('p', { class: 'session-hint', text: summary ? 'Tidak ada alat yang dipinjam atau dikembalikan.' : 'Belum ada alat yang diambil atau dikembalikan.' }));
-            return;
+        if (summary) $('sum-title').textContent = 'Selesai. Terima kasih, ' + (name.split(/\s+/)[0] || '') + '.';
+        else $('ses-count').textContent = borrowed.length ? borrowed.length + ' alat' : '';
+        if (!borrowed.length) {
+            box.appendChild(h('p', { class: 'ses-empty', text: summary ? 'Tidak ada alat yang dipinjam.' : 'Belum ada alat yang diambil.' }));
+        } else {
+            const ul = h('ul', { class: 'txn-list' });
+            borrowed.forEach(function (it) { ul.appendChild(logRow(it)); });
+            box.appendChild(ul);
         }
-        const ul = h('ul', { class: 'txn-list' });
-        rows.forEach(function (r) { ul.appendChild(logRow(r.it, r.returned)); });
-        box.appendChild(ul);
+        if (!summary) updateScrollHint();
+    }
+
+    // Fade + "Geser" hint only while more rows hide below the fold of the fixed-height box.
+    function updateScrollHint() {
+        const box = $('ses-scroll');
+        const more = box.scrollHeight > box.clientHeight + 4 && box.scrollTop + box.clientHeight < box.scrollHeight - 4;
+        box.classList.toggle('is-more', more);
+        $('ses-more').hidden = !more;
     }
 
     // ---------- Screens ----------
@@ -370,7 +386,7 @@
             if (on) {
                 screen = el;
                 el.querySelectorAll('[data-view]').forEach(function (v) {
-                    v.hidden = v.getAttribute('data-view') !== state;
+                    v.hidden = v.getAttribute('data-view').split(' ').indexOf(state) < 0;
                 });
             }
         });
@@ -398,105 +414,131 @@
         const st = s.student || {};
         $('ses-name').textContent = st.name || '';
         $('ses-nim').textContent = st.nim || '';
-        $('ses-via').textContent = s.via === 'qr' ? 'Sesi QR' : 'Sesi KTM';
-    }
-
-    // ---------- QR login (keypad -> emailed QR -> camera) ----------
-
-    let camFailed = false;
-
-    function renderQr(s, entering) {
-        const wait = s.state === 'qr_wait';
-        if (entering && !wait) {
-            $('qr-nim').value = '';
-            $('qr-error').textContent = '';
-            updateQrSend();
-        }
-        $('qr-title').textContent = wait ? 'Cek email di HP Anda' : 'Ketik NIM Anda';
-        Array.prototype.forEach.call($('qr-steps').children, function (li, i) {
-            li.classList.toggle('is-done', wait && i === 0);
-            li.classList.toggle('is-active', i === (wait ? 1 : 0));
+        const phone = s.via === 'passkey' || s.via === 'qr';
+        $('ses-via-text').textContent = phone ? 'Sesi HP' : 'Sesi KTM';
+        $('ses-via').querySelectorAll('[data-via]').forEach(function (el) {
+            el.hidden = el.getAttribute('data-via') !== (phone ? 'passkey' : 'ktm');
         });
-        if (wait) {
-            $('qr-email').textContent = s.qr_email || '';
-            $('qr-left').textContent = fmtLeft(s.qr_ends_in);
-        }
-        const img = $('qr-cam-img');
-        if (wait && !camFailed && !img.getAttribute('src')) img.src = '/camera/stream';
-        if (!wait) stopCam();
     }
 
-    function stopCam() {
-        camFailed = false;
-        $('qr-cam-img').removeAttribute('src');   // closes the MJPEG stream
+    // ---------- Guide (Cara pakai): client side only, auto-closes ----------
+
+    let guideEndsAt = 0;
+
+    function openGuide() {
+        guideEndsAt = Date.now() + GUIDE_S * 1000;
+        closeDetail();
+        render(lastS || { state: 'idle' });
     }
 
-    function updateQrSend() {
-        $('qr-send').disabled = $('qr-nim').value.length !== 8;
+    function closeGuide() {
+        guideEndsAt = 0;
+        render(lastS || { state: 'idle' });
     }
 
-    async function qrPost(url, body) {
+    // ---------- QR login (phone scans a rotating QR, then confirms with a passkey) ----------
+
+    let qrEndsAt = 0;        // performance.now() when the shown QR stops being valid
+    let qrLoading = false;
+    let qrHasImage = false;
+
+    async function fetchQr(fresh) {
+        if (qrLoading) return;
+        qrLoading = true;
         try {
-            return await UI.postJSON(url, body);
+            const res = await UI.fetchJSON('/api/station/qr');
+            if (!res || !res.qr) throw new Error('no qr');
+            const img = $('qr-img');
+            img.src = res.qr;
+            img.hidden = false;
+            qrHasImage = true;
+            qrEndsAt = performance.now() + (Number(res.expires_in) || QR_ROTATE_S) * 1000;
+            $('qr-new').hidden = !fresh;
+            $('qr-frame').classList.remove('is-new');
+            if (fresh) { void $('qr-frame').offsetWidth; $('qr-frame').classList.add('is-new'); }
         } catch (e) {
-            return { success: false, error: 'Tidak dapat menghubungi server.' };
+            qrEndsAt = performance.now() + 2000;   // try again shortly
+        } finally {
+            qrLoading = false;
+        }
+    }
+
+    function tickQr() {
+        if (QR_STATES.indexOf(lastState) < 0) return;
+        const left = (qrEndsAt - performance.now()) / 1000;
+        $('qr-bar').style.transform = 'scaleX(' + Math.max(0, Math.min(1, left / QR_ROTATE_S)).toFixed(3) + ')';
+        if (left <= 0) fetchQr(false);
+    }
+
+    function leaveQr() {
+        qrHasImage = false;
+        qrEndsAt = 0;
+        $('qr-img').hidden = true;
+        $('qr-img').removeAttribute('src');
+        $('qr-new').hidden = true;
+    }
+
+    function renderQr(s, prev) {
+        if (QR_STATES.indexOf(prev) < 0) { leaveQr(); fetchQr(false); }
+        else if (s.state === 'qr_expired' && prev !== 'qr_expired') fetchQr(true);
+        else if (s.state === 'qr_login' && !qrHasImage) fetchQr(false);
+        if (s.state === 'qr_login' && prev !== 'qr_login') $('qr-new').hidden = true;
+        if (s.state !== 'qr_login') {
+            const left = Math.max(0, Number(s.notice_ends_in) || 0);
+            document.querySelectorAll('[data-notice-left]').forEach(function (el) { el.textContent = Math.ceil(left); });
+            document.querySelectorAll('.refuse__back .qr-timer__bar span').forEach(function (el) {
+                el.style.transform = 'scaleX(' + Math.min(1, left / NOTICE_S).toFixed(3) + ')';
+            });
         }
     }
 
     function initQr() {
         $('qr-open').addEventListener('click', async function () {
-            const res = await qrPost('/api/kiosk/qr/open');
-            if (!res.success) UI.toast(res.error || 'QR login tidak tersedia', 'danger');
+            try {
+                const res = await UI.postJSON('/api/kiosk/qr/open');
+                if (!res.success) UI.toast(res.error || 'QR login tidak tersedia', 'danger');
+            } catch (e) {
+                UI.toast('Tidak dapat menghubungi server.', 'danger');
+            }
             poll();
         });
         $('qr-cancel').addEventListener('click', async function () {
-            await qrPost('/api/kiosk/qr/cancel');
+            try { await UI.postJSON('/api/kiosk/qr/cancel'); } catch (e) { /* the poll shows the truth */ }
             poll();
         });
-        $('qr-form').querySelector('.qr-pad__keys').addEventListener('click', function (e) {
-            const key = e.target.closest('[data-key]');
-            if (!key) return;
-            const k = key.getAttribute('data-key');
-            const input = $('qr-nim');
-            if (k === 'C') input.value = '';
-            else if (k === 'B') input.value = input.value.slice(0, -1);
-            else if (input.value.length < 8) input.value += k;
-            $('qr-error').textContent = '';
-            updateQrSend();
-        });
-        $('qr-form').addEventListener('submit', async function (e) {
-            e.preventDefault();
-            const send = $('qr-send');
-            if (send.disabled) return;
-            send.disabled = true;
-            send.textContent = 'Mengirim…';
-            const res = await qrPost('/api/kiosk/qr/request', { nim: $('qr-nim').value });
-            send.textContent = 'Kirim QR';
-            updateQrSend();
-            if (!res.success) $('qr-error').textContent = res.error || 'QR belum terkirim.';
-            poll();
-        });
-        $('qr-cam-img').addEventListener('error', function () {
-            // No camera (or mock): keep the dark box, do not retry every poll.
-            if ($('qr-cam-img').getAttribute('src')) { camFailed = true; $('qr-cam-img').removeAttribute('src'); }
-        });
+        setInterval(tickQr, 250);
     }
 
+    // ---------- Render ----------
+
+    let lastS = null;
+
     function render(s) {
-        const state = STATES.indexOf(s.state) >= 0 ? s.state : 'idle';
+        lastS = s;
+        let state = STATES.indexOf(s.state) >= 0 ? s.state : 'idle';
         if (state !== 'summary') summaryExpiredAt = null;
         clearTimeout(summaryExitTimer);
         summaryExitTimer = null;
-        showScreen(state);
-        if (state === 'session' || state === 'summary') closeDetail();
-        const qr = state === 'qr_nim' || state === 'qr_wait';
-        if (!qr) stopCam();
-        if (qr) {
+        const home = state === 'idle' || state === 'unknown_card';
+        // The guide is a Home overlay: any other state (a card, a QR) ends it.
+        if (!home || (guideEndsAt && Date.now() >= guideEndsAt)) guideEndsAt = 0;
+        const guide = guideEndsAt > 0;
+        showScreen(guide ? 'guide' : state);
+        if (guide) {
+            $('guide-left').textContent = Math.ceil((guideEndsAt - Date.now()) / 1000) + ' detik';
+        } else if (state === 'session' || state === 'summary') {
             closeDetail();
-            renderQr(s, lastState !== 'qr_nim' && lastState !== 'qr_wait');
-        } else if (state === 'idle' || state === 'unknown_card') {
+        }
+        const prev = lastState;
+        if (QR_STATES.indexOf(state) >= 0) {
+            closeDetail();
+            renderQr(s, prev);
+        } else if (QR_STATES.indexOf(prev) >= 0) {
+            leaveQr();
+        }
+        if (home) {
             renderIdle(s);
-        } else {
+        } else if (state === 'session' || state === 'summary') {
             renderPerson(s);
             renderLists(s, state === 'summary');
             if (state === 'session') {
@@ -518,113 +560,41 @@
             }
         }
         lastState = state;
-
-        const alarms = overlayAlarms(s.alarms || [], s.alarm_overlay_seconds);
-        const compact = state !== 'idle' && state !== 'unknown_card';
-        renderAlarm(alarms, compact);
-
+        renderNotice(home && !guide ? (s.alarms || []) : []);
     }
 
-    // ---------- Alarm ----------
+    // ---------- "Diambil tanpa izin": passive notice over the Home rack, hides itself ----------
 
-    // The overlay shows an alarm only while it is young and not closed with
-    // "Tutup", so the kiosk is usable again; the alarm stays open for admin.
-    // While the admin PIN form is open nothing times out under the admin.
-    function overlayAlarms(alarms, limitSeconds) {
-        if (!$('alarm-admin-form').hidden) {
-            return alarms.filter(function (a) { return alarmIds.indexOf(a.alarm_id) !== -1; });
-        }
-        const limit = limitSeconds > 0 ? limitSeconds : Infinity;
-        return alarms.filter(function (a) {
-            return !closedAlarms[a.alarm_id] && !(a.age_seconds >= limit);
-        });
-    }
+    let noticeKey = '';
 
-    function closeAlarmOverlay() {
-        alarmIds.forEach(function (id) { closedAlarms[id] = true; });
-        closeAdmin();
-        renderAlarm([], false);
-    }
-
-    function renderAlarm(alarms, compact) {
-        const box = $('alarm');
-        alarmIds = alarms.map(function (a) { return a.alarm_id; });
-        if (!alarms.length) {
-            box.hidden = true;
-            closeAdmin();
-            lastAlarmKey = '';
-            document.documentElement.style.setProperty('--alarm-bar-h', '0px');
-            return;
-        }
-        closeDetail();   // the box sits in the top layer, above the alarm
-        // A student at the kiosk keeps the screen; the alarm becomes a bottom bar.
-        box.classList.toggle('alarm--compact', compact);
-        box.hidden = false;
-        const key = JSON.stringify(alarms) + Object.keys(toolInfo).length;
-        if (key !== lastAlarmKey) {
-            lastAlarmKey = key;
-            renderAlarmList(alarms);
-        }
-        document.documentElement.style.setProperty('--alarm-bar-h', compact ? box.offsetHeight + 'px' : '0px');
-    }
-
-    function renderAlarmList(alarms) {
-        const list = $('alarm-list');
-        list.textContent = '';
-        $('alarm-count').textContent = alarms.length + ' alat';
-        alarms.forEach(function (a) {
+    function renderNotice(alarms) {
+        const box = $('notice-izin');
+        const young = alarms.filter(function (a) { return !(a.age_seconds >= TANPA_IZIN_S); });
+        if (!young.length) { box.hidden = true; noticeKey = ''; return; }
+        // Newest first; one line names the newest tool, "dan N lainnya" for the rest.
+        young.sort(function (a, b) { return String(b.started_at || '').localeCompare(String(a.started_at || '')); });
+        const a = young[0];
+        const key = JSON.stringify([a.alarm_id, young.length, Object.keys(toolInfo).length]);
+        if (key !== noticeKey) {
+            noticeKey = key;
             const name = a.tool_name || 'Alat #' + a.tool_id;
             const info = toolInfo[String(a.tool_id)] || {};
-            list.appendChild(h('li', { class: 'alarm__item' },
-                toolPhoto(info.photo, info.typeName || name, 'lg'),
-                h('div', { class: 'txn__text' },
-                    h('div', { class: 'txn__name', text: name }),
-                    h('div', { class: 'alarm__since', text: 'sejak ' + UI.formatWibTime(a.started_at) }))));
-        });
-    }
-
-    function openAdmin() {
-        $('alarm-admin-btn').hidden = true;
-        $('alarm-admin-form').hidden = false;
-        $('alarm-error').textContent = '';
-        $('alarm-pin').value = '';
-        $('alarm-pin').focus();
-    }
-
-    function closeAdmin() {
-        $('alarm-admin-btn').hidden = false;
-        $('alarm-admin-form').hidden = true;
-        $('alarm-pin').value = '';
-    }
-
-    async function ackAlarms(ev) {
-        ev.preventDefault();
-        const pin = $('alarm-pin').value;
-        if (!pin) return;
-        const err = $('alarm-error');
-        err.textContent = '';
-        try {
-            const login = await UI.postJSON('/api/admin/login', { pin: pin });
-            if (!login.success) {
-                err.textContent = login.error || 'PIN salah';
-                $('alarm-pin').select();
-                return;
-            }
-            const ids = alarmIds.slice();
-            let failed = 0;
-            for (let i = 0; i < ids.length; i++) {
-                const res = await UI.postJSON('/api/alarms/' + ids[i] + '/ack');
-                if (!res.success) failed += 1;
-            }
-            // Do not leave the kiosk browser logged in as admin.
-            await fetch('/admin/logout', { credentials: 'same-origin', redirect: 'manual' });
-            closeAdmin();
-            if (failed) UI.toast(failed + ' alarm tidak dapat dimatikan.', 'warn');
-            else UI.toast('Alarm dimatikan oleh admin.', 'ok');
-            poll();
-        } catch (e) {
-            err.textContent = 'Tidak dapat menghubungi server.';
+            const photo = $('notice-photo');
+            photo.textContent = '';
+            photo.appendChild(toolPhoto(info.photo, info.typeName || name, 'sm'));
+            const tool = $('notice-tool');
+            tool.textContent = name;
+            tool.appendChild(h('span', { class: 'num notice-izin__time', text: ' · ' + UI.formatWibTime(a.started_at) }));
+            if (young.length > 1) tool.appendChild(document.createTextNode(' dan ' + (young.length - 1) + ' lainnya'));
+            // The bar drains over the notice life; negative delay = already aged.
+            const bar = $('notice-timer');
+            const age = Math.max(0, Number(a.age_seconds) || 0);
+            bar.style.animationDelay = '-' + age + 's';
+            bar.style.transform = 'scaleX(' + Math.max(0, 1 - age / TANPA_IZIN_S).toFixed(3) + ')';
+            box.hidden = true;   // restart the enter animation for a new alarm
+            void box.offsetWidth;
         }
+        box.hidden = false;
     }
 
     // ---------- Actions ----------
@@ -732,20 +702,16 @@
         showScreen('idle');
         $('btn-end').addEventListener('click', function () { act('/api/kiosk/end', $('btn-end')); });
         $('btn-cancel').addEventListener('click', function () { act('/api/kiosk/cancel', $('btn-cancel')); });
-        $('alarm-close-btn').addEventListener('click', closeAlarmOverlay);
+        $('guide-open').addEventListener('click', openGuide);
+        $('guide-close').addEventListener('click', closeGuide);
+        $('ses-scroll').addEventListener('scroll', updateScrollHint, { passive: true });
         $('kdetail-close').addEventListener('click', closeDetail);
         $('kdetail').addEventListener('close', function () { detailName = null; });
         $('kdetail').addEventListener('click', function (e) {   // a tap outside the box
             const r = $('kdetail').getBoundingClientRect();
             if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeDetail();
         });
-        $('alarm-admin-btn').addEventListener('click', openAdmin);
-        $('alarm-admin-close').addEventListener('click', closeAdmin);
-        $('alarm-admin-form').addEventListener('submit', ackAlarms);
         initQr();
-        document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape') closeAdmin();
-        });
         poll();
         pollDevices();
     });

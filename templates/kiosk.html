@@ -1,6 +1,6 @@
 {% extends "kiosk_base.html" %}
 
-{% block title %}Home — Orbit{% endblock %}
+{% block title %}Orbit station{% endblock %}
 
 {% block extra_head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/kiosk.css') }}">
@@ -10,29 +10,32 @@
 {% block header %}{% endblock %}
 
 {% from "_brand.html" import orbit, credit %}
-{% macro brand() -%}
-<span class="brandbar__brand">{{ orbit() }}</span>
+{% macro brandbar(date=false) -%}
+<div class="brandbar">
+    <span class="brandbar__brand">{{ orbit() }}</span>
+    <span class="brandbar__when">
+        <span class="brandbar__clock num" data-clock>--.--</span>
+        {% if date %}<span class="brandbar__date" data-date></span>{% endif %}
+    </span>
+</div>
 {%- endmacro %}
 
+{% set loan_hours = config.get('LOAN_DAYS', 1) * 24 %}
 {% block content %}
 <div class="kiosk" id="kiosk" data-state="idle">
 
-    <!-- Idle and unknown card -->
+    <!-- Home: idle and unknown card -->
     <section class="screen screen--idle" data-screen="idle unknown_card">
         <div class="side">
-            <div class="brandbar">
-                {{ brand() }}
-                <span class="brandbar__clock num" data-clock>--.--</span>
-            </div>
+            {{ brandbar(true) }}
             <div class="side__visual side__hero">
-                <img src="{{ url_for('static', filename='assets/hero_itb.jpg') }}" alt="Kampus Institut Teknologi Bandung">
+                <img src="{{ url_for('static', filename='assets/hero_itb.jpg') }}" alt="Kampus Institut Teknologi Bandung" width="1280" height="561">
             </div>
             <div class="side__text" aria-live="polite">
                 <p class="side__reason" id="idle-reason" hidden></p>
                 <div class="stack-sm" data-view="idle">
-                    <p class="eyebrow">Peminjaman mandiri</p>
-                    <h1 class="hero">Tempelkan KTM untuk mulai</h1>
-                    <p class="hero-sub">Gunakan KTM atau kartu yang didaftarkan. Tunggu sampai nama Anda muncul, lalu angkat KTM.</p>
+                    <h1 class="hero">Pinjam alat</h1>
+                    <p class="hero-sub">Tempelkan KTM di reader kartu, di kanan layar.</p>
                 </div>
                 <div class="unknown" data-view="unknown_card" hidden>
                     <div class="stack-sm">
@@ -44,92 +47,154 @@
                     </div>
                 </div>
             </div>
-            <ol class="kiosk-steps" aria-label="Cara meminjam dan mengembalikan">
-                <li><span>1</span> Tempelkan KTM</li>
-                <li><span>2</span> Ambil atau kembalikan alat</li>
-                <li><span>3</span> Tekan Selesai</li>
+            <ol class="tap__steps tap__steps--home" aria-label="Cara meminjam">
+                <li><span class="num">1</span><p><b>Tempelkan KTM</b> rata di atas pembaca kartu.</p></li>
+                <li><span class="num">2</span><p><b>Tahan sebentar</b> sampai nama Anda muncul di layar.</p></li>
+                <li><span class="num">3</span><p><b>Ambil alat dari rak</b> lalu tekan <strong>Selesai</strong>.</p></li>
             </ol>
+            <dl class="side__faq">
+                <div><dt>Mau Balikin?</dt><dd>Taro aja alatnya di rak. Ga perlu di-tap atau scan ya.</dd></div>
+                <div><dt>Butuh bantuan?</dt><dd>Minta tolong ke Pak Indra di WS, termasuk buat daftar juga.</dd></div>
+            </dl>
             {{ credit(cls='side__credit') }}
         </div>
 
         <div class="rack">
-            <div class="section-head">
-                <h2>Di rak sekarang</h2>
-                <span class="section-head__meta" id="rack-count"></span>
+            <div class="rack__head">
+                <div>
+                    <h2>Di rak sekarang</h2>
+                    <p class="rack__live"><span id="rack-count"></span> · terbaca langsung</p>
+                </div>
+                <a class="rack__admin" href="{{ url_for('admin_login') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Admin</a>
             </div>
             <ul class="rack-list" id="rack-list">
                 <li class="empty">Memuat data alat…</li>
             </ul>
-            <div class="legend" id="rack-legend"></div>
+            <div class="legend">
+                <span class="legend__items" id="rack-legend"></span>
+                <span class="legend__hint">Ketuk alat untuk melihat detail</span>
+            </div>
             <div class="rack__foot">
-                <span class="rack__hint"><strong>Ketuk alat untuk melihat detail</strong><span>Pinjaman berlaku {{ config.get('LOAN_DAYS', 2) }} hari</span></span>
-                <span class="rack__links">
-                    <button type="button" class="rack__qr" id="qr-open">QR login</button>
-                    <a class="rack__admin" href="{{ url_for('admin_login') }}">Admin</a>
-                </span>
+                <button type="button" class="rack__help" id="guide-open"><span class="rack__help-icon" aria-hidden="true">?</span><span>Bingung? <strong>Ketuk di sini</strong></span></button>
+                <button type="button" class="rack__qr" id="qr-open"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3M21 14v1M14 21h3M20 18v3h1"/></svg><span>QR login</span></button>
+            </div>
+            <div class="notice-izin" id="notice-izin" role="status" aria-live="polite" hidden>
+                <div id="notice-photo"></div>
+                <div>
+                    <p class="notice-izin__title">Alat diambil tanpa izin</p>
+                    <p class="notice-izin__tool" id="notice-tool"></p>
+                    <p class="notice-izin__how">Mau meminjam? Tempelkan KTM atau buka QR login sekarang. Kalau tidak, taruh lagi di rak.</p>
+                </div>
+                <span class="notice-izin__timer" id="notice-timer" aria-hidden="true"></span>
             </div>
         </div>
+        <div class="reader-cue" aria-hidden="true"><span class="reader-cue__label">Pembaca kartu</span><svg viewBox="0 0 16 16"><path d="M5 3l5 5-5 5"/></svg></div>
     </section>
 
-    <!-- QR login: NIM keypad, then the emailed QR at the camera (utils/qr_login.py) -->
-    <section class="screen screen--session screen--qr" data-screen="qr_nim qr_wait" hidden>
+    <!-- Cara pakai (client side only, opened from Home) -->
+    <section class="screen screen--session screen--guide" data-screen="guide" hidden>
         <div class="side side--narrow">
-            <div class="brandbar">
-                {{ brand() }}
-                <span class="brandbar__clock num" data-clock>--.--</span>
+            {{ brandbar() }}
+            <p class="eyebrow">Cara pakai</p>
+            <h1 class="qr__title">Pinjam alat di station</h1>
+            <p class="side__copy">Tempelkan KTM, atau ketuk QR login di Home, kapan saja untuk langsung mulai pinjam.</p>
+            <div class="guide-reader">
+                <svg class="reader" viewBox="0 0 320 226" role="img" aria-label="Pembaca kartu: KTM ditempelkan rata di atasnya"><rect class="reader__pcb" x="16" y="52" width="176" height="164"/><g class="reader__holes"><circle cx="30" cy="66" r="5"/><circle cx="178" cy="66" r="5"/><circle cx="30" cy="202" r="5"/><circle cx="178" cy="202" r="5"/></g><g class="reader__pins"><rect x="26" y="86" width="8" height="8"/><rect x="26" y="99" width="8" height="8"/><rect x="26" y="112" width="8" height="8"/><rect x="26" y="125" width="8" height="8"/><rect x="26" y="138" width="8" height="8"/><rect x="26" y="151" width="8" height="8"/><rect x="26" y="164" width="8" height="8"/><rect x="26" y="177" width="8" height="8"/></g><rect class="reader__chip" x="46" y="118" width="24" height="24" transform="rotate(45 58 130)"/><path class="reader__trace" d="M34 90h8M34 103h6v15M70 130h14"/><g class="reader__coil"><rect x="84" y="74" width="96" height="120"/><rect x="92" y="82" width="80" height="104"/><rect x="100" y="90" width="64" height="88"/></g><rect class="reader__target" x="112" y="102" width="40" height="64"/><g class="reader__waves"><path d="M262 116a40 40 0 0 1 0 70"/><path d="M276 104a58 58 0 0 1 0 94"/><path d="M290 92a76 76 0 0 1 0 118"/></g><g class="reader__card"><rect class="reader__shadow" x="106" y="68" width="150" height="95"/><rect class="reader__ktm" x="98" y="60" width="150" height="95"/><rect class="reader__band" x="98" y="60" width="150" height="18"/><rect class="reader__photo" x="110" y="88" width="28" height="36"/><path class="reader__lines" d="M148 94h56M148 106h40M148 118h48"/><rect class="reader__chipcard" x="216" y="126" width="20" height="16"/></g></svg>
+                <div class="locator"><svg viewBox="0 0 92 56" aria-hidden="true"><rect class="locator__screen" x="2" y="2" width="70" height="46"/><path class="locator__stand" d="M37 48v6M27 54h20"/><rect class="locator__reader" x="76" y="17" width="14" height="16"/></svg>
+                    <p><b>Pembaca kartu ada di kanan layar</b>setinggi tengah layar, di sebelah rak.</p></div>
             </div>
-            <p class="eyebrow">QR login</p>
-            <h1 class="qr__title" id="qr-title">Ketik NIM Anda</h1>
-            <ol class="qr-steps" id="qr-steps">
-                <li><span>1</span><p>Ketik NIM, lalu tekan <strong>Kirim QR</strong>.</p></li>
-                <li><span>2</span><p>Buka email <strong>QR login Orbit</strong> di HP.</p></li>
-                <li><span>3</span><p>Tunjukkan QR ke kamera kiosk.</p></li>
-            </ol>
-            <p class="side__copy" data-view="qr_wait">QR dikirim ke <strong class="qr__email" id="qr-email"></strong>.</p>
             <div class="side__bottom">
-                <p class="side__countdown num" data-view="qr_wait">QR berlaku <strong id="qr-left"></strong></p>
-                <button type="button" class="btn btn--on-dark-secondary btn--lg btn--block" id="qr-cancel">Batal</button>
+                <p class="side__countdown num">Kembali ke Home dalam <strong id="guide-left"></strong></p>
+                <button type="button" class="btn btn--on-dark-secondary btn--lg btn--block" id="guide-close">Tutup</button>
             </div>
         </div>
-        <div class="qr-main">
-            <form class="qr-pad" data-view="qr_nim" id="qr-form" autocomplete="off" novalidate>
-                <label class="field__label" for="qr-nim">NIM</label>
-                <input class="input qr-pad__nim num" id="qr-nim" type="text" inputmode="none" maxlength="8" readonly>
-                <div class="qr-pad__keys" role="group" aria-label="Papan angka NIM">
-                    {% for k in ['1', '2', '3', '4', '5', '6', '7', '8', '9'] %}<button type="button" class="btn btn--secondary" data-key="{{ k }}">{{ k }}</button>{% endfor %}
-                    <button type="button" class="btn btn--secondary btn--fn" data-key="C" aria-label="Hapus semua">C</button>
-                    <button type="button" class="btn btn--secondary" data-key="0">0</button>
-                    <button type="button" class="btn btn--secondary btn--fn" data-key="B" aria-label="Hapus satu angka">⌫</button>
-                </div>
-                <button type="submit" class="btn btn--primary btn--lg btn--block" id="qr-send" disabled>Kirim QR</button>
-                <p class="qr-pad__error" id="qr-error" role="alert"></p>
-            </form>
-            <div class="qr-cam" data-view="qr_wait">
-                <div class="qr-cam__view">
-                    <img id="qr-cam-img" alt="">
-                    <span class="qr-cam__live">Kamera</span>
-                    <span class="qr-cam__box" aria-hidden="true"></span>
-                </div>
-                <p class="qr-cam__hint">Belum masuk? Cek folder Junk, atau tekan Batal dan coba lagi.</p>
+        <div class="guide">
+            <div class="guide__ways">
+                <section class="guide__way guide__way--main"><h3>Pinjam<small>pakai KTM</small></h3><ol>
+                    <li><span>1</span><p>Tempelkan KTM sampai nama Anda muncul.</p></li>
+                    <li><span>2</span><p>Ambil alat dari rak.</p></li>
+                    <li><span>3</span><p>Tekan <strong>Selesai</strong>.</p></li></ol></section>
+                <section class="guide__way guide__way--main"><h3>Pinjam<small>pakai HP yang terhubung</small></h3><ol>
+                    <li><span>1</span><p>Ketuk <strong>QR login</strong> di Home, lalu scan QR dengan kamera HP.</p></li>
+                    <li><span>2</span><p>Ketuk link, lalu buka dengan sidik jari, wajah, atau PIN HP.</p></li>
+                    <li><span>3</span><p>Ambil alat, tekan <strong>Selesai</strong>.</p></li></ol></section>
+                <section class="guide__way"><h3>Kembalikan<small>tanpa login</small></h3><ol>
+                    <li><span>1</span><p>Taruh alat di raknya.</p></li>
+                    <li><span>2</span><p>Status berubah sendiri dalam beberapa detik.</p></li>
+                    <li><span>3</span><p>Tidak perlu tap atau scan.</p></li></ol></section>
+            </div>
+            <div>
+                <h2>Pertanyaan umum</h2>
+                <dl class="guide__faq">
+                    <div><dt>Belum terdaftar atau HP belum terhubung?</dt><dd>Minta tolong ke Pak Indra di WS. Pendaftaran dan menghubungkan HP cukup sekali.</dd></div>
+                    <div><dt>Berapa lama boleh pinjam?</dt><dd>{{ loan_hours }} jam. Email pengingat dikirim saat batas tiba dan sehari setelahnya.</dd></div>
+                    <div><dt>Kenapa station berbunyi?</dt><dd>Ada alat diambil tanpa sesi. Alat itu tercatat Diambil tanpa izin, lengkap dengan klip kamera. Mulai sesi dengan KTM atau QR login, atau taruh lagi di rak.</dd></div>
+                    <div><dt>Ganti HP?</dt><dd>Passkey ikut akun Google atau iCloud di HP baru, jadi biasanya langsung bisa dipakai. Kalau tidak, minta Pak Indra menghubungkan ulang.</dd></div>
+                </dl>
             </div>
         </div>
     </section>
 
-    <!-- Session and summary (D3) -->
+    <!-- QR login: steps left, one rotating QR right (GET /api/station/qr). Two short refusals share the screen. -->
+    <section class="screen screen--session screen--qrl" data-screen="qr_login qr_expired phone_unlinked" hidden>
+        <div class="side side--narrow">
+            {{ brandbar() }}
+            <button type="button" class="qrl__back" id="qr-cancel">‹ Kembali</button>
+            <div class="qrl__head" data-view="qr_login">
+                <h1 class="qr__title">Pinjam dengan HP</h1>
+                <p class="side__copy">Untuk HP yang sudah terhubung ke Orbit.</p>
+            </div>
+            <ol class="qrl__steps" data-view="qr_login">
+                <li><span class="num">1</span><div><b>Buka kamera HP</b><small>Kamera bawaan sudah cukup, tanpa aplikasi lain.</small></div></li>
+                <li><span class="num">2</span><div><b>Scan QR di sebelah kanan</b><small>Arahkan kamera sampai link muncul.</small></div></li>
+                <li><span class="num">3</span><div><b>Ketuk link yang muncul</b><small>Halaman Orbit terbuka di browser HP.</small></div></li>
+                <li><span class="num">4</span><div><b>Buka dengan sidik jari, wajah, atau PIN HP</b><small>Sesi pinjam langsung mulai di layar ini.</small></div></li>
+            </ol>
+            <p class="qrl__idle" data-view="qr_login">Belum terhubung? Minta tolong ke Pak Indra di WS.<br>Layar kembali ke Home sendiri bila tidak dipakai.</p>
+
+            <div class="refuse" role="alert" data-view="qr_expired">
+                <svg class="refuse__icon" viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="8" width="20" height="20"/><rect x="36" y="8" width="20" height="20"/><rect x="8" y="36" width="20" height="20"/><path d="M38 46a10 10 0 1 0 3-7"/><path d="M40 33v6h6"/></svg>
+                <h1>QR sudah berganti</h1>
+                <p>QR yang Anda scan sudah lewat. Scan lagi QR di sebelah kanan.</p>
+                <p class="refuse__alt">Atau kembali ke Home dan tempelkan KTM.</p>
+            </div>
+            <p class="refuse__back" data-view="qr_expired" aria-hidden="true"><span class="qr-timer__bar"><span></span></span><span>Langkah tampil lagi dalam <strong data-notice-left></strong> detik</span></p>
+
+            <div class="refuse" role="alert" data-view="phone_unlinked">
+                <svg class="refuse__icon" viewBox="0 0 64 64" aria-hidden="true"><rect x="12" y="4" width="28" height="52"/><path d="M22 48h8"/><circle cx="46" cy="44" r="13" style="fill:#0a464e"/><path d="M40 38l12 12M52 38L40 50"/></svg>
+                <h1>HP ini belum terhubung</h1>
+                <p>Minta Pak Indra menghubungkan HP Anda di lab. Cukup sekali.</p>
+                <p class="refuse__alt">Sementara itu, pinjam dengan KTM di Home.</p>
+            </div>
+            <p class="refuse__back" data-view="phone_unlinked" aria-hidden="true"><span class="qr-timer__bar"><span></span></span><span>Kembali ke Home dalam <strong data-notice-left></strong> detik</span></p>
+        </div>
+        <div class="qrl__main">
+            <div class="qrl__stage">
+                <h2 class="qrl__title">Arahkan kamera HP ke sini</h2>
+                <div class="qrl__frame" id="qr-frame"><i></i><i></i><i></i><i></i>
+                    <div class="qrl__qr"><img id="qr-img" alt="QR untuk mulai pinjam dengan HP" width="400" height="400" hidden></div>
+                    <span class="qrl__new" id="qr-new" hidden>QR baru</span>
+                </div>
+                <p class="qrl__rotate"><span class="qr-timer__bar"><span id="qr-bar"></span></span><span>QR berganti tiap 30 detik dan hanya berlaku sekali.</span></p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Borrow session and summary: borrow only, no return UI -->
     <section class="screen screen--session" data-screen="session summary" hidden>
         <div class="side side--narrow">
-            <div class="brandbar">
-                {{ brand() }}
-                <span class="brandbar__clock num" data-clock>--.--</span>
-            </div>
-            <p class="side__copy" id="ses-via">Sesi KTM</p>
+            {{ brandbar() }}
+            <span class="via" id="ses-via">
+                <svg data-via="ktm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12"/><path d="M7 10h4v4H7z"/></svg>
+                <svg data-via="passkey" viewBox="0 0 24 24" aria-hidden="true" hidden><rect x="7" y="3" width="10" height="18"/><path d="M11 18h2"/></svg>
+                <span id="ses-via-text">Sesi KTM</span>
+            </span>
             <div class="stack-xs">
                 <span class="side__name" id="ses-name"></span>
                 <span class="side__nim num" id="ses-nim"></span>
             </div>
-            <p class="side__copy" data-view="session">Ambil alat dari rak untuk meminjam. Letakkan kembali untuk
-                mengembalikan.</p>
-            <p class="side__copy" data-view="summary" hidden>Transaksi Anda sudah tercatat.</p>
+            <p class="side__copy" data-view="session">Ambil alat dari rak. Setiap alat yang Anda ambil langsung tercatat di sini.</p>
+            <p class="side__copy" data-view="summary" hidden>Peminjaman Anda sudah tercatat. Pengingat dikirim ke email ITB Anda.</p>
             <div class="side__bottom" data-view="session">
                 <p class="side__countdown num">Sesi selesai otomatis dalam <strong id="ses-left"></strong></p>
                 <button type="button" class="btn btn--on-dark btn--lg btn--block" id="btn-end">Selesai</button>
@@ -140,18 +205,31 @@
             </div>
         </div>
 
-        <div class="session-main">
-            <div class="session-lists" id="ses-lists" aria-live="polite"></div>
+        <div class="session-main" data-view="session">
+            <div class="taken" aria-live="polite">
+                <div class="taken__head">
+                    <h1 class="txn-group__title">Anda pinjam</h1>
+                    <span class="taken__count num" id="ses-count"></span>
+                </div>
+                <div class="taken__scroll" id="ses-scroll"></div>
+                <p class="taken__more" id="ses-more" aria-hidden="true" hidden>Geser ke bawah untuk melihat semua</p>
+            </div>
             <div class="rack-grid-wrap">
                 <div class="section-head section-head--sm">
-                    <h2>Di rak</h2>
+                    <h2>Di rak sekarang</h2>
                     <span class="section-head__meta" id="grid-count"></span>
                 </div>
                 <ul class="rack-grid" id="rack-grid"></ul>
                 <div class="session-foot">
+                    <p class="loan-note"><strong>Pinjaman berlaku {{ loan_hours }} jam.</strong><span>Kembalikan dengan menaruh alat di raknya.</span></p>
                     <div class="legend" id="grid-legend"></div>
                 </div>
             </div>
+        </div>
+        <div class="summary-main" data-view="summary" aria-live="polite" hidden>
+            <h1 class="txn-group__title" id="sum-title"></h1>
+            <div id="sum-list"></div>
+            <p class="back-note"><strong>Mengembalikan:</strong><span>taruh alat di rak dalam {{ loan_hours }} jam. Tidak perlu tap atau scan.</span></p>
         </div>
     </section>
 </div>
@@ -164,49 +242,6 @@
     <ul class="kdetail__list" id="kdetail-list"></ul>
     <button type="button" class="btn btn--primary btn--lg kdetail__close" id="kdetail-close">Tutup</button>
 </dialog>
-<div class="alarm overlay" id="alarm" role="alertdialog" aria-labelledby="alarm-title" hidden>
-    <div class="alarm__side">
-        <div class="brandbar">
-            {{ brand() }}
-            <span class="brandbar__clock num" data-clock>--.--</span>
-        </div>
-        <div class="side__visual nfc-panel" aria-hidden="true">
-                <svg class="nfc-panel__card" viewBox="0 0 240 160" fill="none">
-                    <rect x="8" y="8" width="224" height="144" rx="14" stroke="currentColor" stroke-width="5"/>
-                    <rect x="35" y="45" width="44" height="34" rx="5" stroke="currentColor" stroke-width="4"/>
-                    <path d="M127 52 Q155 80 127 108 M147 35 Q192 80 147 125 M108 68 Q119 80 108 92" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>
-                </svg>
-            </div>
-        <div class="stack-sm">
-            <h2 class="hero" id="alarm-title">Alat diambil tanpa verifikasi</h2>
-            <p class="hero-sub alarm__look">Peminjam: tempelkan KTM untuk mencatat peminjaman.</p>
-        </div>
-    </div>
-    <div class="alarm__main">
-        <strong class="alarm__bar-title">Alat diambil tanpa verifikasi</strong>
-        <div class="section-head alarm__head">
-            <h2>Belum tercatat</h2>
-            <span class="section-head__meta" id="alarm-count"></span>
-        </div>
-        <ul class="alarm__list" id="alarm-list"></ul>
-        <p class="alarm__text">Alat diambil tanpa sesi KTM. Kembalikan alat, atau tempelkan KTM dalam
-            30 detik untuk mencatat peminjaman. Alarm tetap tercatat untuk Pak Indra.</p>
-        <div class="alarm__admin">
-            <button type="button" class="btn btn--primary" id="alarm-close-btn">Tutup</button>
-            <button type="button" class="btn btn--secondary" id="alarm-admin-btn">Admin</button>
-            <form class="alarm__form" id="alarm-admin-form" hidden autocomplete="off">
-                <div class="field">
-                    <label class="field__label" for="alarm-pin">PIN admin</label>
-                    <input class="input" id="alarm-pin" type="password" inputmode="numeric" maxlength="12"
-                        autocomplete="off">
-                </div>
-                <button type="submit" class="btn btn--danger">Matikan alarm</button>
-                <button type="button" class="btn btn--secondary" id="alarm-admin-close">Batal</button>
-            </form>
-            <span class="alarm__error" id="alarm-error" role="alert"></span>
-        </div>
-    </div>
-</div>
 {% endblock %}
 
 {% block scripts %}

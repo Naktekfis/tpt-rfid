@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='icons/favicon-32.png') }}">
+    <title>Hubungkan HP - Orbit</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/ui.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/kiosk.css') }}">
+</head>
+
+<body data-flow="link" data-token="{{ token }}">
+{% from "_brand.html" import orbit, credit %}
+{% from "_phone_art.html" import art %}
+
+<main class="hp" data-state="ready">
+    <div class="hp__stage">{{ orbit() }}{{ art('buat') }}</div>
+    <div class="hp__body">
+        <span class="hp__tag hp__tag--warn">Hubungkan HP</span>
+        <h1>Hubungkan HP ke akun Anda</h1>
+        <p class="hp__lead">Buat passkey Orbit di HP ini. Passkey dipakai untuk masuk dengan sidik jari, wajah, atau PIN HP. Orbit tidak menerima data sidik jari atau wajah Anda.</p>
+        <div class="hp__who"><strong>{{ first_name }}</strong></div>
+        <p class="hp__msg" data-msg role="alert" hidden></p>
+        <button type="button" class="hp__btn" id="go">Buat passkey</button>
+        <p class="hp__close">Halaman ini boleh ditutup.</p>
+        {{ credit(false) }}
+    </div>
+</main>
+
+<main class="hp" data-state="ok" hidden>
+    <div class="hp__stage">{{ orbit() }}{{ art('tertaut') }}</div>
+    <div class="hp__body">
+        <span class="hp__tag hp__tag--ok">HP terhubung</span>
+        <h1>HP terhubung ke akun Anda</h1>
+        <p class="hp__lead">Passkey Orbit tersimpan di HP ini. Mulai sekarang, ketuk QR login di station, scan QR-nya, lalu masuk dengan sidik jari, wajah, atau PIN HP.</p>
+        <div class="hp__who"><strong data-name></strong></div>
+        <p class="hp__close">Halaman ini boleh ditutup.</p>
+        {{ credit(false) }}
+    </div>
+</main>
+
+<main class="hp" data-state="expired" hidden>
+    <div class="hp__stage">{{ orbit() }}{{ art('kedaluwarsa') }}</div>
+    <div class="hp__body">
+        <span class="hp__tag hp__tag--warn">Link tidak berlaku</span>
+        <h1>Link sudah tidak berlaku</h1>
+        <p class="hp__lead">Link Hubungkan HP hanya berlaku sebentar. Minta Pak Indra menampilkan QR yang baru, lalu scan lagi.</p>
+        <p class="hp__close">Halaman ini boleh ditutup.</p>
+        {{ credit(false) }}
+    </div>
+</main>
+
+<main class="hp" data-state="unsupported" hidden>
+    <div class="hp__stage">{{ orbit() }}{{ art('belum') }}</div>
+    <div class="hp__body">
+        <span class="hp__tag hp__tag--warn">Browser belum didukung</span>
+        <h1>Buka di Safari atau Chrome</h1>
+        <p class="hp__lead">Browser ini belum mendukung passkey. Salin link halaman ini, lalu buka di Safari (iPhone) atau Chrome (Android).</p>
+        <p class="hp__close">Halaman ini boleh ditutup.</p>
+        {{ credit(false) }}
+    </div>
+</main>
+
+<noscript><p class="hp__msg">Aktifkan JavaScript untuk memakai halaman ini.</p></noscript>
+<script src="{{ url_for('static', filename='js/phone_passkey.js') }}"></script>
+</body>
+
+</html>

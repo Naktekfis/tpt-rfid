@@ -8,21 +8,24 @@
     <p class="eyebrow">Ringkasan hari ini</p>
     <h1 class="hero" id="hero-title">Admin</h1>
     <p id="hero-date" class="hero-sub num"></p>
-    {# Alarms + unverified returns + overdue loans; shown only while above zero. #}
+    {# Tools taken without permission + overdue loans; shown only while above zero. #}
     <a class="btn btn--danger dash-hero__cta" id="todo-cta" href="{{ url_for('admin_monitor') }}" hidden></a>
 </section>
 
 <div class="load-notice" id="dash-error" role="status" hidden></div>
 
 <div class="stats" aria-label="Ringkasan">
-    <a class="stat stat--danger" href="{{ url_for('admin_monitor') }}"><span class="stat__num num" id="stat-alarms">–</span><span class="stat__label">Alarm terbuka</span></a>
-    <a class="stat" href="{{ url_for('admin_monitor') }}"><span class="stat__num num" id="stat-unverified">–</span><span class="stat__label">Belum diverifikasi</span></a>
+    <a class="stat stat--danger" href="{{ url_for('admin_monitor') }}"><span class="stat__num num" id="stat-markers">–</span><span class="stat__label">Diambil tanpa izin</span></a>
     <a class="stat" href="{{ url_for('admin_monitor') }}"><span class="stat__num num" id="stat-borrowed">–</span><span class="stat__label">Alat dipinjam</span></a>
     <a class="stat stat--warn" href="{{ url_for('admin_monitor') }}"><span class="stat__num num" id="stat-overdue">–</span><span class="stat__label">Terlambat</span></a>
 </div>
 
+<section class="section" aria-labelledby="dash-markers-title" id="dash-markers-section" hidden>
+    <div class="section-head"><h2 id="dash-markers-title">Diambil tanpa izin</h2></div>
+    <ul class="dash-loans" id="dash-markers"></ul>
+</section>
 <section class="section" aria-labelledby="dash-loans-title">
-    <div class="section-head"><h2 id="dash-loans-title">Sedang dipinjam</h2><a class="section-head__meta" id="dash-loans-all" href="{{ url_for('admin_monitor') }}#pane=2">Lihat semua</a></div>
+    <div class="section-head"><h2 id="dash-loans-title">Sedang dipinjam</h2><a class="section-head__meta" id="dash-loans-all" href="{{ url_for('admin_monitor') }}">Lihat semua</a></div>
     <ul class="dash-loans" id="dash-loans"><li class="dash-loans__empty">Memuat…</li></ul>
 </section>
 <section class="section" aria-labelledby="devices-title">

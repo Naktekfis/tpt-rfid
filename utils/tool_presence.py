@@ -408,12 +408,10 @@ class ToolPresenceService:
                 self._pending_return[epc] = now + RETURN_CONFIRM_SECONDS
                 return
             # "new" counts too: a borrowed tool already in the field at boot
-            # came back while the app was down.
-            if not self._kiosk_handled("on_tool_back", info):
-                if info["status"] == "borrowed":
-                    # Nobody identified: record the return, flag it unverified.
-                    self.database.close_borrow(info["id"], None, False)
-                self.database.close_alarms_for_tool(info["id"], "returned")
+            # came back while the app was down. Returns need no session.
+            if info["status"] == "borrowed":
+                self.database.close_borrow(info["id"])
+            self.database.close_alarms_for_tool(info["id"], "returned")
             return
 
         # "left"
@@ -462,11 +460,7 @@ class ToolPresenceService:
             info = self.database.get_tool_presence_info(epc)
             if info is None or info["status"] != "borrowed":
                 continue
-            if not self._kiosk_handled("on_tool_back", info):
-                # Put back soon after leaving: the borrower returned it.
-                txn = self.database.get_active_transaction_by_tool(str(info["id"]))
-                borrower = int(txn["student_id"]) if txn else None
-                self.database.close_borrow(info["id"], borrower, True)
+            self.database.close_borrow(info["id"])
             self.database.close_alarms_for_tool(info["id"], "returned")
 
     def _raise_alarm(self, info: Dict, event: PresenceEvent) -> None:
@@ -562,7 +556,3 @@ class ToolPresenceService:
                 compare = dict(self._compare)
             result["shadow"] = {**self.shadow.diagnostics(), **compare}
         return result
-
-    def acknowledge(self, alarm_id: int) -> bool:
-        with self.app.app_context():
-            return self.database.acknowledge_alarm(alarm_id, "admin")

@@ -24,11 +24,4 @@ def create_presence_blueprint(database, service, admin_required) -> Blueprint:
             }
         )
 
-    @bp.route("/api/alarms/<int:alarm_id>/ack", methods=["POST"])
-    @admin_required
-    def api_ack_alarm(alarm_id):
-        if service.acknowledge(alarm_id):
-            return jsonify({"success": True})
-        return jsonify({"success": False, "error": "Alarm tidak ditemukan"}), 404
-
     return bp

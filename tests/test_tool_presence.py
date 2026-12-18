@@ -1,7 +1,7 @@
 import pytest
 
 import app as app_module
-from utils import Tool, db
+from utils import Tool, Transaction, db
 from utils.presence import PresenceMonitor
 from utils.tool_presence import ToolPresenceService
 
@@ -115,15 +115,17 @@ def test_unknown_epcs_tracked_until_gone(env):
     assert service.unknown_epcs() == []
 
 
-def test_acknowledge(env, database):
+def test_marker_closes_only_on_rack_read(env, database):
+    """No admin ack: the "Diambil tanpa izin" marker ends when the tool is back."""
     service, _, clock = env
     make_tool(database, "T1")
     service.on_round(["T1"])
     clock.t = 6
     service.on_round([])
-    alarm_id = int(service.open_alarms()[0]["alarm_id"])
-    assert service.acknowledge(alarm_id) is True
-    assert service.acknowledge(alarm_id) is False
+    assert len(service.open_alarms()) == 1
+    assert not hasattr(service, "acknowledge")
+    service.on_round(["T1"])
+    service.on_round(["T1"])  # back = two reads
     assert service.open_alarms() == []
 
 
@@ -153,15 +155,13 @@ def test_presence_api(client, database):
     assert data["alarms"] == [] and "unknown_epcs" in data
 
 
-def test_ack_requires_admin(client, database):
+def test_ack_route_is_gone(client, database):
     tool = make_tool(database, "T9")
     alarm = database.create_alarm(int(tool["tool_id"]))
-    url = f"/api/alarms/{alarm['alarm_id']}/ack"
-    assert client.post(url).status_code == 401
     with client.session_transaction() as sess:
         sess["admin_logged_in"] = True
-    assert client.post(url).get_json() == {"success": True}
-    assert client.post(url).status_code == 404
+    assert client.post(f"/api/alarms/{alarm['alarm_id']}/ack").status_code != 200
+    assert len(database.get_open_alarms()) == 1
 
 
 def test_borrow_sets_due_at_one_day(database, student, tool):
@@ -179,14 +179,14 @@ def test_student_without_card(database):
     assert app_module.database is database
 
 
-def test_borrowed_tool_seen_at_boot_is_unverified_return(env, database, student):
+def test_borrowed_tool_seen_at_boot_is_returned(env, database, student):
     service, _, _ = env
     t = make_tool(database, "T1")
     database.borrow_tool_atomic(student["student_id"], t["tool_id"])
     service.on_round(["T1"])  # first sighting since start ("new")
     assert Tool.query.filter_by(rfid_uid="T1").one().status == "available"
-    unverified = database.get_unverified_returns()
-    assert len(unverified) == 1 and unverified[0]["tool_id"] == t["tool_id"]
+    txn = Transaction.query.one()
+    assert txn.status == "returned" and txn.returned_by_id == int(student["student_id"])
 
 
 @pytest.fixture()
@@ -247,9 +247,6 @@ def test_session_started_during_confirm_delay_borrows(confirm_env, database):
             if self.active:
                 self.taken.append(info["id"])
             return self.active
-
-        def on_tool_back(self, info):
-            return False
 
     kiosk = SessionKiosk()
     service.kiosk = kiosk
@@ -317,9 +314,6 @@ def test_session_borrow_marks_missing_without_alarm(confirm_env, database):
     class Session:
         def on_tool_left(self, info):
             return True
-
-        def on_tool_back(self, info):
-            return False
 
     service.kiosk = Session()
     service.on_round(["T1"])
