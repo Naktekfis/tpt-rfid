@@ -452,7 +452,7 @@ class RC522Reader(PN532Reader):
 NFC_READERS = {"rc522": RC522Reader, "pn532": PN532Reader}
 
 
-def create_nfc_reader(enabled: bool = False, model: str = "rc522", **kwargs):
+def create_nfc_reader(enabled: bool = False, model: str = "pn532", **kwargs):
     """Construct a reader without starting any hardware access."""
     if enabled:
         if model not in NFC_READERS:
