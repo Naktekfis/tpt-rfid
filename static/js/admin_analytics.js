@@ -1,7 +1,7 @@
 /*
  * /admin/analytics: one fetch of /api/admin/analytics for a WIB date range, rendered twice:
  * .an-d (station/PC: stats, tables, rank lists) and .an-m (phone: KPI grid, two-line rows).
- * CSS shows one of the two. "Unduh laporan PDF" = window.print(); print CSS shows both tabs.
+ * CSS shows one of the two. "Unduh laporan PDF" links to /api/admin/analytics.pdf (reportlab, both tabs).
  */
 (function () {
     'use strict';
@@ -110,11 +110,10 @@
     }
 
     // ---------- charts ----------
-    function heatGrid(heat, open, step) {
-        let max = 0, peak = null;
-        heat.forEach(function (row, d) {
-            row.forEach(function (v, i) { if (v > max) { max = v; peak = [d, i]; } });
-        });
+    function peakText(p) { return DAYS[p.day] + ' ' + hour(p.hour) + '-' + hour(p.hour + 1); }
+    function heatGrid(heat, open, step, peak) {
+        let max = 0;
+        heat.forEach(function (row) { row.forEach(function (v) { if (v > max) max = v; }); });
         const cells = [h('span')];
         heat[0].forEach(function (_, i) {
             cells.push(h('span', { class: 'heat__h num', text: i % step === 0 ? String(open + i).padStart(2, '0') : '' }));
@@ -126,11 +125,11 @@
                 cells.push(h('span', { class: 'heat__c' + (lvl ? ' l' + lvl : ''), title: DAYS[d] + ' ' + hour(open + i) + ': ' + v + ' pinjam' }));
             });
         });
-        const peakText = peak ? 'Puncak: ' + DAYS[peak[0]] + ' ' + hour(open + peak[1]) + '–' + hour(open + peak[1] + 1) + '.' : 'Belum ada peminjaman pada jam buka.';
+        const peakLine = peak ? 'Paling ramai: ' + peakText(peak) + '. Makin gelap kotaknya, makin banyak peminjaman dimulai di jam itu.' : 'Belum ada peminjaman pada jam buka.';
         const legend = h('div', { class: 'heat-legend' }, h('span', { text: 'Sepi' }),
             h('span', { class: 'heat__c' }), h('span', { class: 'heat__c l1' }), h('span', { class: 'heat__c l2' }),
             h('span', { class: 'heat__c l3' }), h('span', { class: 'heat__c l4' }), h('span', { text: 'Ramai' }));
-        return { grid: h('div', { class: 'heat', role: 'img', 'aria-label': 'Peminjaman per hari dan jam. ' + peakText }, ...cells), legend: legend, peak: peakText };
+        return { grid: h('div', { class: 'heat', role: 'img', 'aria-label': 'Peminjaman per hari dan jam. ' + peakLine }, ...cells), legend: legend, peak: peakLine };
     }
 
     function trend(weeks, sparse) {
@@ -149,29 +148,26 @@
     }
 
     // ---------- tab Alat ----------
-    function alarmMeta(u) {
-        const parts = [];
-        if (u.returned) parts.push(u.returned + ' kembali sendiri');
-        if (u.late_identify) parts.push(u.late_identify + ' diakui mahasiswa');
-        if (u.admin) parts.push(u.admin + ' ditutup admin');
-        if (u.open) parts.push(u.open + ' masih aktif');
-        return parts;
-    }
-
     function renderAlat(a, period) {
         const k = a.kpi;
         const dl = delta(k.loans, k.loans_prev);
         const items = [
             { num: String(k.loans), label: 'Peminjaman', delta: dl && dl.text, cls: dl && dl.cls },
-            { num: k.out_now + ' / ' + k.units, label: 'Unit sedang dipinjam' },
-            { num: String(k.empty), label: 'Kali habis di rak', delta: k.empty_worst ? k.empty_worst.name + ' ' + k.empty_worst.empty + ' kali' : null, cls: 'warn', on: k.empty > 0 },
-            { num: String(k.alarms), label: 'Alarm alat', delta: k.alarms_open ? k.alarms_open + ' belum selesai' : null, cls: k.alarms_open ? 'warn' : null },
+            { num: k.out_now + ' / ' + k.units, label: 'Unit sedang dipinjam', delta: 'saat ini' },
+            { num: String(k.empty), label: 'Kali alat habis di rak', delta: k.empty_worst ? 'terbanyak ' + k.empty_worst.name + ' (' + k.empty_worst.empty + ' kali)' : null, cls: 'warn', on: k.empty > 0 },
+            { num: k.peak ? DAYS[k.peak.day].slice(0, 3) + ' ' + hour(k.peak.hour) : '–', label: 'Jam paling ramai', delta: k.peak ? peakText(k.peak) : null },
         ];
         const ks = kpis(items);
         const open = period.open_hours[0], close = period.open_hours[1];
-        const usageHint = 'Pemakaian = bagian jam buka lab (Senin–Jumat ' + hour(open) + '–' + hour(close) + ') saat unit sedang di luar rak. Habis di rak = berapa kali tidak ada unit tersisa.';
+        const key = [
+            ['Pemakaian', 'berapa persen jam buka lab alat itu sedang di luar rak (dipinjam). Jenis dengan lebih dari 1 unit dihitung rata-rata.'],
+            ['Habis di rak', 'semua unit satu jenis sedang dipinjam, jadi tidak ada yang bisa diambil. Angka kedua = total lamanya.'],
+            ['Jam buka lab', 'Senin-Jumat ' + hour(open) + '-' + hour(close) + ' WIB. Malam dan akhir pekan tidak dihitung.'],
+        ];
+        const trendHint = 'Jumlah peminjaman per minggu. Batang paling gelap = minggu terakhir.';
         const maxTop = Math.max(1, ...a.top_units.concat(a.rare_units).map(function (u) { return u.loans; }));
-        const rareSub = function (u) { return u.last ? 'terakhir ' + day(u.last) : 'belum pernah dipinjam'; };
+        const rareSub = function (u) { return u.last ? 'terakhir ' + day(u.last) : 'tidak dipinjam dalam periode ini'; };
+        const emptyText = function (t) { return t.empty ? t.empty + ' kali · ' + Math.round(t.empty_seconds / 3600) + NB + 'j' : 'Tidak pernah'; };
 
         // Desktop
         const d = $('d-alat');
@@ -180,10 +176,12 @@
         if (a.notes.length) {
             d.appendChild(h('section', { class: 'anote', 'aria-labelledby': 'note-alat' },
                 h('h2', { id: 'note-alat', text: 'Perlu perhatian' }),
-                h('ul', null, ...a.notes.map(function (n) { return h('li', null, h('strong', { text: n.name }), ' ' + n.text); }))));
+                h('ul', null, ...a.notes.map(function (n) {
+                    return h('li', null, h('span', { class: 'anote__tag', text: n.tag }), h('span', null, h('strong', { text: n.name + ':' }), ' ' + n.text));
+                }))));
         }
-        d.appendChild(sec('Pemakaian per jenis', 'urut dari pemakaian tertinggi', [hint(usageHint),
-            table([['Jenis'], ['Dipinjam'], ['Pemakaian', '26%'], ['Habis di rak'], ['Rata-rata lama'], ['Telat']],
+        d.appendChild(sec('Pemakaian per jenis', 'urut dari pemakaian tertinggi', [
+            table([['Jenis'], ['Dipinjam'], ['Pemakaian', '24%'], ['Habis di rak'], ['Rata-rata lama pinjam'], ['Terlambat kembali']],
                 a.types.map(function (t) {
                     if (!t.units) {
                         return h('tr', null, nameCell(t.name, '0 unit'), td(t.loans ? t.loans + ' kali' : '-', 'num'),
@@ -191,26 +189,21 @@
                     }
                     return h('tr', null, nameCell(t.name, t.units + ' unit'), td(t.loans + ' kali', 'num'),
                         h('td', null, h('span', { class: 'abar-cell' }, bar(t.usage, t.usage >= 70), h('span', { class: 'num', text: t.usage + '%' }))),
-                        td(t.empty + '×', 'num' + (t.empty >= 5 ? ' status status--warn' : '')), td(dur(t.avg_seconds), 'num'), td(t.late, 'num'));
+                        td(emptyText(t), 'num' + (t.empty >= 5 ? ' status status--warn' : '')), td(dur(t.avg_seconds), 'num'), td(t.late + ' kali', 'num'));
                 }))]));
-        const heatD = heatGrid(a.heat, open, 1);
+        d.appendChild(h('aside', { class: 'akey', 'aria-label': 'Keterangan' }, h('h3', { text: 'Keterangan' }),
+            h('dl', null, ...key.flatMap(function (x) { return [h('dt', { text: x[0] }), h('dd', { text: x[1] })]; }))));
+        const heatD = heatGrid(a.heat, open, 1, k.peak);
         d.appendChild(grid(
             sec('Waktu ramai', 'peminjaman per jam · WIB', [heatD.grid, heatD.legend, hint(heatD.peak)]),
-            sec('Tren mingguan', a.trend.length + ' minggu terakhir', trend(a.trend, false))));
+            sec('Tren mingguan', a.trend.length + ' minggu terakhir', trend(a.trend, false).concat(hint(trendHint)))));
         d.appendChild(grid(
             sec('Unit paling sering dipinjam', 'kali pinjam', [a.top_units.length ? rankList(a.top_units.map(function (u) {
                 return { name: u.name, p: pct(u.loans, maxTop), val: u.loans };
             })) : none()]),
             sec('Unit paling jarang dipinjam', 'kali pinjam', [rankList(a.rare_units.map(function (u) {
                 return { name: u.name, sub: rareSub(u), p: pct(u.loans, maxTop), val: u.loans };
-            })), hint('Unit yang tidak pernah dipinjam dalam periode ini juga muncul di sini.')])));
-        d.appendChild(sec('Alarm per unit', 'dalam periode ini', [a.alarm_units.length ? table(
-            [['Unit'], ['Alarm'], ['Kembali sendiri'], ['Diakui mahasiswa'], ['Ditutup admin'], ['Terakhir']],
-            a.alarm_units.map(function (u) {
-                return h('tr', null, nameCell(u.name, u.open ? u.open + ' masih aktif' : ''), td(u.alarms, 'num'), td(u.returned, 'num'),
-                    td(u.late_identify, 'num'), td(u.admin, 'num'), td(UI.formatWibDate(u.last), 'num'));
-            })) : hint('Tidak ada alarm pada periode ini.'),
-        hint('Kembali sendiri = alat terbaca lagi di rak. Diakui mahasiswa = mahasiswa menempelkan kartu setelah alarm, lalu peminjaman dicatat.')], ' section-head--danger'));
+            })), hint('Termasuk unit yang tidak dipinjam sama sekali dalam periode ini.')])));
 
         // Phone
         const m = $('m-alat');
@@ -220,25 +213,26 @@
             m.appendChild(h('section', { class: 'm-sec m-note', 'aria-labelledby': 'm-note' },
                 h('h2', { id: 'm-note', class: 'm-note__h', text: 'Perlu perhatian' }),
                 h('ul', null, ...a.notes.map(function (n) {
-                    return h('li', null, h('span', { class: 'm-note__dot', 'aria-hidden': 'true' }), h('span', null, h('strong', { text: n.name }), ' ' + n.text));
+                    return h('li', null, h('span', { class: 'm-note__dot', 'aria-hidden': 'true' }),
+                        h('span', null, h('span', { class: 'm-note__tag', text: n.tag }), h('strong', { text: n.name + ':' }), ' ' + n.text));
                 }))));
         }
-        m.appendChild(msec('Pemakaian per jenis', 'jam di luar rak', [mlist(a.types.map(function (t) {
+        m.appendChild(msec('Pemakaian per jenis', '', [mlist(a.types.map(function (t) {
             if (!t.units) return mrow(t.name, 'Belum ada unit', '–');
-            return mrow(t.name, t.units + ' unit · ' + t.loans + ' kali · habis ' + t.empty + '× · telat ' + t.late, t.usage + '%', t.usage, t.usage >= 70, dur(t.avg_seconds));
-        })), foot(usageHint.split('. Habis')[0] + '. Angka kecil di kanan = rata-rata lama pinjam.')]));
-        const heatM = heatGrid(a.heat, open, 2);
+            return mrow(t.name, t.units + ' unit · dipinjam ' + t.loans + ' kali · terlambat ' + t.late + ' · ' +
+                (t.empty ? 'habis di rak ' + emptyText(t) : 'tidak pernah habis di rak'), t.usage + '%', t.usage, t.usage >= 70, 'rata-rata ' + dur(t.avg_seconds));
+        })), h('aside', { class: 'm-key', 'aria-label': 'Keterangan' }, h('b', { text: 'Keterangan' }), ...key.map(function (x) {
+            return h('p', null, h('strong', { text: x[0] + ':' }), ' ' + x[1]);
+        }))]));
+        const heatM = heatGrid(a.heat, open, 2, k.peak);
         m.appendChild(msec('Waktu ramai', 'WIB', [heatM.grid, heatM.legend, foot(heatM.peak)]));
-        m.appendChild(msec('Tren mingguan', a.trend.length + ' minggu', trend(a.trend, true)));
+        m.appendChild(msec('Tren mingguan', a.trend.length + ' minggu', trend(a.trend, true).concat(foot(trendHint))));
         m.appendChild(msec('Paling sering dipinjam', 'kali', [a.top_units.length ? mlist(a.top_units.map(function (u) {
             return mrow(u.name, '', u.loans, pct(u.loans, maxTop));
         })) : none(true)]));
         m.appendChild(msec('Paling jarang dipinjam', 'kali', [mlist(a.rare_units.map(function (u) {
             return mrow(u.name, rareSub(u), u.loans, pct(u.loans, maxTop));
         }))]));
-        m.appendChild(msec('Alarm per unit', '', [a.alarm_units.length ? mlist(a.alarm_units.map(function (u) {
-            return mrow(u.name, alarmMeta(u).concat('terakhir ' + day(u.last)).join(' · '), u.alarms);
-        })) : foot('Tidak ada alarm pada periode ini.')]));
     }
 
     // ---------- tab Peminjam ----------
@@ -249,10 +243,9 @@
             { num: String(k.active), label: 'Peminjam aktif', delta: 'dari ' + k.roster + ' di Daftar NIM' },
             { num: String(k.new), label: 'Peminjam baru', delta: 'pertama kali pinjam' },
             { num: k.on_time === null ? '–' : k.on_time + '%', label: 'Kembali tepat waktu', delta: dt && dt.text, cls: dt && dt.cls },
-            { num: dur(k.avg_seconds), label: 'Rata-rata lama', delta: 'per pinjam · batas ' + p.loan_days + ' hari' },
+            { num: dur(k.avg_seconds), label: 'Rata-rata lama pinjam', delta: 'batas ' + p.loan_days + ' hari' },
         ]);
         const maxTop = Math.max(1, ...p.top.map(function (s) { return s.loans; }));
-        const angkatanHint = 'Angkatan dibaca dari NIM: 13323018 → 2023. Dihitung dari mahasiswa di Daftar NIM yang meminjam pada periode ini.';
         const longVal = function (s) { return dur(s.seconds) + (s.open ? ' (belum kembali)' : ''); };
         const year = function (nim) { return nim ? '20' + nim.slice(3, 5) : '–'; };
 
@@ -265,14 +258,14 @@
             })) : none()]),
             sec('Paling sering terlambat', 'telat dari total pinjam', [p.late.length ? rankList(p.late.map(function (s) {
                 return { name: s.name, sub: s.nim, p: pct(s.late, s.loans), val: s.late + ' dari ' + s.loans, warn: true };
-            })) : hint('Tidak ada yang terlambat pada periode ini.'), hint('Hanya terlihat di Mode Admin.')])));
+            })) : hint('Tidak ada yang terlambat pada periode ini.')])));
         d.appendChild(grid(
             sec('Keaktifan per angkatan', 'dari Daftar NIM', [p.years.length ? table([['Angkatan'], ['Meminjam', '50%'], ['Mahasiswa']],
                 p.years.map(function (y) {
                     const v = pct(y.active, y.students);
                     return h('tr', null, nameCell(y.year), h('td', null, h('span', { class: 'abar-cell' }, bar(v), h('span', { class: 'num', text: v + '%' }))),
                         td(y.active + ' dari ' + y.students, 'num'));
-                })) : hint('Daftar NIM masih kosong.'), hint(angkatanHint)]),
+                })) : hint('Daftar NIM masih kosong.')]),
             sec('Peminjaman terlama', 'batas ' + p.loan_days + ' hari', [p.longest.length ? rankList(p.longest.map(function (s) {
                 return { name: s.name, sub: s.tool, val: longVal(s) };
             }), true) : none()])));
@@ -290,11 +283,11 @@
         })) : none(true)]));
         m.appendChild(msec('Paling sering terlambat', 'telat / pinjam', [p.late.length ? mlist(p.late.map(function (s) {
             return mrow(s.name, s.nim, s.late + '/' + s.loans, pct(s.late, s.loans), true);
-        })) : foot('Tidak ada yang terlambat pada periode ini.'), foot('Hanya terlihat di Mode Admin.')]));
+        })) : foot('Tidak ada yang terlambat pada periode ini.')]));
         m.appendChild(msec('Keaktifan per angkatan', 'meminjam', [mlist(p.years.map(function (y) {
             const v = pct(y.active, y.students);
             return mrow(y.year, y.active + ' dari ' + y.students + ' mahasiswa', v + '%', v);
-        })), foot(angkatanHint)]));
+        }))]));
         m.appendChild(msec('Peminjaman terlama', 'batas ' + p.loan_days + ' hari', [p.longest.length ? mlist(p.longest.map(function (s) {
             return mrow(s.name, s.tool, longVal(s));
         })) : none(true)]));
@@ -320,12 +313,12 @@
         const text = day(period.start, period.start.slice(0, 4) !== period.end.slice(0, 4)) + ' – ' + day(period.end, true);
         $('an-range').textContent = text;
         $('an-range-m').textContent = text + (period.compare ? ' · dibanding periode sebelumnya' : '');
-        document.querySelectorAll('[data-range-text]').forEach(function (el) { el.textContent = text; });
     }
 
     async function load() {
         const v = ++version;
         const q = 'end=' + $('an-end').value + ($('an-start').value ? '&start=' + $('an-start').value : '');
+        document.querySelectorAll('[data-pdf]').forEach(function (a) { a.href = '/api/admin/analytics.pdf?' + q; });
         let data;
         try {
             data = await UI.fetchJSON('/api/admin/analytics?' + q);
@@ -378,12 +371,10 @@
         const open = $('an-form').classList.toggle('is-open');
         this.setAttribute('aria-expanded', String(open));
     });
-    // The Android app's WebView has no print dialog: hide the button there.
-    const canPrint = !(window.TptNative && typeof window.TptNative.postMessage === 'function');
-    document.querySelectorAll('[data-print]').forEach(function (b) {
-        if (!canPrint) { b.closest('section').hidden = true; return; }
-        b.addEventListener('click', function () { window.print(); });
-    });
+    // The Android app's WebView refuses downloads: hide the PDF button there.
+    if (window.TptNative && typeof window.TptNative.postMessage === 'function') {
+        document.querySelectorAll('[data-pdf-wrap]').forEach(function (el) { el.hidden = true; });
+    }
 
     selectTab(location.hash === '#peminjam' ? 'peminjam' : 'alat');
     setRange('30');

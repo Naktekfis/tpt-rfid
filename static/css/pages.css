@@ -1427,7 +1427,7 @@ input[type="date"].input {
 .login__top .orbit { height: 3.25rem; margin: -0.375rem 0; }
 
 /* ---------- Analitik (/admin/analytics): .an-d = station/PC markup, .an-m = phone markup ---------- */
-.an-m, .an-print-h { display: none; }
+.an-m { display: none; }
 .atabs { display: flex; max-width: 30rem; margin: 0 0 var(--sp-6); }
 .atabs > a {
   flex: 1 1 0; display: flex; align-items: center; justify-content: center; min-height: 48px; margin-left: -1px;
@@ -1440,9 +1440,24 @@ input[type="date"].input {
 .stat__delta { font-size: var(--fs-sm); color: var(--c-text-muted); }
 .stat__delta--up { color: var(--c-brand); font-weight: 600; }
 .stat__delta--warn { color: var(--c-warn); font-weight: 600; }
+.an-page .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 760px) { .an-page .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .anote { margin: 0 0 var(--sp-8); padding: var(--sp-4) var(--sp-5); background: var(--c-fill); }
 .anote h2 { margin: 0 0 var(--sp-2); font-size: var(--fs-base); text-transform: uppercase; letter-spacing: 0.06em; color: var(--c-ink); }
-.anote ul { margin: 0; padding-left: 1.1rem; display: grid; gap: var(--sp-1); }
+.anote ul { margin: 0; padding-left: 0; list-style: none; display: grid; gap: var(--sp-1); }
+.anote li { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr); align-items: baseline; gap: var(--sp-3); line-height: 1.5; }
+.anote__tag { justify-self: start; padding: 0 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.02em; color: var(--c-warn); border: 1px solid currentColor; }
+/* Keterangan: same family as Perlu perhatian, much quieter: no fill, thin rule, small muted text. */
+.akey { margin: var(--sp-4) 0 var(--sp-10); padding: var(--sp-1) 0 var(--sp-1) var(--sp-4); border-left: 2px solid #e6dcbf; font-size: var(--fs-sm); line-height: 1.5; color: var(--c-text-muted); }
+.akey h3 { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--c-text-muted); }
+.akey dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px var(--sp-3); margin: var(--sp-1) 0 0; }
+.akey dt { font-weight: 600; color: var(--c-ink); }
+.akey dd { margin: 0; }
+.akey + .agrid { margin-top: 0; }
+.anhead-actions[hidden] { display: none; }
+.anhead-actions { display: flex; flex-direction: column; align-items: flex-end; gap: var(--sp-1); }
+.anhead-actions .section-head__meta { white-space: nowrap; }
+.btn__ic { width: 1.1em; height: 1.1em; margin-right: var(--sp-2); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .agrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-10); margin: var(--sp-10) 0; }
 .agrid > .section { margin: 0; }
 .abar { display: block; height: 10px; background: var(--c-fill); min-width: 6rem; }
@@ -1473,9 +1488,6 @@ input[type="date"].input {
 .trend__w:last-child i { background: var(--c-brand); }
 .trend-x { display: flex; gap: var(--sp-3); padding-top: var(--sp-2); font-size: var(--fs-sm); color: var(--c-text-muted); }
 .trend-x span { flex: 1 1 0; text-align: center; }
-.areport { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-6); margin-top: var(--sp-10); padding: var(--sp-6) 0 var(--sp-4); border-top: 1px solid var(--c-ink); }
-.areport h2 { margin: 0 0 var(--sp-1); font-size: var(--fs-xl); }
-.areport p { margin: 0; color: var(--c-text-muted); }
 @media (max-width: 760px) { .agrid { grid-template-columns: minmax(0, 1fr); } }
 @media screen and (max-width: 600px) {
   .an-d { display: none !important; }
@@ -1490,8 +1502,6 @@ input[type="date"].input {
   .trend { gap: 6px; height: 120px; padding-top: var(--sp-5); }
   .trend__w { font-size: 12px; }
   .trend-x { gap: 6px; font-size: 11px; }
-  .areport { flex-direction: column; align-items: stretch; }
-  .areport .btn { width: 100%; }
 
   /* Phone layout: chips for the period, KPI grid, full-bleed sections split by a thick cream rule, two-line rows. */
   .an-m { padding-top: 4px; }
@@ -1528,18 +1538,11 @@ input[type="date"].input {
   .m-note ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.4; }
   .m-note li { display: flex; gap: 10px; }
   .m-note__dot { flex: none; width: 6px; height: 6px; margin-top: 8px; background: var(--c-warn); }
+  .m-note__tag { display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--c-warn); }
+  .m-key { margin: 12px 0 0; padding: 2px 0 2px 12px; border-left: 2px solid #e6dcbf; font-size: 12px; line-height: 1.5; color: var(--c-text-muted); }
+  .m-key b { display: block; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
+  .m-key p { margin: 2px 0 0; }
+  .m-key strong { color: var(--c-ink); font-weight: 600; }
   .m-report { padding-bottom: 24px; }
   .m-report__btn { width: 100%; min-height: 48px; }
-}
-/* "Unduh laporan PDF" = window.print(): both tabs, station/PC markup, no chrome. */
-@media print {
-  @page { margin: 12mm; }
-  .app, .app-main { height: auto !important; min-height: 0 !important; overflow: visible !important; }
-  .topbar, .site-nav, .pback, .an-page .toolbar, .an-m, .atabs, .areport, .page__credit, #toasts, #banners { display: none !important; }
-  .an-page [role="tabpanel"][hidden] { display: block !important; }
-  .an-print-h { display: block; }
-  h2.an-print-h { margin: 0 0 var(--sp-4); font-size: var(--fs-2xl); }
-  #panel-peminjam { break-before: page; }
-  .an-page section, .an-page .stat, .an-page tr, .an-page .arank li { break-inside: avoid; }
-  .an-page * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
