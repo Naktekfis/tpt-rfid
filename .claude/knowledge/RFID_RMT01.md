@@ -15,7 +15,7 @@ Source: docs.electron.id/el-uhf-rmt01, electron.id/protocol/el-uhf-rmt01-protoco
 
 ## Driver
 - `utils/rmt01_reader.py`: on every connect stop any stream, send the settings, read back info (fingerprint `rmt01:hw:sw:pPOWER:hHOP:qQUERY`), start `0x27 FFFF`; cut the stream into 0.1 s rounds for presence; restart the stream after 1 s silence, reconnect after 5 s. `RFID_RMT01_RSSI_MIN` drops weak reads.
-- MultiReader with RMT01 children runs them concurrently (no `beam` turn-taking); give them disjoint hop lists.
+- One RMT01 on the rack (user, 2026-12-18). The factory still builds a MultiReader for several ports, but they would run concurrently on the same `RFID_RMT01_HOP`; untested.
 
 ## First reads (2026-12-18, test placement, VX6336 still inventorying)
 - 20 s at 26 dBm: 2 EPCs, the near one in 58-70 % of 0.1 s windows (RSSI ~-49), multimeter #1 4-6 % (RSSI ~-63). Placement sweep still to do.
