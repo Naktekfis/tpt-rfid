@@ -3,16 +3,44 @@
 {% block title %}Keamanan — Orbit Admin{% endblock %}
 {% block page %}
 <div class="page-head">
-    <div><h1>Keamanan</h1><p>Dokumentasi alat diambil tanpa izin dan kondisi kamera.</p></div>
-    <span id="security-condition" class="status" role="status">Memuat…</span>
+    <div><h1>Keamanan</h1><p>Klip kamera saat alat diambil tanpa izin, dan kondisi kamera rak.</p></div>
+    <span class="kcam" id="security-condition" role="status"><span class="kcam__dot" aria-hidden="true"></span><span id="security-condition-text">Memuat…</span></span>
 </div>
-<p class="field__hint">Gambar gelap atau datar menunjukkan dugaan kamera tertutup atau cahaya kurang. Foto dan klip (20 detik sebelum sampai 10 detik sesudah kejadian) adalah dokumentasi, bukan verifikasi identitas. Bila penyimpanan penuh, klip tertua dihapus; foto dan catatan tetap ada. Pengakuan admin tidak menandakan kamera sudah pulih.</p>
 <p id="security-error" class="status status--danger" role="alert" hidden></p>
 <section class="section" aria-labelledby="security-title" data-pane="Kejadian">
+    {# The clip opened from Alat/Home (#clip-<id>) or from "Putar klip" below; hidden until one is opened. #}
+    <div class="kev" id="kev" hidden>
+        <div class="kplayer">
+            <div class="clip__frame"><img class="clip__img" id="kev-img" alt=""><span class="clip__stamp num" id="kev-stamp"></span><span class="clip__len num" id="kev-len"></span></div>
+            <div class="kseek">
+                <button type="button" class="btn btn--secondary btn--sm" id="kev-toggle">Putar</button>
+                <div class="kseek__track"><input type="range" min="0" step="1" value="0" id="kev-seek" aria-label="Posisi klip"><i class="kseek__mark" id="kev-mark" aria-hidden="true"></i></div>
+                <span class="num kseek__t" id="kev-t"></span>
+            </div>
+            <p class="kseek__x" id="kev-out"></p>
+        </div>
+        <div class="kev__info">
+            <p class="kev__from" id="kev-from"></p>
+            <h2 id="kev-title"></h2>
+            <div class="ustate" id="kev-state"></div>
+            <dl class="udl" id="kev-dl"></dl>
+            <a class="kev__unit" href="{{ url_for('admin_monitor') }}">Lihat unit di Alat ›</a>
+        </div>
+    </div>
     <div class="section-head"><h2 id="security-title">Kejadian terbaru</h2><span class="section-head__meta">100 kejadian terakhir · waktu WIB</span></div>
-    <table data-page-size="10" class="table"><thead><tr>
-        <th scope="col">Kejadian</th><th scope="col">Waktu</th><th scope="col">Dokumentasi</th><th scope="col">Penyelesaian</th><th scope="col">Tindakan</th>
-    </tr></thead><tbody id="security-events"><tr><td colspan="5" class="empty">Memuat…</td></tr></tbody></table>
+    <div class="kchips" id="kchips" role="group" aria-label="Saring kejadian">
+        <button type="button" data-kind="" aria-pressed="true">Semua <span class="num" id="kc-all"></span></button>
+        <button type="button" data-kind="taken" aria-pressed="false">Diambil tanpa izin <span class="num" id="kc-taken"></span></button>
+        <button type="button" data-kind="camera" aria-pressed="false">Kamera <span class="num" id="kc-camera"></span></button>
+    </div>
+    <table data-page-size="10" class="table ktable"><thead><tr>
+        <th scope="col">Kejadian</th><th scope="col">Waktu</th><th scope="col">Klip / foto</th><th scope="col">Keadaan</th>
+    </tr></thead><tbody id="security-events"><tr><td colspan="4" class="empty">Memuat…</td></tr></tbody></table>
+    <div class="kstore" id="kstore" hidden>
+        <div class="kstore__t"><span>Penyimpanan klip</span><span class="num" id="kstore-n"></span></div>
+        <span class="abar"><span id="kstore-bar"></span></span>
+        <p>Bila penyimpanan penuh, klip tertua dihapus otomatis; catatan kejadian tetap ada. Klip adalah dokumentasi, bukan bukti identitas.</p>
+    </div>
 </section>
 
 <section class="section" aria-labelledby="faces-title" data-pane="Wajah admin" data-pane-count="faces-count">

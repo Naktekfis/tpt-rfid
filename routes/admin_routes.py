@@ -109,6 +109,12 @@ def create_admin_blueprint(
             return _error("Alat tidak ditemukan", 404)
         return jsonify({"success": True})
 
+    @bp.route("/api/admin/tool_units/<int:tool_id>/history")
+    @admin_required
+    def api_unit_history(tool_id):
+        # Unit sheet on Alat: the last few loans and "Diambil tanpa izin" markers.
+        return jsonify({"success": True, "history": database.get_unit_history(tool_id)})
+
     @bp.route("/api/admin/tool_types", methods=["GET"])
     @admin_required
     def api_tool_types():

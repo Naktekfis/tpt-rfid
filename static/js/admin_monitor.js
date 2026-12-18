@@ -221,7 +221,8 @@
                     danger: true, separate: true, onSelect: function () { deleteTool(t, menu); } },
             ]);
             body.appendChild(h('tr', markers[t.tool_id] ? { class: 'row--taken' } : null,
-                h('td', null, h('strong', { text: t.name }), h('span', { class: 'sub num', text: t.rfid_uid || '' }),
+                h('td', null, h('button', { type: 'button', class: 'unitlink', text: t.name, onclick: function () { openUnit(t, type); } }),
+                    h('span', { class: 'sub num', text: t.rfid_uid || '' }),
                     markers[t.tool_id] ? h('span', { class: 'taken-m' }, markerLabel(markers[t.tool_id])) : null),  // phone row 2
                 h('td', null, borrowed ? personCell(t.borrower_name, t.borrower_nim, t.borrower_photo_url) : h('span', { class: 'muted', text: '-' })),
                 h('td', { class: 'num' }, borrowed ? UI.wibDateEl(t.borrow_time_wib, true) : null),
@@ -234,6 +235,58 @@
                 h('td', { class: 'actions' }, menu)));
         });
     }
+
+    // ---------- Unit sheet: state, clip link, details and the last loans/markers ----------
+
+    async function openUnit(t, type) {
+        const m = markers[t.tool_id];
+        const kind = B.markOf(t);
+        $('ud-photo').replaceChildren(B.toolPhoto(t.photo_url, type ? type.name : t.name, 'md'));
+        $('ud-title').textContent = t.name;
+        $('ud-epc').textContent = t.rfid_uid ? 'EPC ' + t.rfid_uid : '';
+        const state = $('ud-state');
+        state.className = 'ustate' + (m ? ' ustate--taken' : '');
+        state.textContent = '';
+        if (m) {
+            state.append(h('div', { class: 'ustate__t' }, h('span', { class: 'unit-mark unit-mark--missing', 'aria-hidden': 'true' }), 'Diambil tanpa izin'),
+                h('p', { class: 'num', text: 'Sejak ' + m.since + '. Alat keluar dari rak tanpa sesi KTM atau QR.' }),
+                h('p', { class: 'muted', text: 'Tanda ini hilang sendiri saat alat terbaca lagi di rak. Tidak ada yang perlu ditutup.' }));
+        } else {
+            const text = t.status === 'borrowed'
+                ? (t.is_overdue ? 'Terlambat. ' : '') + 'Dipinjam ' + t.borrower_name + ', batas ' + UI.formatWibDate(t.due_at, true) + '.'
+                : kind === 'present' ? 'Ada di rak.' : 'Belum terbaca di rak.';
+            state.append(h('div', { class: 'ustate__t' }, h('span', { class: 'unit-mark unit-mark--' + kind, 'aria-hidden': 'true' }), B.labelOf(kind).replace(/^./, function (c) { return c.toUpperCase(); })),
+                h('p', { text: text }));
+        }
+        const count = tools.filter(function (x) { return String(x.type_id) === String(t.type_id); }).length;
+        const dl = $('ud-dl');
+        dl.textContent = '';
+        const row = function (k, v) { dl.append(h('div', null, h('dt', { text: k }), h('dd', { class: 'num', text: v }))); };
+        if (type) row('Jenis', type.name + ' (' + count + ' unit)');
+        row('Peminjam', t.status === 'borrowed' ? t.borrower_name : (m ? 'Tanpa sesi' : '-'));
+        if (readers && t.rfid_uid) row('Pembaca', readerRates(t.rfid_uid));
+        $('ud-clip').hidden = !(m && m.clip_url);
+        if (m && m.clip_url) $('ud-clip').href = m.clip_url;
+        const hist = $('ud-hist');
+        hist.replaceChildren(h('li', null, h('span'), h('span', { text: 'Memuat…' })));
+        $('unit-sheet').showModal();
+        try {
+            const res = await UI.fetchJSON('/api/admin/tool_units/' + t.tool_id + '/history');
+            if (!res.success) throw new Error(res.error);
+            hist.textContent = '';
+            (res.history || []).forEach(function (e) {
+                const what = e.kind === 'taken'
+                    ? h('span', { class: 'is-taken', text: 'Diambil tanpa izin' })
+                    : h('span', { text: 'Dipinjam ' + e.student_name + (e.ended_at ? ', kembali ' + UI.formatWibTime(e.ended_at) : ', belum kembali') });
+                hist.append(h('li', null, h('span', { class: 'num', text: UI.formatWibDate(e.at, true) }), what));
+            });
+            if (!hist.children.length) hist.append(h('li', null, h('span'), h('span', { class: 'muted', text: 'Belum ada riwayat.' })));
+        } catch (e) {
+            hist.replaceChildren(h('li', null, h('span'), h('span', { class: 'muted', text: 'Riwayat belum dapat dimuat.' })));
+        }
+    }
+    $('ud-close').addEventListener('click', function () { $('unit-sheet').close(); });
+    $('unit-sheet').addEventListener('click', function (e) { if (e.target === e.currentTarget) e.currentTarget.close(); });  // backdrop tap
 
     async function deleteTool(t, button) {
         if (t.status === 'borrowed') {

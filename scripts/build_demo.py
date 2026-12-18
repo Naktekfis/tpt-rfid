@@ -199,6 +199,9 @@ def main() -> None:
             write_page(page, res.get_data(as_text=True))
         apis = {url.split("?")[0]: get_json(client, url) for url in APIS}
         apis["/api/station/qr"] = station_qr
+        for t in Tool.query.all():  # unit sheet on Alat: "Riwayat unit" per unit
+            url = "/api/admin/tool_units/%d/history" % t.id
+            apis[url] = get_json(client, url)
         # The page opens on "30 hari"; record that range so the deltas show.
         end = (datetime.utcnow() + timedelta(hours=7)).date()
         apis["/api/admin/analytics"] = get_json(

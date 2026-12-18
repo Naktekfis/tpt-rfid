@@ -50,7 +50,7 @@
             </select>
         </div>
     </div>
-    <p class="field__hint">Tombol Kelola di tiap baris: kirim pengingat, ubah unit atau jenis alat, dan hapus unit.</p>
+    <p class="field__hint">Ketuk nama alat untuk detail unit dan klip kamera. Diambil tanpa izin = alat keluar dari rak tanpa sesi KTM atau QR; tanda ini hilang sendiri saat alat terbaca lagi di rak.</p>
     <table data-page-size="15" class="table">
         <thead>
             <tr>
@@ -71,6 +71,26 @@
 {% endblock %}
 
 {% block overlays %}
+{# Unit detail: dialog on station/PC, bottom sheet on phone (.sheet). Filled by admin_monitor.js. #}
+<dialog class="dialog udetail sheet" id="unit-sheet" aria-labelledby="ud-title">
+    <div class="sheet__grab" aria-hidden="true"></div>
+    <div class="udetail__head">
+        <div id="ud-photo"></div>
+        <div class="udetail__title"><h2 id="ud-title"></h2><span class="sub num" id="ud-epc"></span></div>
+        <button type="button" class="dialog__close" id="ud-close" aria-label="Tutup">×</button>
+    </div>
+    <div class="udetail__body">
+        <div><div class="ustate" id="ud-state"></div></div>
+        <div>
+            <dl class="udl" id="ud-dl"></dl>
+            <div class="uhist"><h3>Riwayat unit</h3><ol id="ud-hist"><li><span></span><span>Memuat…</span></li></ol></div>
+        </div>
+    </div>
+    <div class="dialog__actions">
+        <a class="btn btn--secondary" href="{{ url_for('admin_history') }}">Riwayat lengkap</a>
+        <a class="btn btn--primary" id="ud-clip" hidden><svg class="btn__ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="14" height="12"/><path d="M16 10l6-3v10l-6-3z"/></svg>Lihat klip</a>
+    </div>
+</dialog>
 <dialog class="dialog" id="edit-tool" aria-labelledby="edit-title">
     <form id="edit-form">
         <h2 id="edit-title">Ubah unit</h2>
