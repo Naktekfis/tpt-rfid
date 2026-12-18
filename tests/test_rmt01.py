@@ -26,6 +26,8 @@ def h(s):
         (rmt01.auto_hop_command(True), "BB00AD0001FFAD7E"),
         (rmt01.set_demod_command(3, 6, 0x01B0), "BB00F000040306 01B0AE7E"),
         (rmt01.set_channel_command(1), "BB00AB000101AD7E"),
+        (rmt01.select_mode_command(1), "BB0012000101147E"),
+        (rmt01.select_all_command(), "BB000C0007 01 00000020 00 00 34 7E"),
     ],
 )
 def test_builders_match_vendor_examples(built, documented):
@@ -61,8 +63,9 @@ def test_writes_and_settings_are_not_read_commands(cmd):
         lambda: rmt01.set_channel_command(12),  # 923.125 MHz, outside 920-923
         lambda: rmt01.hop_list_command([8, 12]),
         lambda: rmt01.hop_list_command([8, 8]),
-        lambda: rmt01.set_demod_command(3, 6, 0x01AF),
+        lambda: rmt01.set_demod_command(3, 6, 0x00AF),
         lambda: rmt01.set_query_command(16),
+        lambda: rmt01.select_mode_command(3),
     ],
 )
 def test_out_of_range_settings_are_refused(call):

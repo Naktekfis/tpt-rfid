@@ -24,6 +24,8 @@ CMD_REGION_SET = 0x07
 CMD_REGION_GET = 0x08
 CMD_QUERY_GET = 0x0D
 CMD_QUERY_SET = 0x0E
+CMD_SELECT_SET = 0x0C
+CMD_SELECT_MODE = 0x12
 CMD_INVENTORY = 0x22
 CMD_MULTI_INVENTORY = 0x27
 CMD_STOP_MULTI = 0x28
@@ -44,7 +46,7 @@ ERROR_NO_TAG = 0x15
 REGION_920 = 0x01
 MAX_LEGAL_CHANNEL = 11
 MIN_POWER_CDBM, MAX_POWER_CDBM = 1500, 2600
-MIN_DEMOD_THRESHOLD = 0x01B0
+MIN_DEMOD_THRESHOLD = 0x00B0  # factory value on this module
 
 _READ_ONLY = {
     CMD_REGION_GET, CMD_QUERY_GET, CMD_INVENTORY, CMD_STOP_MULTI,
@@ -151,7 +153,10 @@ def auto_hop_command(on: bool) -> bytes:
 
 
 def set_query_command(q: int = 4, session: int = 0, target: int = 0) -> bytes:
-    """DR=8, M=1, TRext on, Sel=All (vendor example 10 20 = Q4, S0, A)."""
+    """DR=8, M=1, TRext on, Sel=All (vendor example 10 20 = Q4, S0, A).
+
+    M100 V2.3.5 acks Miller 2/4/8 but reads back M=1 (2026-12-18), so M stays 1.
+    """
     if not (0 <= q <= 15 and 0 <= session <= 3 and target in (0, 1)):
         raise ValueError("q 0..15, session 0..3, target 0 (A) or 1 (B)")
     value = 0x1000 | session << 8 | target << 7 | q << 3
@@ -162,10 +167,27 @@ def set_demod_command(mixer: int, if_gain: int, threshold: int) -> bytes:
     if not (0 <= mixer <= 6 and 0 <= if_gain <= 7):
         raise ValueError("mixer 0..6, if_gain 0..7")
     if not MIN_DEMOD_THRESHOLD <= threshold <= 0xFFFF:
-        raise ValueError("threshold must be at least 0x01B0")
+        raise ValueError("threshold must be at least 0x00B0")
     return _frame(
         CMD_DEMOD_SET, bytes((mixer, if_gain, threshold >> 8, threshold & 0xFF))
     )
+
+
+def select_all_command() -> bytes:
+    """Select: every tag's S0 inventoried flag back to A (empty EPC mask).
+
+    SelParam 01 = Target S0, Action 000, MemBank EPC; Ptr 0x20; MaskLen 0;
+    Truncate off. With S0 + Target A, tags flip to B once read and stay
+    silent while the carrier is on; this wakes them every round.
+    """
+    return _frame(CMD_SELECT_SET, bytes.fromhex("01 00000020 00 00"))
+
+
+def select_mode_command(mode: int) -> bytes:
+    """0 = Select before every tag operation, 1 = never, 2 = only before non-inventory."""
+    if mode not in (0, 1, 2):
+        raise ValueError("select mode must be 0, 1 or 2")
+    return _frame(CMD_SELECT_MODE, bytes((mode,)))
 
 
 # Parsing

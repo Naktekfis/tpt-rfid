@@ -76,6 +76,10 @@ class Config:
     RFID_RMT01_QUERY = [
         int(c) for c in os.getenv("RFID_RMT01_QUERY", "4,0,0").split(",")
     ]
+    # DEMOD = MIXER,IF_GAIN,THRESHOLD (receiver gain; less = fewer saturated reads).
+    RFID_RMT01_DEMOD = [
+        int(c, 0) for c in os.getenv("RFID_RMT01_DEMOD", "1,4,0xB0").split(",")
+    ]
     RFID_RMT01_RSSI_MIN = (
         int(os.environ["RFID_RMT01_RSSI_MIN"])
         if os.getenv("RFID_RMT01_RSSI_MIN")
