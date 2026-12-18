@@ -1,6 +1,6 @@
 # Rendered by deploy/jetson/install.sh (@USER@, @APP_DIR@ are replaced).
 [Unit]
-Description=TPT RFID tool borrowing kiosk (Flask)
+Description=TPT RFID tool borrowing station (Flask)
 After=network.target
 
 [Service]

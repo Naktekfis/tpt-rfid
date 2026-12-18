@@ -16,7 +16,7 @@ def test_capture_routes_without_leaking_uid(client, reg_admin, database):
     token = capture(client)
     state = client.get("/api/nfc/registration").get_json()
     assert state["ready"] and "uid" not in state
-    assert app_module.kiosk.state_dict()["state"] == "idle"
+    assert app_module.station.state_dict()["state"] == "idle"
     response = client.post(
         "/api/register", data=dict(FORM, phone_token=linked_phone(client, FORM["nim"]), nfc_token=token, rfid_uid="FFFFFFFF")
     )
@@ -30,7 +30,7 @@ def test_capture_routes_without_leaking_uid(client, reg_admin, database):
         == 409
     )
     app_module.nfc_reader.simulate_scan("01020304")
-    assert app_module.kiosk.state_dict()["state"] == "session"
+    assert app_module.station.state_dict()["state"] == "session"
     assert client.post("/api/nfc/registration/start").status_code == 409
 
 
@@ -47,7 +47,7 @@ def test_capture_owner_and_unknown_card(client, reg_admin, app):
     assert client.get("/api/nfc/registration").get_json()["ready"] is True
     client.post("/api/nfc/registration/cancel", json={"nfc_token": token})
     app_module.nfc_reader.simulate_scan("01020304")
-    assert app_module.kiosk.state_dict()["state"] == "unknown_card"
+    assert app_module.station.state_dict()["state"] == "unknown_card"
 
 
 def test_expired_capture_and_old_event(client, reg_admin, monkeypatch):

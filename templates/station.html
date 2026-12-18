@@ -1,12 +1,11 @@
-{% extends "kiosk_base.html" %}
+{% extends "station_base.html" %}
 
-{% block title %}Orbit station{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/kiosk.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/station.css') }}">
 {% endblock %}
 
-{# The kiosk draws its own brand line and clock inside the NFC side. #}
+{# The station draws its own brand line and clock inside the NFC side. #}
 {% block header %}{% endblock %}
 
 {% from "_brand.html" import orbit, credit %}
@@ -22,7 +21,7 @@
 
 {% set loan_hours = config.get('LOAN_DAYS', 1) * 24 %}
 {% block content %}
-<div class="kiosk" id="kiosk" data-state="idle">
+<div class="station" id="station" data-state="idle">
 
     <!-- Home: idle and unknown card -->
     <section class="screen screen--idle" data-screen="idle unknown_card">
@@ -236,7 +235,7 @@
 {% endblock %}
 
 {% block overlays %}
-{# One tool's units, opened by tapping it on the Home rack (kiosk.js fills it). #}
+{# One tool's units, opened by tapping it on the Home rack (station.js fills it). #}
 <dialog class="kdetail" id="kdetail" aria-labelledby="kdetail-title">
     <div class="kdetail__head" id="kdetail-head"></div>
     <ul class="kdetail__list" id="kdetail-list"></ul>
@@ -245,5 +244,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/kiosk.js') }}"></script>
+<script src="{{ url_for('static', filename='js/station.js') }}"></script>
 {% endblock %}

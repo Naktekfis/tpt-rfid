@@ -31,7 +31,7 @@ app_module.ADMIN_PIN_HASH = generate_password_hash(TEST_PIN)
 def app():
     app_module.nfc_service.capture = None
     app_module.nfc_service.phone.clear()
-    app_module.kiosk._to_idle()
+    app_module.station._to_idle()
     flask_app = app_module.app
     with flask_app.app_context():
         db.create_all()
@@ -90,7 +90,7 @@ def admin_session(client):
 
 @pytest.fixture()
 def reg_admin(client):
-    """Admin session on the kiosk client plus the roster rows the tests register."""
+    """Admin session on the station client plus the roster rows the tests register."""
     add_roster("13387654", "13387655", "13311111", "13312345", "13323018")
     admin_session(client)
     return client

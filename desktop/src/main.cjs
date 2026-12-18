@@ -44,7 +44,7 @@ function isOurs(contents) {
   return !!win && !win.isDestroyed() && contents === win.webContents;
 }
 
-// A blocked same-origin page (kiosk, /) goes back to /admin once; a repeat within 5 s stops.
+// A blocked same-origin page (station, /) goes back to /admin once; a repeat within 5 s stops.
 function bounceHome() {
   const now = Date.now();
   if (now - lastBounce < 5000) {

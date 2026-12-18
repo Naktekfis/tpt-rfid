@@ -30,10 +30,10 @@ configuration, beep mode and timings remain unknown.
   removal precedes recovery/write, and failed commands are not requeued.
   Queue entry, dequeue, write call, successful write return, ACK and physical
   sound onset are distinct boundaries.
-- Presence and alarm commits are separate. `/api/kiosk/state` also assembles
+- Presence and alarm commits are separate. `/api/station/state` also assembles
   its fields sequentially, without an atomic revision. A changed board alone
   does not prove that a response contains the corresponding alarm.
-- Before this local HMI adjustment, kiosk polled at 1 second, monitor at
+- Before this local HMI adjustment, station polled at 1 second, monitor at
   3 seconds, admin alerts at 3 seconds, and admin tool lists at 15 seconds.
   `UI.fetchJSON` has no explicit abort deadline, so polling intervals are not
   upper bounds if requests or browser scheduling stall.
@@ -51,7 +51,7 @@ Run from the repository root:
 ```
 
 The benchmark creates its own Flask application with SQLite **in memory**, one
-synthetic tool, an idle real Kiosk and real driver/presence/database/GET route.
+synthetic tool, an idle real Station and real driver/presence/database/GET route.
 It never starts a reader thread or opens serial, and does not import app.py or
 config.py. The fake serial supports inventory/info and synthetic buzzer ACKs.
 The observer is a test callback, not the camera/security pipeline.
@@ -109,9 +109,9 @@ application timestamp.
 
 The monitor board now polls every 1 second. Admin alarm and unverified-return
 state also polls every 1 second through a new admin-only
-`/api/admin/kiosk/alerts` route that returns only those two lists instead of
-rebuilding the full kiosk board. Admin tool/loan lists now refresh every
-5 seconds (and still refresh immediately after edits). The main kiosk remains
+`/api/admin/station/alerts` route that returns only those two lists instead of
+rebuilding the full station board. Admin tool/loan lists now refresh every
+5 seconds (and still refresh immediately after edits). The main station remains
 at its existing 1-second interval. This shortens the normal poll wait; network
 or API stalls remain possible. The request increase has not been measured on
 the Jetson, so this change remains local and is not deployed.

@@ -202,8 +202,8 @@
             body.appendChild(h('tr', null,
                 h('td', { class: 'num', text: UI.formatWibDate(m.at) }),
                 h('td', { text: EMAIL_KINDS[m.kind] || m.kind }),
-                h('td', null, h('span', { text: m.student_name || '—' }), h('span', { class: 'sub', text: m.recipient })),
-                h('td', { text: m.tool_name || '—' }),
+                h('td', null, h('span', { text: m.student_name || '-' }), h('span', { class: 'sub', text: m.recipient })),
+                h('td', { text: m.tool_name || '-' }),
                 h('td', null, result)));
         });
     }

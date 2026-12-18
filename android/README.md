@@ -69,7 +69,7 @@ added, or login will be blocked in the app.
 - Starting a phone read and then cancelling does not clear the server-side phone capture;
   it expires after 120 s and the next read replaces it (`utils/nfc_service.py cancel()`
   covers only the reader capture). Unchanged on purpose: it is auth/capture logic.
-- A phone UID is not proof of a genuine KTM (some cards/phones give random UIDs). The kiosk
+- A phone UID is not proof of a genuine KTM (some cards/phones give random UIDs). The station
   still learns and checks the chip profile on the first tap.
 - Signing out of Flask (Keluar) does not end the Cloudflare Access session; there is no
   in-app "sign out of Access" yet.
@@ -87,7 +87,7 @@ the JS adapter against a fake bridge.
    the mail app for the code and come back); Flask admin login; close and reopen the app
    (session kept); let the session expire; Keluar. If Access refuses the embedded WebView,
    stop and use the browser/PWA; do not work around it.
-2. Registrasi: "Baca dengan HP ini" with a test card; compare the UID with the kiosk PN532 and
+2. Registrasi: "Baca dengan HP ini" with a test card; compare the UID with the station PN532 and
    Chrome Web NFC for the same card; NFC off; cancel; card moved away; repeated taps; app to
    background during a read; rotation; session expiry during a read.
 3. Camera pages, roster upload, tool photo; downloads show the message.

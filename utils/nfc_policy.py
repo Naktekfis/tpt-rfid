@@ -1,4 +1,4 @@
-"""Which NFC cards may register or open a kiosk session.
+"""Which NFC cards may register or open a station session.
 
 Only KTM chips are accepted, recognised by ATQA + SAK + ATS (all three: ATQA and
 SAK alone also match e-money and Flazz cards). One personal card is exempt, but
@@ -14,7 +14,7 @@ import hmac
 from typing import Optional, Tuple
 
 # (ATQA hex, SAK, ATS hex) measured on KTMs, 2026-10-26. Batches differ in the
-# ATS, so a KTM refused at the kiosk usually just needs its profile added here.
+# ATS, so a KTM refused at the station usually just needs its profile added here.
 KTM_PROFILES = (
     ("0004", 0x28, "0D78007003990200D103042201"),
     ("0004", 0x28, "0D7800A10257694C4C20230307"),

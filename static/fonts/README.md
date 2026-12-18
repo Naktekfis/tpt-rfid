@@ -1,6 +1,6 @@
 # Fonts
 
-Self-hosted so the kiosk works offline (no CDN). Used by `static/css/tokens.css`.
+Self-hosted so the station works offline (no CDN). Used by `static/css/tokens.css`.
 
 | File | Family / weight |
 | --- | --- |

@@ -13,8 +13,8 @@ test('admin pages and auth flow are allowed', () => {
   assert.equal(classify(TEAM + '/cdn-cgi/access/login/admin.labfabrikasi-itb.my.id?kid=a', cfg), 'auth');
 });
 
-test('kiosk, root and legacy pages are blocked', () => {
-  for (const p of ['/', '/kiosk', '/scan', '/monitor', '/register', '/daftar', '/debug/presence', '/administrator', '/api/admin/tools', '/static/x.js']) {
+test('station, root and legacy pages are blocked', () => {
+  for (const p of ['/', '/station', '/scan', '/monitor', '/register', '/daftar', '/debug/presence', '/administrator', '/api/admin/tools', '/static/x.js']) {
     assert.equal(classify(O + p, cfg), 'deny', p);
   }
 });
@@ -27,7 +27,7 @@ test('lookalike hosts, schemes, ports, userinfo and odd encodings are blocked', 
     'http://admin.labfabrikasi-itb.my.id/admin',
     'https://admin.labfabrikasi-itb.my.id:8443/admin',
     'https://user:pw@admin.labfabrikasi-itb.my.id/admin',
-    'https://admin.labfabrikasi-itb.my.id/admin/..%2fkiosk',
+    'https://admin.labfabrikasi-itb.my.id/admin/..%2fstation',
     'https://admin.labfabrikasi-itb.my.id/admin%2F..',
     'https://admin.labfabrikasi-itb.my.id\\admin',
     'https://other-team.cloudflareaccess.com/cdn-cgi/access/login',
@@ -37,7 +37,7 @@ test('lookalike hosts, schemes, ports, userinfo and odd encodings are blocked', 
 });
 
 test('dot segments are normalised before the check', () => {
-  assert.equal(classify(O + '/admin/../kiosk', cfg), 'deny');
+  assert.equal(classify(O + '/admin/../station', cfg), 'deny');
   assert.equal(classify(O + '/x/../admin', cfg), 'admin');
 });
 

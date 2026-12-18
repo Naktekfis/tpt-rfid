@@ -20,7 +20,7 @@ def create_diagnostics_blueprint(reader, presence_service, admin_required):
             if getattr(presence_service, "diagnostics", None)
             else {},
             persistence_interval_seconds=10.0,
-            kiosk_poll_seconds=0.5,
+            station_poll_seconds=0.5,
         )
 
     return bp

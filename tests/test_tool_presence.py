@@ -239,7 +239,7 @@ def test_session_started_during_confirm_delay_borrows(confirm_env, database):
     service, reader, clock = confirm_env
     make_tool(database, "T1")
 
-    class SessionKiosk:
+    class SessionStation:
         active = False
         taken = []
 
@@ -248,15 +248,15 @@ def test_session_started_during_confirm_delay_borrows(confirm_env, database):
                 self.taken.append(info["id"])
             return self.active
 
-    kiosk = SessionKiosk()
-    service.kiosk = kiosk
+    station = SessionStation()
+    service.station = station
     service.on_round(["T1"])
     clock.t = 2
     service.on_round([])
-    kiosk.active = True
+    station.active = True
     clock.t = 7
     service.on_round([])
-    assert kiosk.taken and service.open_alarms() == [] and reader.beeps == 0
+    assert station.taken and service.open_alarms() == [] and reader.beeps == 0
 
 
 def test_background_worker_handles_rounds_off_reader_thread(app, database):
@@ -315,7 +315,7 @@ def test_session_borrow_marks_missing_without_alarm(confirm_env, database):
         def on_tool_left(self, info):
             return True
 
-    service.kiosk = Session()
+    service.station = Session()
     service.on_round(["T1"])
     clock.t = 2
     service.on_round([])

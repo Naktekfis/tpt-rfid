@@ -7,7 +7,7 @@ import secrets
 
 from flask import Blueprint, jsonify, request, session
 
-from utils.helpers import is_kiosk_request
+from utils.helpers import is_station_request
 from utils.nfc_reader import normalize_uid
 from utils.nfc_service import NFCCaptureError
 
@@ -31,7 +31,7 @@ def create_nfc_blueprint(service, database, admin_required, limiter):
     def start():
         """KTM-checked capture; registration is admin-only (the admin form uses
         /api/admin/cards/start, which reads any chip). Station screen only."""
-        if not is_kiosk_request(request):
+        if not is_station_request(request):
             return jsonify(success=False, error=REMOTE_READER), 403
         try:
             token = service.start(capture_owner())
@@ -92,11 +92,11 @@ def create_nfc_blueprint(service, database, admin_required, limiter):
             names = sorted(str(t).rsplit(".", 1)[-1] for t in technologies)[:8]
             logger.info("Phone card read: %s", ",".join(names))
             if "NfcA" not in names:
-                # The kiosk RC522 reads ISO 14443 Type A only; a Type B card
-                # (e.g. e-KTP) would register but never open the kiosk.
+                # The station RC522 reads ISO 14443 Type A only; a Type B card
+                # (e.g. e-KTP) would register but never open the station.
                 return jsonify(
                     success=False,
-                    error="Kartu ini tidak dapat dibaca pembaca kiosk. Pakai kartu lain.",
+                    error="Kartu ini tidak dapat dibaca pembaca station. Pakai kartu lain.",
                 ), 400
         if database.get_student_by_nfc(uid):
             return jsonify(
@@ -107,7 +107,7 @@ def create_nfc_blueprint(service, database, admin_required, limiter):
     @bp.route("/api/admin/students/<int:student_id>/nfc/reset", methods=["POST"])
     @admin_required
     def reset_profile(student_id):
-        """Reset sidik kartu: the next kiosk tap learns the chip again."""
+        """Reset sidik kartu: the next station tap learns the chip again."""
         if not database.reset_nfc_profile(student_id):
             return jsonify(success=False, error="Mahasiswa belum punya KTM"), 404
         return jsonify(success=True)
@@ -125,7 +125,7 @@ def create_nfc_blueprint(service, database, admin_required, limiter):
     @admin_required
     def start_card():
         # No card registration from a PC: a remote admin reads with its phone.
-        if not is_kiosk_request(request):
+        if not is_station_request(request):
             return jsonify(success=False, error=REMOTE_READER), 403
         try:
             token = service.start(capture_owner(), any_card=True)

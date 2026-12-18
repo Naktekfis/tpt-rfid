@@ -12,7 +12,7 @@ EXTERNAL = re.compile(
 PUBLIC = [
     "/monitor",
     "/admin/login",
-    "/kiosk",
+    "/station",
 ]
 ADMIN = [
     "/admin",
@@ -38,19 +38,19 @@ def test_admin_page_redirects_without_session(client):
     assert "/admin/login" in resp.headers["Location"]
 
 
-@pytest.mark.parametrize("path", ["/", "/mahasiswa"])
-def test_old_menus_lead_to_kiosk(client, path):
+@pytest.mark.parametrize("path", ["/", "/mahasiswa", "/kiosk"])
+def test_old_menus_lead_to_station(client, path):
     resp = client.get(path, follow_redirects=True)
     assert resp.status_code == 200
-    assert resp.request.path == "/kiosk"
+    assert resp.request.path == "/station"
 
 
-def test_logout_returns_to_the_kiosk_on_the_kiosk_screen(admin_client):
+def test_logout_returns_to_the_station_on_the_station_screen(admin_client):
     admin_client.post("/api/admin/login", json={"pin": TEST_PIN})
     page = admin_client.get("/admin/monitor").get_data(as_text=True)
     assert 'class="knav__item' in page and "/admin/logout" in page
     resp = admin_client.get("/admin/logout")
-    assert resp.headers["Location"].endswith("/kiosk")
+    assert resp.headers["Location"].endswith("/station")
 
 
 def test_logout_elsewhere_returns_to_admin_login(admin_client):
@@ -60,16 +60,16 @@ def test_logout_elsewhere_returns_to_admin_login(admin_client):
     assert resp.headers["Location"].endswith("/admin/login")
 
 
-def test_scan_redirects_to_kiosk(client):
+def test_scan_redirects_to_station(client):
     resp = client.get("/scan")
     assert resp.status_code == 302
-    assert resp.headers["Location"].endswith("/kiosk")
+    assert resp.headers["Location"].endswith("/station")
 
 
 @pytest.mark.parametrize("path", ["/register", "/daftar"])
 def test_old_register_links_need_an_admin(client, admin_client, path, student):
     resp = client.get(path)
-    assert resp.status_code == 302 and resp.headers["Location"].endswith("/kiosk")
+    assert resp.status_code == 302 and resp.headers["Location"].endswith("/station")
     admin_client.post("/api/admin/login", json={"pin": TEST_PIN})
     resp = admin_client.get(path)
     assert resp.status_code == 302 and resp.headers["Location"].endswith("/admin/register")
@@ -89,7 +89,7 @@ def test_admin_register_needs_session_and_binds_an_account(client, admin_client,
 def test_admin_register_page_shell(admin_client):
     admin_client.post("/api/admin/login", json={"pin": TEST_PIN})
     html = admin_client.get("/admin/register").get_data(as_text=True)
-    assert 'class="topbar topbar--admin topbar--kiosk"' in html  # admin shell, not the kiosk bar
+    assert 'class="topbar topbar--admin topbar--station"' in html  # admin shell, not the station bar
     assert 'href="/admin/register"' in html and 'href="/admin/cards"' not in html
 
 
@@ -179,11 +179,11 @@ def test_admin_app_is_installable(client):
 
 def test_tool_page_offers_the_pc_reader_only_remotely(admin_client):
     admin_client.post("/api/admin/login", json={"pin": TEST_PIN})
-    kiosk = admin_client.get("/admin/input_tool").get_data(as_text=True)
+    station = admin_client.get("/admin/input_tool").get_data(as_text=True)
     remote = admin_client.get(
         "/admin/input_tool", headers={"X-Forwarded-For": "100.64.0.2"}
     ).get_data(as_text=True)
-    assert "localReader: false" in kiosk
+    assert "localReader: false" in station
     assert "localReader: true" in remote
     assert "vx6336_serial.js" in remote
 
@@ -196,10 +196,20 @@ def test_nfc_test_page_needs_an_admin_session(client, admin_client):
     assert "Tes NFC HP" in html and "admin_nfc_test.js" in html
 
 
-def test_login_pin_pad_only_on_kiosk(client):
-    kiosk = client.get("/admin/login").get_data(as_text=True)
-    assert 'id="pin-pad"' in kiosk and 'inputmode="none"' in kiosk
+def test_login_pin_pad_only_on_station(client):
+    station = client.get("/admin/login").get_data(as_text=True)
+    assert 'id="pin-pad"' in station and 'inputmode="none"' in station
     remote = client.get(
         "/admin/login", environ_base={"REMOTE_ADDR": "10.42.0.1"}
     ).get_data(as_text=True)
     assert 'id="pin-pad"' not in remote and 'inputmode="numeric"' in remote
+
+
+def test_old_kiosk_env_still_sets_the_station_session(monkeypatch):
+    from config import _station_env
+
+    monkeypatch.delenv("STATION_SESSION_SECONDS", raising=False)
+    monkeypatch.setenv("KIOSK_SESSION_SECONDS", "45")
+    assert _station_env("SESSION_SECONDS", "60") == "45"
+    monkeypatch.setenv("STATION_SESSION_SECONDS", "90")
+    assert _station_env("SESSION_SECONDS", "60") == "90"

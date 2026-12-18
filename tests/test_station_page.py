@@ -8,8 +8,8 @@ EXTERNAL = re.compile(
 )
 
 
-def test_kiosk_page_renders_without_external_assets(client):
-    resp = client.get("/kiosk")
+def test_station_page_renders_without_external_assets(client):
+    resp = client.get("/station")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
     assert 'name="csrf-token"' in html
@@ -17,13 +17,13 @@ def test_kiosk_page_renders_without_external_assets(client):
     assert "tailwind" not in html.lower()
 
 
-def test_kiosk_static_assets_are_local():
+def test_station_static_assets_are_local():
     for rel in (
         "css/tokens.css",
         "css/ui.css",
-        "css/kiosk.css",
+        "css/station.css",
         "js/ui.js",
-        "js/kiosk.js",
+        "js/station.js",
     ):
         text = (STATIC / rel).read_text(encoding="utf-8")
         assert not EXTERNAL.search(text), rel
@@ -47,7 +47,7 @@ def test_tool_type_photo_and_board_url(client, database):
     )
     url = f"/api/tool_type/{tt['type_id']}/photo"
     assert client.get(url).status_code == 404
-    assert client.get("/api/kiosk/state").get_json()["board"][0]["photo_url"] == ""
+    assert client.get("/api/station/state").get_json()["board"][0]["photo_url"] == ""
 
     row = db.session.get(ToolType, int(tt["type_id"]))
     row.photo_data = b"\x89PNG fake"
@@ -58,7 +58,7 @@ def test_tool_type_photo_and_board_url(client, database):
     assert resp.status_code == 200
     assert resp.mimetype == "image/png"
     assert resp.data == b"\x89PNG fake"
-    assert client.get("/api/kiosk/state").get_json()["board"][0]["photo_url"] == url
+    assert client.get("/api/station/state").get_json()["board"][0]["photo_url"] == url
     assert client.get("/api/tool_type/9999/photo").status_code == 404
 
 
@@ -69,7 +69,7 @@ def test_devices_status(client):
     assert data["camera"]["enabled"] is False
 
 
-def test_kiosk_state_gives_alarm_age_and_overlay_timeout(client, database, tool):
+def test_station_state_gives_alarm_age_and_overlay_timeout(client, database, tool):
     from datetime import datetime, timedelta
 
     from utils.models import AlarmEvent, db
@@ -79,17 +79,17 @@ def test_kiosk_state_gives_alarm_age_and_overlay_timeout(client, database, tool)
     row.started_at = datetime.utcnow() - timedelta(seconds=45)
     db.session.commit()
 
-    data = client.get("/api/kiosk/state").get_json()
+    data = client.get("/api/station/state").get_json()
     assert data["alarm_overlay_seconds"] == 30
     [shown] = data["alarms"]
     assert shown["alarm_id"] == alarm["alarm_id"]
     assert 44 <= shown["age_seconds"] < 60
-    # The overlay timeout only hides it on the kiosk; the alarm stays open.
+    # The overlay timeout only hides it on the station; the alarm stays open.
     assert database.open_alarm_for_tool(int(tool["tool_id"])) is not None
 
 
-def test_kiosk_page_has_no_alarm_overlay_keypad_or_return_ui_but_a_notice(client):
-    html = client.get("/kiosk").get_data(as_text=True)
+def test_station_page_has_no_alarm_overlay_keypad_or_return_ui_but_a_notice(client):
+    html = client.get("/station").get_data(as_text=True)
     for gone in ("alarm-close-btn", 'id="alarm"', "Matikan alarm", "qr-nim", "qr-pad", "Dikembalikan"):
         assert gone not in html
     assert 'id="notice-izin"' in html and "Alat diambil tanpa izin" in html
@@ -100,6 +100,6 @@ def test_kiosk_page_has_no_alarm_overlay_keypad_or_return_ui_but_a_notice(client
     assert "assets/Logo_ITB_white.png" in html
 
 
-def test_kiosk_has_a_plain_admin_link(client):
-    html = client.get("/kiosk").get_data(as_text=True)
+def test_station_has_a_plain_admin_link(client):
+    html = client.get("/station").get_data(as_text=True)
     assert 'class="rack__admin" href="/admin/login">' in html

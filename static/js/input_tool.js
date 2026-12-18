@@ -113,7 +113,7 @@
 
     // ---------- Tags in the field ----------
 
-    // Unknown tags from the kiosk readers plus unregistered ones on this PC's reader.
+    // Unknown tags from the station readers plus unregistered ones on this PC's reader.
     function fieldEpcs() {
         const known = new Set(tools.map(function (t) { return normalizeEpc(t.rfid_uid); }));
         const list = unknown.slice();

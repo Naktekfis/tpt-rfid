@@ -1,6 +1,6 @@
 """
 RFID Workshop Tool Monitoring System - Main Flask Application
-A touchscreen kiosk application for workshop tool borrowing using RFID cards
+A touchscreen station application for workshop tool borrowing using RFID cards
 """
 
 import time
@@ -41,8 +41,8 @@ from utils import (
 )
 from utils.camera import create_camera
 from utils.borrowers import parse_non_student
-from utils.helpers import is_kiosk_request
-from utils.kiosk import Kiosk
+from utils.helpers import is_station_request
+from utils.station import Station
 from utils.nfc_policy import CardPolicy
 from utils.nfc_reader import create_nfc_reader
 from utils.nfc_service import NFCService, NFCCaptureError
@@ -68,7 +68,7 @@ app.config.from_object(get_config())
 
 @app.url_defaults
 def static_cache_buster(endpoint, values):
-    """?v=<mtime> on static URLs: a deploy reaches the kiosk without a hard refresh."""
+    """?v=<mtime> on static URLs: a deploy reaches the station without a hard refresh."""
     if endpoint == "static" and "filename" in values and "v" not in values:
         try:
             values["v"] = int(
@@ -96,7 +96,7 @@ logger.info(f"Flask-Mail configured with server: {app.config['MAIL_SERVER']}")
 csrf = CSRFProtect(app)
 logger.info("CSRF Protection enabled")
 
-# Rate limiter: no global default. A kiosk is a single IP that polls
+# Rate limiter: no global default. A station is a single IP that polls
 # /api/check_rfid every second (and /cv/* faster), so a per-IP default
 # limit would lock the UI within a minute. Only the routes with an
 # explicit @limiter.limit (login, register, borrow/return, email) are limited.
@@ -124,7 +124,7 @@ rfid_reader = create_rfid_reader(
     absent_timeout=app.config.get("RFID_ABSENT_TIMEOUT", 2.5),
     port_fallback=app.config.get("RFID_PORT_FALLBACK", True),
 )
-# Admin experiment mode (Perekaman UHF): pauses presence handling and kiosk.
+# Admin experiment mode (Perekaman UHF): pauses presence handling and station.
 experiment_mode = ExperimentMode()
 # Tool presence: "is the tagged tool in the reader field" per inventory round.
 _missing_after = app.config.get("RFID_MISSING_AFTER", 1.5)
@@ -169,16 +169,16 @@ camera = create_camera(
     enabled=app.config.get("CAMERA_ENABLED", False),
     index=app.config.get("CAMERA_INDEX", 0),
 )
-kiosk = Kiosk(
+station = Station(
     app,
     database,
-    session_seconds=app.config.get("KIOSK_SESSION_SECONDS", 60),
-    extend_seconds=app.config.get("KIOSK_SESSION_EXTEND", 30),
-    max_seconds=app.config.get("KIOSK_SESSION_MAX_SECONDS", 120),
+    session_seconds=app.config.get("STATION_SESSION_SECONDS", 60),
+    extend_seconds=app.config.get("STATION_SESSION_EXTEND", 30),
+    max_seconds=app.config.get("STATION_SESSION_MAX_SECONDS", 120),
     alarm_grace_seconds=app.config.get("ALARM_GRACE_SECONDS", 30),
     experiment=experiment_mode,
 )
-presence_service.kiosk = kiosk
+presence_service.station = station
 security_service = SecurityService(
     camera,
     rfid_reader,
@@ -210,7 +210,7 @@ card_policy = CardPolicy(
     special_nim_hmac=app.config.get("NFC_SPECIAL_NIM_HMAC", ""),
     enforce=app.config.get("NFC_CARD_POLICY", True),
 )
-nfc_service = NFCService(app, nfc_reader, kiosk, policy=card_policy)
+nfc_service = NFCService(app, nfc_reader, station, policy=card_policy)
 
 
 def send_reminder_mail(recipient: str, subject: str, body: str) -> None:
@@ -326,7 +326,7 @@ app.register_blueprint(
     create_uhf_recording_blueprint(
         uhf_recorder,
         experiment_mode,
-        kiosk,
+        station,
         database,
         lambda pin: check_password_hash(ADMIN_PIN_HASH, pin),
         admin_required,
@@ -375,12 +375,12 @@ def expire_face_admin_session():
             session.pop(key, None)
 
 
-from routes.kiosk_routes import create_kiosk_blueprint  # noqa: E402
+from routes.station_routes import create_station_blueprint  # noqa: E402
 
 app.register_blueprint(
-    create_kiosk_blueprint(
+    create_station_blueprint(
         database,
-        kiosk,
+        station,
         admin_required,
         alarm_overlay_seconds=app.config.get("ALARM_OVERLAY_SECONDS", 30),
     )
@@ -392,7 +392,7 @@ from utils.phone_login import PhoneLogin  # noqa: E402
 phone_login = PhoneLogin()
 app.register_blueprint(
     create_phone_blueprint(
-        database, kiosk, phone_login, admin_required, limiter, csrf, app.config
+        database, station, phone_login, admin_required, limiter, csrf, app.config
     )
 )
 
@@ -438,10 +438,10 @@ def _serialize_borrow_timestamps(tools_data):
 
 @app.context_processor
 def inject_cv_availability():
-    """CV_BENCHMARK_AVAILABLE, and on_kiosk (the kiosk screen, not a remote PC/phone)."""
+    """CV_BENCHMARK_AVAILABLE, and on_station (the station screen, not a remote PC/phone)."""
     return {
         "cv_benchmark_available": CV_BENCHMARK_AVAILABLE,
-        "on_kiosk": is_kiosk_request(request),
+        "on_station": is_station_request(request),
         "experiment_active": experiment_mode.is_active(),
     }
 
@@ -451,16 +451,16 @@ def inject_cv_availability():
 
 @app.route("/")
 def index():
-    """No landing page: the device is the kiosk; admins go to /admin."""
-    return redirect(url_for("kiosk_page"))
+    """No landing page: the device is the station; admins go to /admin."""
+    return redirect(url_for("station_page"))
 
 
 @app.route("/register")
 @app.route("/daftar")
 def register():
-    """Registration is admin-only (2026-11-29): old links go to the admin page or the kiosk."""
+    """Registration is admin-only (2026-11-29): old links go to the admin page or the station."""
     if not session.get("admin_logged_in"):
-        return redirect(url_for("kiosk_page"))
+        return redirect(url_for("station_page"))
     raw = request.args.get("student_id", "")
     if raw.isdigit():  # old bind links
         return redirect(url_for("admin_register", student_id=raw))
@@ -480,8 +480,8 @@ def admin_register():
         "register.html",
         enroll_student=enroll_student,
         non_student=False,
-        # Off the kiosk the photo comes from this device's camera, not the kiosk's.
-        remote_photo=not is_kiosk_request(request),
+        # Off the station the photo comes from this device's camera, not the station's.
+        remote_photo=not is_station_request(request),
     )
 
 
@@ -493,7 +493,7 @@ def admin_register_non():
         "register.html",
         enroll_student=None,
         non_student=True,
-        remote_photo=not is_kiosk_request(request),
+        remote_photo=not is_station_request(request),
     )
 
 
@@ -506,8 +506,8 @@ def admin_nfc_test():
 
 @app.route("/scan")
 def scan():
-    """Old card-tap page: borrowing and returning now happen at the kiosk."""
-    return redirect(url_for("kiosk_page"))
+    """Old card-tap page: borrowing and returning now happen at the station."""
+    return redirect(url_for("station_page"))
 
 
 @app.route("/monitor")
@@ -516,10 +516,16 @@ def monitor():
     return render_template("monitor.html")
 
 
+@app.route("/station")
+def station_page():
+    """NFC + presence station screen (new design, polls /api/station/state)"""
+    return render_template("station.html")
+
+
 @app.route("/kiosk")
-def kiosk_page():
-    """NFC + presence kiosk screen (new design, polls /api/kiosk/state)"""
-    return render_template("kiosk.html")
+def old_station_page():
+    """Old station URL (kept for one release)."""
+    return redirect(url_for("station_page"))
 
 
 @app.route("/admin")
@@ -540,17 +546,17 @@ def admin_login():
     """Admin login page"""
     if session.get("admin_logged_in"):
         return redirect(url_for("admin_menu"))
-    return render_template("admin_login.html", on_kiosk=is_kiosk_request(request))
+    return render_template("admin_login.html", on_station=is_station_request(request))
 
 
 @app.route("/admin/logout")
 def admin_logout():
-    """Admin logout: back to the kiosk on the kiosk screen, else to the login."""
+    """Admin logout: back to the station on the station screen, else to the login."""
     session.pop("admin_logged_in", None)
     session.pop("admin_name", None)
     session.pop("admin_until", None)
-    if is_kiosk_request(request):
-        return redirect(url_for("kiosk_page"))
+    if is_station_request(request):
+        return redirect(url_for("station_page"))
     return redirect(url_for("admin_login"))
 
 
@@ -566,7 +572,7 @@ def admin_monitor():
 def admin_input_tool():
     """Admin tool registration page"""
     # Remote (admin PC): tags can also come from a reader plugged into that PC.
-    return render_template("input_tool.html", remote=not is_kiosk_request(request))
+    return render_template("input_tool.html", remote=not is_station_request(request))
 
 
 @app.route("/admin/export_history")
@@ -682,7 +688,7 @@ def api_register():
         # (same token). Required, except on a station whose camera is off.
         photo_jpeg = None
         photo_token = request.form.get("photo_token", "")
-        remote_admin = not is_kiosk_request(request)
+        remote_admin = not is_station_request(request)
         if photo_capture.available or remote_admin:
             # Peek now, consume only after the account exists, so a failed
             # card read does not cost the student a new photo.
@@ -950,9 +956,9 @@ if app.config.get("DEBUG"):
         rfid_reader.set_present(epcs)
         return jsonify({"success": True, "epcs": epcs})
 
-    @app.route("/debug/kiosk/identify", methods=["GET"])
-    def debug_kiosk_identify():
-        """Debug endpoint: start a kiosk session for a student as if the card
+    @app.route("/debug/station/identify", methods=["GET"])
+    def debug_station_identify():
+        """Debug endpoint: start a station session for a student as if the card
         and both head turns had passed (development only)"""
         student = None
         raw = request.args.get("student_id", "")
@@ -960,7 +966,7 @@ if app.config.get("DEBUG"):
             student = database.get_student_by_id(raw)
         if student is None:
             return jsonify({"success": False, "error": "Student not found"}), 404
-        if not kiosk.start_session(student):
+        if not station.start_session(student):
             return jsonify({"success": False, "error": "Session already running"}), 409
         return jsonify({"success": True, "student_id": student["student_id"]})
 
@@ -1386,7 +1392,7 @@ def rfid_status():
 
 @app.route("/api/devices/status", methods=["GET"])
 def devices_status():
-    """Reader and camera state for the kiosk header (no secrets, no PII)."""
+    """Reader and camera state for the station header (no secrets, no PII)."""
     return jsonify(
         {
             "success": True,

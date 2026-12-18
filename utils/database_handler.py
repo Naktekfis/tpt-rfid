@@ -232,7 +232,7 @@ class DatabaseHandler:
         db.session.commit()
 
     def reset_nfc_profile(self, student_id):
-        """Back to pending so the next kiosk tap re-learns the chip; False if
+        """Back to pending so the next station tap re-learns the chip; False if
         the student has no card."""
         card = StudentNFCCard.query.filter_by(student_id=int(student_id)).first()
         if card is None:
@@ -1190,7 +1190,7 @@ class DatabaseHandler:
             logger.error(f"Error in atomic return: {str(e)}")
             raise
 
-    # ==================== Kiosk session operations ====================
+    # ==================== Station session operations ====================
 
     def close_borrow(self, tool_id: int) -> Optional[Dict]:
         """Close the open borrow of a tool: it is back on the rack, whoever put
@@ -1254,7 +1254,7 @@ class DatabaseHandler:
         return converted
 
     def get_board(self) -> List[Dict]:
-        """Tools grouped by type for the kiosk board, with borrower and
+        """Tools grouped by type for the station board, with borrower and
         overdue info taken from the open transaction's due_at."""
         now = datetime.utcnow()
         rows = (

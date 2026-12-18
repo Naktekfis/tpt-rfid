@@ -33,7 +33,7 @@
     let nimCheck = 0;
     // Phone NFC: the Android app's native reader, else Web NFC (static/js/nfc-adapter.js).
     const PHONE_NFC = !!CFG.admin && !!window.TptNfc && window.TptNfc.isAvailable();
-    let viaPhone = false;  // token came from this phone, not the kiosk reader
+    let viaPhone = false;  // token came from this phone, not the station reader
     let phoneScan = null;  // AbortController of a running phone NFC scan
 
     // Step cues: a check on finished steps, the next open one filled in.
@@ -588,7 +588,7 @@
             $('nim').removeAttribute('aria-invalid');
             checkNim();
         });
-        // Kiosk: the pad opens when the field is tapped and closes on Selesai or a tap elsewhere.
+        // Station: the pad opens when the field is tapped and closes on Selesai or a tap elsewhere.
         const pad = $('nim-pad');
         if (pad) {
             const openPad = function (open) {

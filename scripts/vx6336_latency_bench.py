@@ -1,7 +1,7 @@
 """Offline VX6336 pipeline benchmark. No serial port, app.py, or config import.
 
 Synthetic frames traverse the real splitter/driver, presence service, SQLite
-in memory, and kiosk GET route. Virtual serial delays are injected scenarios,
+in memory, and station GET route. Virtual serial delays are injected scenarios,
 NOT RF measurements. CPU/HTTP times use the host's real perf_counter clock.
 """
 
@@ -18,10 +18,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from flask import Flask  # noqa: E402
 
-from routes.kiosk_routes import create_kiosk_blueprint  # noqa: E402
+from routes.station_routes import create_station_blueprint  # noqa: E402
 from utils import DatabaseHandler, db, vx6336  # noqa: E402
 from utils import rfid_reader  # noqa: E402
-from utils.kiosk import Kiosk  # noqa: E402
+from utils.station import Station  # noqa: E402
 from utils.models import Tool, ToolType  # noqa: E402
 from utils.presence import PresenceMonitor  # noqa: E402
 from utils.rfid_diagnostics import timing_summary  # noqa: E402
@@ -114,7 +114,7 @@ class MeasuredPresenceMonitor(PresenceMonitor):
 def polling_model(poll_ms, request_ms=0, dom_ms=0, phases=1000):
     """Uniform event phases; server snapshot at request START (conservative).
 
-    Sequential schedule matches kiosk.js: request + DOM + poll sleep. A state
+    Sequential schedule matches station.js: request + DOM + poll sleep. A state
     change just after a snapshot waits a full cycle plus the following response.
     Network, request and DOM durations here are model inputs, not browser data.
     """
@@ -156,7 +156,7 @@ def run_case(name, replies, photo_bytes=0, tools=1, unit_photo_bytes=0):
     reader = rfid_reader.VX6336Reader(serial_factory=lambda: None)
     reader.response_timeout = 0.3
     monitor = MeasuredPresenceMonitor(clock.monotonic)
-    kiosk = Kiosk(app, database, clock=clock.monotonic)
+    station = Station(app, database, clock=clock.monotonic)
     dispatch = []
     processing = []
     hit_processing = []
@@ -169,7 +169,7 @@ def run_case(name, replies, photo_bytes=0, tools=1, unit_photo_bytes=0):
         monitor,
         alarm_enabled=False,
         clock=clock.monotonic,
-        kiosk=kiosk,
+        station=station,
     )
 
     def processed(epcs):
@@ -179,7 +179,7 @@ def run_case(name, replies, photo_bytes=0, tools=1, unit_photo_bytes=0):
             dispatch.append(clock.monotonic())
 
     reader.add_round_listener(processed)
-    app.register_blueprint(create_kiosk_blueprint(database, kiosk, lambda fn: fn))
+    app.register_blueprint(create_station_blueprint(database, station, lambda fn: fn))
     serial = ScriptedSerial(clock, replies)
     try:
         # Replace only this module's time binding, never the process-wide clock.
@@ -190,7 +190,7 @@ def run_case(name, replies, photo_bytes=0, tools=1, unit_photo_bytes=0):
         http_times = []
         for _ in range(20):
             started = time.perf_counter()
-            response = client.get("/api/kiosk/state")
+            response = client.get("/api/station/state")
             http_times.append(time.perf_counter() - started)
             assert response.status_code == 200
         payload = response.get_json()
@@ -202,7 +202,7 @@ def run_case(name, replies, photo_bytes=0, tools=1, unit_photo_bytes=0):
             "first_presence_dispatch_ms": round(dispatch[0] * 1000, 3)
             if dispatch
             else None,
-            "final_kiosk_presence": unit["presence"],
+            "final_station_presence": unit["presence"],
             "rounds": serial.writes,
             "skipped_presence_rounds": diag["skipped_presence_rounds_total"],
             "serial_virtual": {
@@ -212,7 +212,7 @@ def run_case(name, replies, photo_bytes=0, tools=1, unit_photo_bytes=0):
             "presence_service_host_wall": timing_summary(processing),
             "presence_hit_service_host_wall": timing_summary(hit_processing),
             "presence_monitor_host_wall": timing_summary(monitor.wall_samples),
-            "kiosk_get_host_wall": timing_summary(http_times),
+            "station_get_host_wall": timing_summary(http_times),
         }
     finally:
         with app.app_context():

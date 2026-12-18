@@ -1,7 +1,7 @@
 /*
  * Tool board helpers shared by /monitor and the admin pages: tool photo tile
  * with initials fallback, unit status marks and their legend. Same marks as
- * the kiosk (ui.css .unit-mark).
+ * the station (ui.css .unit-mark).
  */
 (function () {
     'use strict';

@@ -114,4 +114,4 @@ if [ -n "$LEFT" ]; then
     echo "untracked/modified files left in the tree (not removed):"
     echo "$LEFT"
 fi
-say "deployed $TAG ($NEW). Kiosk browser may need Ctrl+Shift+R for new JS/CSS."
+say "deployed $TAG ($NEW). Station browser may need Ctrl+Shift+R for new JS/CSS."

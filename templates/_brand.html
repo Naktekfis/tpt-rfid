@@ -1,4 +1,4 @@
-{# Orbit brand pieces shared by the kiosk, admin shell and login. `credit` text ("Developed with") lives here only. #}
+{# Orbit brand pieces shared by the station, admin shell and login. `credit` text ("Developed with") lives here only. #}
 {% macro orbit(light=true, cls='') -%}
 <img class="orbit{% if cls %} {{ cls }}{% endif %}" src="{{ url_for('static', filename='assets/orbit-light.svg' if light else 'assets/orbit.svg') }}" alt="Orbit" width="246" height="73">
 {%- endmacro %}

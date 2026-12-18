@@ -42,11 +42,11 @@ The user found the head-turn challenge too hard: removed. Login now = look at th
 for 6 frames; >= 5 must pass every model in `FACE_LIVENESS_MODELS` and all 6 must match
 the same admin. On random noise MiniFASNet scores 0.97 "real", minifas_se 0.17, mn3 0.04.
 Choose models + thresholds from `scripts/face_spoof_bench.py` runs (real / print / screen)
-on the kiosk camera; the log line "Face login passed/failed ..., liveness {...}" gives
+on the station camera; the log line "Face login passed/failed ..., liveness {...}" gives
 per-attempt means.
 
 ## Update 2026-10-24: recognizer ArcFace MobileFaceNet
-- SFace mis-rejected an enrolled admin twice in three tries on the kiosk camera.
+- SFace mis-rejected an enrolled admin twice in three tries on the station camera.
 - Now default `FACE_RECOGNIZER=arcface_mbf`: InsightFace buffalo_s `w600k_mbf.onnx`
   (ArcFace MobileFaceNet, WebFace600K, 512-d; sha256 9cc6e4a7…eb4f; fetched from the
   buffalo_s.zip v0.7 release by `scripts/fetch_face_models.py`). Licence: InsightFace
@@ -61,13 +61,13 @@ per-attempt means.
 
 ## Update 2026-11-24: remote face login (phone/PC camera)
 - Remote attempts (through the Cloudflare tunnel) post frames from the browser's camera; see `utils/admin_face.py`.
-- On 13 real phone photos (one admin, iPhone/Android unknown) mn3 >= 0.3 passed 6, minifas_se >= 0.5 passed 10, minifas 13 (useless: 0.97 on noise). Remote now uses `FACE_LIVENESS_MODELS_REMOTE=minifas_se:0.5`; kiosk keeps mn3.
-- Remote image-quality gate (blur, dark face, backlight) skips frames with a hint; kiosk is not gated (its real logins pass at sharpness 19-28).
+- On 13 real phone photos (one admin, iPhone/Android unknown) mn3 >= 0.3 passed 6, minifas_se >= 0.5 passed 10, minifas 13 (useless: 0.97 on noise). Remote now uses `FACE_LIVENESS_MODELS_REMOTE=minifas_se:0.5`; station keeps mn3.
+- Remote image-quality gate (blur, dark face, backlight) skips frames with a hint; station is not gated (its real logins pass at sharpness 19-28).
 - Not yet measured: print/screen spoofs held to a phone camera. A virtual camera can inject video on a remote device, which passive liveness cannot catch; the email OTP is the main remote gate.
 
-### Update 2026-12-04: kiosk liveness is log-only
-Of 142 stored kiosk login photos (nearly all the real admin), 71 had failed as "spoof".
+### Update 2026-12-04: station liveness is log-only
+Of 142 stored station login photos (nearly all the real admin), 71 had failed as "spoof".
 Per-frame real pass rate on them: mn3>=0.3 56%, minifas_se>=0.5 60%, >=0.3 70%; no model
-separates real from print/screen here. User decision: the kiosk logs liveness scores but
+separates real from print/screen here. User decision: the station logs liveness scores but
 no longer rejects on them (remote keeps `min_live` with minifas_se). With several faces,
 admin login and the registration photo use the largest one and ignore the rest.

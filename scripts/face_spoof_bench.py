@@ -1,5 +1,5 @@
 """
-Compare the liveness models on the kiosk camera, to choose FACE_LIVENESS_MODELS.
+Compare the liveness models on the station camera, to choose FACE_LIVENESS_MODELS.
 
 Reads the running app's camera stream (no second camera user), finds the face
 with YuNet, scores it with every liveness model and appends the scores (no

@@ -1,5 +1,5 @@
 /*
- * /admin/security: enrolled admin faces (enrol on the kiosk screen, delete)
+ * /admin/security: enrolled admin faces (enrol on the station screen, delete)
  * and the admin login log (face, PIN, enrolment; photo when there is one).
  */
 (function () {
@@ -68,12 +68,12 @@
                 : h('span', { class: 'status status--danger', text: 'Gagal' + (e.reason ? ' · ' + (REASONS[e.reason] || e.reason) : '') });
             const photo = e.has_photo
                 ? h('a', { href: '/api/admin/login_events/' + e.event_id + '/photo', 'data-lightbox': 'Login ' + (METHODS[e.method] || e.method) + ' · ' + UI.formatWibDate(e.at), text: 'Lihat foto' })
-                : h('span', { class: 'muted', text: '—' });
+                : h('span', { class: 'muted', text: '-' });
             body.appendChild(h('tr', null,
                 h('td', { class: 'num', text: UI.formatWibDate(e.at) }),
                 h('td', { text: METHODS[e.method] || e.method }),
                 h('td', null, result),
-                h('td', { text: e.admin_name || '—' }),
+                h('td', { text: e.admin_name || '-' }),
                 h('td', null, photo)));
         });
     }

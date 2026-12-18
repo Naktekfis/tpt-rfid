@@ -2,7 +2,6 @@
 {% set crumbs = [("Admin", url_for('admin_menu')), ("Peminjam", None)] %}
 {% set register_url = url_for('admin_register_non') if non_tab else url_for('admin_register') %}
 {% set register_label = 'Daftar non-mahasiswa' if non_tab else 'Daftar mahasiswa' %}
-{% block title %}Peminjam — Orbit Admin{% endblock %}
 {% block phone_action %}<a class="ptop__action" href="{{ register_url }}" aria-label="{{ register_label }}">+ Daftar</a>{% endblock %}
 {% block page %}
 <div class="page-head">

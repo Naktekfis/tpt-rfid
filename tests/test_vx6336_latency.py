@@ -30,11 +30,11 @@ from utils.models import db, Student, Tool, ToolType, Transaction
 def test_real_pipeline_with_injected_acquisition(name, dispatch_ms, presence, skipped):
     result = run_case(name, scenarios()[name])
     assert result["first_presence_dispatch_ms"] == dispatch_ms
-    assert result["final_kiosk_presence"] == presence
+    assert result["final_station_presence"] == presence
     assert result["skipped_presence_rounds"] == skipped
     assert SYNTHETIC_EPC not in str(result)
     assert result["presence_service_host_wall"]["samples"] > 0
-    assert result["kiosk_get_host_wall"]["samples"] == 20
+    assert result["station_get_host_wall"]["samples"] == 20
     if name == "slow_terminal":
         assert result["serial_virtual"]["first_epc"]["mean_ms"] == 50
         assert result["serial_virtual"]["epc_to_terminal"]["mean_ms"] == 200
@@ -57,12 +57,12 @@ def test_epc_timing_excludes_empty_rounds_and_survives_fragmentation(monkeypatch
     assert SYNTHETIC_EPC not in str(timing)
 
 
-def test_partial_only_is_not_kiosk_presence():
+def test_partial_only_is_not_station_presence():
     result = run_case(
         "partial_only", [[(0.05, frame(SYNTHETIC_EPC, vx6336.STATUS_INVENTORY_MORE))]]
     )
     assert result["first_presence_dispatch_ms"] is None
-    assert result["final_kiosk_presence"] == "unknown"
+    assert result["final_station_presence"] == "unknown"
     assert result["serial_virtual"]["first_epc"]["samples"] == 1
     assert result["serial_virtual"]["epc_to_terminal"]["samples"] == 0
 

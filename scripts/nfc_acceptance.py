@@ -103,11 +103,11 @@ def exercise(module):
     )
 
     def session_ready():
-        state = module.kiosk.state_dict()
+        state = module.station.state_dict()
         return state["state"] == "session"
 
     wait_for(session_ready, 90, "Second card tap/session timeout")
-    state = module.kiosk.state_dict()
+    state = module.station.state_dict()
     require(
         str((state.get("student") or {}).get("student_id")) == str(student_id),
         "Session identity mismatch",
@@ -130,13 +130,13 @@ def exercise(module):
     )
     module.rfid_reader.set_present([])
     wait_for(
-        lambda: len(module.kiosk.state_dict().get("borrowed", [])) == 1,
+        lambda: len(module.station.state_dict().get("borrowed", [])) == 1,
         10,
         "UHF departure did not create a borrow",
     )
     module.rfid_reader.set_present([epc])
     wait_for(
-        lambda: len(module.kiosk.state_dict().get("returned", [])) == 1,
+        lambda: len(module.station.state_dict().get("returned", [])) == 1,
         5,
         "UHF return did not close the borrow",
     )
@@ -147,9 +147,9 @@ def exercise(module):
             "Tool return state failed",
         )
         require(not module.database.get_open_alarms(), "Unexpected tool alarm")
-    response = client.post("/api/kiosk/end", json={}, headers=headers)
+    response = client.post("/api/station/end", json={}, headers=headers)
     require(response.status_code == 200, "CSRF-protected session end failed")
-    state = module.kiosk.state_dict()
+    state = module.station.state_dict()
     require(state["state"] == "summary", "Session summary missing")
     require(len(state.get("borrowed", [])) == 1, "Borrow summary missing")
     require(len(state.get("returned", [])) == 1, "Return summary missing")

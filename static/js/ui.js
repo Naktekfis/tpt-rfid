@@ -1,5 +1,5 @@
 /*
- * Shared helpers for pages on kiosk_base.html / app_base.html: CSRF, JSON
+ * Shared helpers for pages on station_base.html / app_base.html: CSRF, JSON
  * fetch, toasts, date formatting, clock. Plain globals, no build step.
  */
 (function () {

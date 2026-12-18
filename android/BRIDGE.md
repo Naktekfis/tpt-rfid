@@ -48,7 +48,7 @@ Error codes: `UNSUPPORTED`, `NFC_DISABLED`, `BUSY`, `TIMEOUT`, `CANCELLED`, `INV
   `serialNumber`. Only 4, 7 or 10 bytes (what `normalize_uid()` accepts); other lengths → `INVALID_UID`.
 - The UID is not proof of a genuine KTM, and `technologies` is diagnostic only. The page posts
   the UID to the existing `/api/admin/nfc/phone-capture` with the WebView's own cookies and CSRF;
-  the server validates it as for Web NFC; the first kiosk tap still learns the chip profile.
+  the server validates it as for Web NFC; the first station tap still learns the chip profile.
 - Nothing else is exposed: no network, cookies, files, APDU, NDEF, writes or code evaluation.
   The app never logs UIDs.
 

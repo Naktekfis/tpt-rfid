@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Bring up tpt-rfid on the Jetson Nano (JetPack 4.6.x, Ubuntu 18.04).
 #
-# Run from the repo checkout on the device, as the kiosk user (not root):
+# Run from the repo checkout on the device, as the station user (not root):
 #   deploy/jetson/install.sh            # install
 #   DRY_RUN=1 deploy/jetson/install.sh  # print commands, render files to build/
 #
@@ -43,7 +43,7 @@ render() { # render <template> <dest>: fill @USER@ @APP_DIR@ @BIND@
 }
 
 if [ "$(id -u)" = 0 ]; then
-    echo "Run as the kiosk user, not root (sudo is used where needed)." >&2
+    echo "Run as the station user, not root (sudo is used where needed)." >&2
     exit 1
 fi
 if [ "$(uname -m)" != aarch64 ]; then
@@ -133,19 +133,21 @@ run sudo systemctl enable tpt-rfid.service tpt-rfid-backup.timer
 run sudo systemctl restart tpt-rfid.service
 run sudo systemctl start tpt-rfid-backup.timer
 
-step "Kiosk browser autostart"
-autostart="$HOME/.config/autostart/tpt-rfid-kiosk.desktop"
+step "Station browser autostart"
+autostart="$HOME/.config/autostart/tpt-rfid-station.desktop"
 if [ "$DRY_RUN" = 1 ]; then
     mkdir -p "$OUT"
-    sed -e "s|@APP_DIR@|$APP_DIR|g" "$HERE/tpt-rfid-kiosk.desktop" > "$OUT/tpt-rfid-kiosk.desktop"
-    echo "+ install kiosk autostart -> $autostart (rendered: $OUT/tpt-rfid-kiosk.desktop)"
+    sed -e "s|@APP_DIR@|$APP_DIR|g" "$HERE/tpt-rfid-station.desktop" > "$OUT/tpt-rfid-station.desktop"
+    echo "+ install station autostart -> $autostart (rendered: $OUT/tpt-rfid-station.desktop)"
 else
     mkdir -p "$(dirname "$autostart")"
-    sed -e "s|@APP_DIR@|$APP_DIR|g" "$HERE/tpt-rfid-kiosk.desktop" > "$autostart"
+    sed -e "s|@APP_DIR@|$APP_DIR|g" "$HERE/tpt-rfid-station.desktop" > "$autostart"
 fi
+# Old name before the station rename; both would open the browser.
+run rm -f "$HOME/.config/autostart/tpt-rfid-kiosk.desktop"
 
 step "Desktop icon"
-# Same kiosk.sh, so the icon reopens the kiosk after it was closed.
+# Same station.sh, so the icon reopens the station after it was closed.
 for launcher in "$HOME/Desktop/tpt-rfid-app.desktop" \
     "$HOME/.local/share/applications/tpt-rfid-app.desktop"; do
     if [ "$DRY_RUN" = 1 ]; then
@@ -161,7 +163,7 @@ for launcher in "$HOME/Desktop/tpt-rfid-app.desktop" \
 done
 if ! command -v chromium-browser >/dev/null && ! command -v chromium >/dev/null \
     && ! command -v firefox >/dev/null; then
-    echo "Warning: no chromium-browser/chromium/firefox found; kiosk.sh needs one." >&2
+    echo "Warning: no chromium-browser/chromium/firefox found; station.sh needs one." >&2
 fi
 
 step "Done"
@@ -173,5 +175,5 @@ Check:
   ls -l /dev/rfid-reader /dev/video0
   curl -s http://${BIND/0.0.0.0/127.0.0.1}/api/devices/status
 Sample data (optional): .venv/bin/python seed_database.py
-Log out and in again (dialout group, kiosk autostart), or reboot.
+Log out and in again (dialout group, station autostart), or reboot.
 EOF

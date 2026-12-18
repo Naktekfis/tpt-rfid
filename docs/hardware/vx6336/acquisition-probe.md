@@ -33,11 +33,11 @@ leaves an initially inactive service inactive. Failed/transitional/unknown
 service states abort. It checks port ownership in both cases, saves aggregate
 output to a newly created private file, and waits 27 s after probe exit before
 any automatic service restart. It does not automatically retry the probe.
-If the service was initially inactive, starting kiosk afterwards is explicit:
+If the service was initially inactive, starting station afterwards is explicit:
 `sudo systemctl start tpt-rfid.service`.
 
 Finish any active loan/return operation first. Stopping `tpt-rfid.service` makes
-the kiosk, NFC, UHF presence monitoring and app alarms unavailable for the test.
+the station, NFC, UHF presence monitoring and app alarms unavailable for the test.
 Keep tools/students out of active use during this window. The DB, configuration,
 backups and deployed app source are not replaced. No service action or Jetson
 command has been run as part of offline preparation.

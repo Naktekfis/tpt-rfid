@@ -2,7 +2,7 @@
 
 Station: in qr_login the station shows /p/<token> as a QR (/api/station/qr).
 The phone opens it, asks for options and signs with its passkey; verify starts
-the kiosk session. /t/<token> is the same for registering a passkey, from a QR
+the station session. /t/<token> is the same for registering a passkey, from a QR
 an admin opens for one student (/api/admin/phone-link/start).
 
 The /p and /t POSTs are CSRF-exempt: the phone has no session with the app; a
@@ -36,7 +36,7 @@ from webauthn.helpers.structs import (
 
 from routes.nfc_routes import capture_owner
 from utils import roster
-from utils.helpers import is_kiosk_request, sanitize_input
+from utils.helpers import is_station_request, sanitize_input
 from utils.models import PhoneCredential, Student, db
 from utils.phone_login import qr_png
 
@@ -66,7 +66,7 @@ def _fail(error: str, code: int):
 
 
 def create_phone_blueprint(
-    database, kiosk, phone, admin_required, limiter, csrf, config
+    database, station, phone, admin_required, limiter, csrf, config
 ) -> Blueprint:
     bp = Blueprint("phone", __name__)
     rp_id = config["WEBAUTHN_RP_ID"]
@@ -83,9 +83,9 @@ def create_phone_blueprint(
 
     @bp.route("/api/station/qr", methods=["GET"])
     def station_qr():
-        if not is_kiosk_request(request):
+        if not is_station_request(request):
             return jsonify({"success": False, "error": "Hanya dari layar station"}), 403
-        if not kiosk.qr_showing():
+        if not station.qr_showing():
             return jsonify({"success": False, "error": "QR login tidak aktif"}), 409
         token, left = phone.station_token()
         url = base_url + "/p/" + token
@@ -98,7 +98,7 @@ def create_phone_blueprint(
 
     def _station_expired(token):
         if phone.station_status(token) == "expired":
-            kiosk.qr_notice("qr_expired")
+            station.qr_notice("qr_expired")
         return _fail("expired", 410)
 
     @bp.route("/p/<token>/options", methods=["POST"])
@@ -127,7 +127,7 @@ def create_phone_blueprint(
             return _fail("invalid", 400)
         cred = PhoneCredential.query.filter_by(credential_id=body["id"]).first()
         if cred is None or cred.revoked_at is not None:
-            kiosk.qr_notice("phone_unlinked")
+            station.qr_notice("phone_unlinked")
             return _fail("unlinked", 404)
         try:
             handle = (body.get("response") or {}).get("userHandle")
@@ -147,13 +147,13 @@ def create_phone_blueprint(
             return _fail("invalid", 400)
         student = database.get_student_by_id(cred.student_id)
         if student is None:  # soft-deleted since the link
-            kiosk.qr_notice("phone_unlinked")
+            station.qr_notice("phone_unlinked")
             return _fail("unlinked", 404)
         if not phone.consume_station(token):
             return _station_expired(token)
         cred.sign_count = verified.new_sign_count
         db.session.commit()
-        if not kiosk.start_session(student, via="passkey"):  # session running or station left the QR screen
+        if not station.start_session(student, via="passkey"):  # session running or station left the QR screen
             return _fail("busy", 409)
         logger.info("Phone login: student %s", cred.student_id)
         return jsonify({"ok": True, "name": first_name(student)})

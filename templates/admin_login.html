@@ -1,7 +1,6 @@
 {% extends "app_base.html" %}
 {% from "_brand.html" import orbit, credit %}
 {# No admin shell here: hero + form on PC, just the form with a small logo header on phones. #}
-{% block title %}Orbit{% endblock %}
 
 {% block header %}{% endblock %}
 
@@ -9,14 +8,14 @@
 {# Canvas page 2: dark hero left (logo, photo, line, credit), form right; phone = photo banner, form, credit.
    Station: face only; the PIN pad appears after 3 failed face tries (admin_login.js). #}
 {% set pin_cells %}{% for i in range(6) %}<span class="pin__cell" aria-hidden="true"></span>{% endfor %}{% endset %}
-<div class="page login{% if on_kiosk %} login--kiosk{% endif %}">
-    <aside class="login__hero"{% if not on_kiosk %} aria-hidden="true"{% endif %}>
+<div class="page login{% if on_station %} login--station{% endif %}">
+    <aside class="login__hero"{% if not on_station %} aria-hidden="true"{% endif %}>
         <div class="login__top">
             <div class="brandbar__brand">{{ orbit() }}</div>
-            {% if on_kiosk %}<span class="login__clock num" data-clock>--.--</span>{% endif %}
+            {% if on_station %}<span class="login__clock num" data-clock>--.--</span>{% endif %}
         </div>
         <div class="login__photo"></div>
-        {% if on_kiosk %}
+        {% if on_station %}
         <div class="camera-panel camera-panel--mirror login__cam">
             <img class="camera-panel__img" id="face-stream" alt="">
             <span class="camera-panel__label">Kamera rak peminjaman</span>
@@ -30,17 +29,17 @@
         {{ credit(cls='login__credit') }}
     </aside>
     <div class="login__panel">
-        {% if on_kiosk %}<a class="pback" href="{{ url_for('kiosk_page') }}"><span aria-hidden="true">‹</span> Kembali ke station</a>{% endif %}
+        {% if on_station %}<a class="pback" href="{{ url_for('station_page') }}"><span aria-hidden="true">‹</span> Kembali ke station</a>{% endif %}
         <div class="login__head">
             <h1>Mode Admin</h1>
-            <p id="login-lead">{% if on_kiosk %}Lihat ke kamera di atas layar, lalu ketuk tombol di bawah.{% else %}Masukkan PIN 6 angka untuk mengelola alat dan peminjam.{% endif %}</p>
+            <p id="login-lead">{% if on_station %}Lihat ke kamera di atas layar, lalu ketuk tombol di bawah.{% else %}Masukkan PIN 6 angka untuk mengelola alat dan peminjam.{% endif %}</p>
         </div>
 
         <section class="face-login" id="face-login" hidden aria-labelledby="face-title">
             <h2 class="visually-hidden" id="face-title">Masuk dengan wajah</h2>
             <button type="button" class="btn btn--primary btn--lg face-btn" id="face-start"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 12V4h8M28 4h8v8M36 28v8h-8M12 36H4v-8"/><circle cx="20" cy="18" r="6"/><path d="M11 31c2-4 5.5-6 9-6s7 2 9 6"/></svg><span id="face-start-label">Masuk dengan wajah</span></button>
             <div class="face-login__live" id="face-live" hidden>
-                {% if not on_kiosk %}
+                {% if not on_station %}
                 <div class="camera-panel camera-panel--mirror face-login__camera">
                     <img class="camera-panel__img" id="face-stream" alt="">
                     <span class="camera-panel__label">Kamera rak peminjaman</span>
@@ -57,9 +56,9 @@
         <p class="face-fail" id="face-fail" role="alert" hidden><strong>Wajah tidak dikenali 3 kali.</strong>Masuk dengan PIN.</p>
 
         {# Station: hidden until 3 failed face attempts, or shown at once when face login is unavailable (admin_login.js). #}
-        <form class="login-form" id="login-form" autocomplete="off" novalidate{% if on_kiosk %} hidden{% endif %}>
+        <form class="login-form" id="login-form" autocomplete="off" novalidate{% if on_station %} hidden{% endif %}>
             <label class="field__label" for="pin">PIN admin</label>
-            {% if on_kiosk %}
+            {% if on_station %}
             {# Station touchscreen: no system keyboard; the number pad sits under the cells. #}
             <div class="keypad-anchor">
                 <div class="pin" id="pin-cells">

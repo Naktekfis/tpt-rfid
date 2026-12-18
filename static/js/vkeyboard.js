@@ -1,11 +1,11 @@
 /*
- * Kiosk on-screen keyboard (html.on-kiosk only; the kiosk has no system keyboard).
+ * Station on-screen keyboard (html.on-station only; the station has no system keyboard).
  * Opens docked at the bottom when a text field gets focus; fields with
  * inputmode="none" keep their own pad (NIM, PIN).
  */
 (function () {
     'use strict';
-    if (!document.documentElement.classList.contains('on-kiosk')) return;
+    if (!document.documentElement.classList.contains('on-station')) return;
 
     const TYPES = ['text', 'search', 'email', 'url', 'password', 'number', 'tel', ''];
     const ROWS = {

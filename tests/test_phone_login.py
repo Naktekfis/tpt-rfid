@@ -154,13 +154,13 @@ def test_challenge_is_taken_once_and_expires():
     assert p.take_challenge("p", "t") is None
 
 
-# ---- kiosk QR states ----
+# ---- station QR states ----
 
 
 @pytest.fixture()
 def clock(monkeypatch):
     c = Clock()
-    monkeypatch.setattr(app_module.kiosk, "_clock", c)
+    monkeypatch.setattr(app_module.station, "_clock", c)
     return c
 
 
@@ -178,32 +178,32 @@ def phone(clock, monkeypatch):
 
 
 def test_qr_login_times_out_and_notice_returns_to_qr(app, clock):
-    kiosk = app_module.kiosk
-    assert kiosk.qr_open() is True
-    st = kiosk.state_dict()
+    station = app_module.station
+    assert station.qr_open() is True
+    st = station.state_dict()
     assert st["state"] == "qr_login" and st["qr_ends_in"] == 60
-    assert kiosk.qr_notice("qr_expired") is True
-    st = kiosk.state_dict()
+    assert station.qr_notice("qr_expired") is True
+    st = station.state_dict()
     assert st["state"] == "qr_expired" and st["notice_ends_in"] == 4
     clock.t += 4
-    assert kiosk.state_dict()["state"] == "qr_login"
+    assert station.state_dict()["state"] == "qr_login"
     clock.t += 59
-    assert kiosk.state_dict()["state"] == "qr_login"
+    assert station.state_dict()["state"] == "qr_login"
     clock.t += 1
-    assert kiosk.state_dict()["state"] == "idle"
-    assert kiosk.qr_notice("phone_unlinked") is False  # not in the QR flow
+    assert station.state_dict()["state"] == "idle"
+    assert station.qr_notice("phone_unlinked") is False  # not in the QR flow
 
 
 def test_ktm_tap_during_qr_login_starts_a_session(app, clock, database, student):
     database.bind_student_nfc(student["student_id"], "04AABBCC")
-    kiosk = app_module.kiosk
-    kiosk.qr_open()
-    assert kiosk.on_card("04AABBCC") == "session"
+    station = app_module.station
+    station.qr_open()
+    assert station.on_card("04AABBCC") == "session"
 
 
 def test_station_qr_only_on_station_and_in_qr_login(client, phone):
     assert client.get("/api/station/qr").status_code == 409
-    app_module.kiosk.qr_open()
+    app_module.station.qr_open()
     remote = client.get("/api/station/qr", headers={"X-Forwarded-For": "1.2.3.4"})
     assert remote.status_code == 403
     data = client.get("/api/station/qr").get_json()
@@ -232,7 +232,7 @@ def _link_phone(client, student, fake):
 
 
 def _station_token(client):
-    app_module.kiosk.qr_open()
+    app_module.station.qr_open()
     return client.get("/api/station/qr").get_json()["url"].rsplit("/", 1)[1]
 
 
@@ -252,7 +252,7 @@ def test_link_then_login_starts_session(client, phone, student):
     assert opts["rpId"] == RP_ID and opts["userVerification"] == "required"
     res = client.post("/p/%s/verify" % token, json=fake.get(opts))
     assert res.get_json() == {"ok": True, "name": "Budi"}
-    st = app_module.kiosk.state_dict()
+    st = app_module.station.state_dict()
     assert st["state"] == "session" and st["via"] == "passkey"
     assert PhoneCredential.query.one().sign_count == 1
     assert phone.station_status(token) == "expired"  # used once
@@ -267,7 +267,7 @@ def test_wrong_origin_is_invalid(client, phone, student):
         "/p/%s/verify" % token, json=fake.get(opts, origin="https://evil.example")
     )
     assert res.status_code == 400 and res.get_json()["error"] == "invalid"
-    assert app_module.kiosk.state_dict()["state"] == "qr_login"
+    assert app_module.station.state_dict()["state"] == "qr_login"
     assert phone.station_status(token) == "valid"  # a bad try does not burn it
 
 
@@ -280,7 +280,7 @@ def test_unknown_and_revoked_credentials_are_unlinked(client, phone, student):
         "ok": False,
         "error": "unlinked",
     }
-    assert app_module.kiosk.state_dict()["state"] == "phone_unlinked"
+    assert app_module.station.state_dict()["state"] == "phone_unlinked"
 
     fake = FakePhone()
     _link_phone(client, student, fake)
@@ -291,7 +291,7 @@ def test_unknown_and_revoked_credentials_are_unlinked(client, phone, student):
     opts = client.post("/p/%s/options" % token).get_json()
     res = client.post("/p/%s/verify" % token, json=fake.get(opts))
     assert res.status_code == 404 and res.get_json()["error"] == "unlinked"
-    assert app_module.kiosk.state_dict()["state"] == "phone_unlinked"
+    assert app_module.station.state_dict()["state"] == "phone_unlinked"
 
 
 def test_relink_revokes_the_old_passkey(client, phone, student):
@@ -310,12 +310,12 @@ def test_expired_station_token_is_410_with_notice(client, phone, clock):
         "ok": False,
         "error": "expired",
     }
-    assert app_module.kiosk.state_dict()["state"] == "qr_expired"
+    assert app_module.station.state_dict()["state"] == "qr_expired"
     clock.t += 4
-    assert app_module.kiosk.state_dict()["state"] == "qr_login"
+    assert app_module.station.state_dict()["state"] == "qr_login"
     # a token never issued: expired, but the station shows nothing
     assert client.post("/p/never/options").status_code == 410
-    assert app_module.kiosk.state_dict()["state"] == "qr_login"
+    assert app_module.station.state_dict()["state"] == "qr_login"
 
 
 def test_late_verify_within_challenge_window_still_works(client, phone, clock, student):
@@ -364,7 +364,7 @@ def test_verify_while_a_session_runs_is_busy(client, phone, student):
     _link_phone(client, student, fake)
     token = _station_token(client)
     opts = client.post("/p/%s/options" % token).get_json()
-    assert app_module.kiosk.start_session(student, via="ktm")
+    assert app_module.station.start_session(student, via="ktm")
     res = client.post("/p/%s/verify" % token, json=fake.get(opts))
     assert res.status_code == 409 and res.get_json()["error"] == "busy"
 

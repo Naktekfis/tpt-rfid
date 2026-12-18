@@ -14,7 +14,7 @@ class AndroidNfcHardware(private val activity: Activity) : NfcHardware {
 
     override fun start(onTag: (ByteArray, List<String>) -> Unit): Boolean {
         val nfc = adapter ?: return false
-        // KTM and the kiosk PN532 are ISO 14443; SKIP_NDEF_CHECK: we never read card contents.
+        // KTM and the station PN532 are ISO 14443; SKIP_NDEF_CHECK: we never read card contents.
         val flags = NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_NFC_B or
             NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK
         nfc.enableReaderMode(activity, { tag -> onTag(tag.id ?: ByteArray(0), tag.techList.toList()) }, flags, null)
