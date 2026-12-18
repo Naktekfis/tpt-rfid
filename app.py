@@ -175,7 +175,7 @@ station = Station(
     session_seconds=app.config.get("STATION_SESSION_SECONDS", 60),
     extend_seconds=app.config.get("STATION_SESSION_EXTEND", 30),
     max_seconds=app.config.get("STATION_SESSION_MAX_SECONDS", 120),
-    alarm_grace_seconds=app.config.get("ALARM_GRACE_SECONDS", 30),
+    alarm_grace_seconds=app.config.get("ALARM_GRACE_SECONDS", 60),
     experiment=experiment_mode,
 )
 presence_service.station = station

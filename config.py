@@ -160,7 +160,7 @@ class Config:
     STATION_SESSION_EXTEND = int(_station_env("SESSION_EXTEND", "30"))
     STATION_SESSION_MAX_SECONDS = int(_station_env("SESSION_MAX_SECONDS", "120"))
     # An open alarm this young becomes a borrow by the student who identifies.
-    ALARM_GRACE_SECONDS = int(os.getenv("ALARM_GRACE_SECONDS", "30"))
+    ALARM_GRACE_SECONDS = int(os.getenv("ALARM_GRACE_SECONDS", "60"))
     # The station hides an alarm overlay after this long (or on "Tutup") so others
     # can use the station; the alarm itself stays open for admin.
     ALARM_OVERLAY_SECONDS = int(os.getenv("ALARM_OVERLAY_SECONDS", "30"))
