@@ -111,7 +111,7 @@ function adminHarness() {
         fetchJSON: async url => {
             if (url.endsWith('/tool_types')) return types;
             if (url.endsWith('/tools_status')) return { success: true, tools: [{ ...tool }] };
-            return { success: true, alarms: [], unverified_returns: [] };
+            return { success: true, markers: [] };
         },
     };
     vm.runInNewContext(source('admin_monitor.js'), {

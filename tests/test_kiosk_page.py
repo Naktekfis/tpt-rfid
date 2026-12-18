@@ -69,22 +69,6 @@ def test_devices_status(client):
     assert data["camera"]["enabled"] is False
 
 
-def test_admin_alert_poll_is_authorized_and_omits_full_board(client, admin_client):
-    from tests.conftest import TEST_PIN
-
-    assert client.get("/api/admin/kiosk/alerts").status_code == 401
-    assert (
-        admin_client.post("/api/admin/login", json={"pin": TEST_PIN}).status_code == 200
-    )
-    response = admin_client.get("/api/admin/kiosk/alerts")
-    assert response.status_code == 200
-    payload = response.get_json()
-    assert payload["success"] is True
-    assert payload["alarms"] == []
-    assert payload["unverified_returns"] == []
-    assert "board" not in payload
-
-
 def test_kiosk_state_gives_alarm_age_and_overlay_timeout(client, database, tool):
     from datetime import datetime, timedelta
 
@@ -104,9 +88,13 @@ def test_kiosk_state_gives_alarm_age_and_overlay_timeout(client, database, tool)
     assert database.open_alarm_for_tool(int(tool["tool_id"])) is not None
 
 
-def test_kiosk_page_has_alarm_close_button_and_logos(client):
+def test_kiosk_page_has_no_alarm_overlay_keypad_or_return_ui_but_a_notice(client):
     html = client.get("/kiosk").get_data(as_text=True)
-    assert 'id="alarm-close-btn"' in html
+    for gone in ("alarm-close-btn", 'id="alarm"', "Matikan alarm", "qr-nim", "qr-pad", "Dikembalikan"):
+        assert gone not in html
+    assert 'id="notice-izin"' in html and "Alat diambil tanpa izin" in html
+    assert 'id="qr-open"' in html and 'id="guide-open"' in html
+    assert "\u2014" not in html
     # White variants on the dark brand bar (static/assets/*_white.png).
     assert "assets/Logo_Teknik_Fisika_white.png" in html
     assert "assets/Logo_ITB_white.png" in html
@@ -114,4 +102,4 @@ def test_kiosk_page_has_alarm_close_button_and_logos(client):
 
 def test_kiosk_has_a_plain_admin_link(client):
     html = client.get("/kiosk").get_data(as_text=True)
-    assert 'class="rack__admin" href="/admin/login">Admin</a>' in html
+    assert 'class="rack__admin" href="/admin/login">' in html

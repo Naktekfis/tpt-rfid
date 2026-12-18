@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='icons/favicon-32.png') }}">
+    <title>Masuk ke station - Orbit</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/ui.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/kiosk.css') }}">
+</head>
+
+<body data-flow="login" data-token="{{ token }}">
+{% from "_brand.html" import orbit, credit %}
+{% from "_phone_art.html" import art %}
+{# no name here until the passkey checks out #}
+<main class="hp" data-state="ready">
+    <div class="hp__stage">{{ orbit() }}{{ art('tunggu') }}</div>
+    <div class="hp__body">
+        <span class="hp__tag hp__tag--ok">Sesi HP</span>
+        <h1>Masuk untuk pinjam</h1>
+        <p class="hp__lead">Konfirmasi dengan passkey Orbit agar sesi pinjam dimulai di station.</p>
+        <p class="hp__wait" data-wait hidden>Menunggu konfirmasi passkey</p>
+        <p class="hp__msg" data-msg role="alert" hidden></p>
+        <button type="button" class="hp__btn" id="go" hidden>Coba lagi</button>
+        <p class="hp__close">Halaman ini boleh ditutup.</p>
+        {{ credit(false) }}
+    </div>
+</main>
+
+<main class="hp" data-state="ok" hidden>
+    <div class="hp__stage">{{ orbit() }}{{ art('mulai') }}</div>
+    <div class="hp__body">
+        <span class="hp__tag hp__tag--ok">Sesi HP</span>
+        <h1>Sesi dimulai, lanjut di station</h1>
+        <p class="hp__lead">Anda masuk dengan passkey. Nama Anda sudah tampil di layar station.</p>
+        <div class="hp__who"><strong data-name></strong></div>
+        <ol class="hp__steps"><li><span>1</span><p>Ambil alat dari rak.</p></li><li><span>2</span><p>Tekan <strong>Selesai</strong> di layar station.</p></li></ol>
+        <p class="hp__close">Halaman ini boleh ditutup.</p>
+        {{ credit(false) }}
+    </div>
+</main>
+
+<main class="hp" data-state="expired" hidden>
+    <div class="hp__stage">{{ orbit() }}{{ art('kedaluwarsa') }}</div>
+    <div class="hp__body">
+        <span class="hp__tag hp__tag--warn">QR tidak berlaku</span>
+        <h1>QR sudah berganti</h1>
+        <p class="hp__lead">QR login di station berganti tiap 30 detik. Scan lagi QR yang sedang tampil di layar station.</p>
+        <p class="hp__close">Halaman ini boleh ditutup.</p>
+        {{ credit(false) }}
+    </div>
+</main>
+
+<main class="hp" data-state="unlinked" hidden>
+    <div class="hp__stage">{{ orbit() }}{{ art('belum') }}</div>
+    <div class="hp__body">
+        <span class="hp__tag hp__tag--warn">Belum terhubung</span>
+        <h1>HP ini belum terhubung</h1>
+        <p class="hp__lead">Belum ada passkey Orbit di HP ini. Sementara itu, Anda tetap bisa pinjam dengan KTM.</p>
+        <ol class="hp__steps"><li><span>1</span><p>Minta tolong ke Pak Indra di WS.</p></li><li><span>2</span><p>Scan QR <strong>Hubungkan HP</strong> yang ia tunjukkan, lalu buat passkey.</p></li></ol>
+        <p class="hp__lead hp__lead--sm">HP tanpa kunci layar (PIN, pola, atau sidik jari) perlu mengaturnya dulu di Pengaturan HP.</p>
+        <p class="hp__close">Halaman ini boleh ditutup.</p>
+        {{ credit(false) }}
+    </div>
+</main>
+
+<main class="hp" data-state="unsupported" hidden>
+    <div class="hp__stage">{{ orbit() }}{{ art('belum') }}</div>
+    <div class="hp__body">
+        <span class="hp__tag hp__tag--warn">Browser belum didukung</span>
+        <h1>Buka di Safari atau Chrome</h1>
+        <p class="hp__lead">Browser ini belum mendukung passkey. Salin link halaman ini, lalu buka di Safari (iPhone) atau Chrome (Android).</p>
+        <p class="hp__close">Halaman ini boleh ditutup.</p>
+        {{ credit(false) }}
+    </div>
+</main>
+
+<noscript><p class="hp__msg">Aktifkan JavaScript untuk memakai halaman ini.</p></noscript>
+<script src="{{ url_for('static', filename='js/phone_passkey.js') }}"></script>
+</body>
+
+</html>

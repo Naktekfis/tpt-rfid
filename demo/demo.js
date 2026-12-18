@@ -10,8 +10,9 @@
     // Real kiosk screens time out after 5 s (utils/kiosk.py); the demo follows.
     const TIMEOUTS = {
         unknown_card: ['idle', 5],
-        qr_unregistered: ['idle', 5],
-        qr_wait: ['idle', 120],
+        qr_login: ['idle', 60],
+        qr_expired: ['qr_login', 4],
+        phone_unlinked: ['qr_login', 4],
         summary: ['after', 5],
         session: ['summary', DATA.kiosk.session.expires_in],
         borrowed: ['summary', DATA.kiosk.borrowed.expires_in],
@@ -44,15 +45,14 @@
         if ('summary_ends_in' in s) s.summary_ends_in = left(s.summary_ends_in);
         if ('unknown_ends_in' in s) s.unknown_ends_in = left(s.unknown_ends_in);
         if ('qr_ends_in' in s) s.qr_ends_in = left(s.qr_ends_in);
+        if ('notice_ends_in' in s) s.notice_ends_in = left(s.notice_ends_in);
         return s;
     }
 
     function post(path) {
         if (path === '/api/kiosk/end') go('summary');
         else if (path === '/api/kiosk/cancel' || path === '/api/kiosk/qr/cancel') go('idle');
-        else if (path === '/api/kiosk/qr/open') go('qr_nim');
-        else if (path === '/api/kiosk/qr/request') { go('qr_wait'); return { success: true, email: DATA.kiosk.qr_wait.qr_email }; }
-        else if (/^\/api\/alarms\/\d+\/ack$/.test(path)) go('after');
+        else if (path === '/api/kiosk/qr/open') go('qr_login');
         return { success: true, message: 'Mode demo: perubahan tidak disimpan.' };
     }
 
@@ -80,7 +80,9 @@
     const STEPS = [
         ['idle', 'Siaga'],
         ['unknown_card', 'Kartu tak dikenal'],
-        ['qr_nim', 'QR login'],
+        ['qr_login', 'QR login'],
+        ['qr_expired', 'QR kedaluwarsa'],
+        ['phone_unlinked', 'HP belum ditautkan'],
         ['session', 'Tap kartu'],
         ['borrowed', 'Ambil bor'],
         ['summary', 'Selesai'],

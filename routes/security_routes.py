@@ -23,6 +23,25 @@ def create_security_blueprint(service, database, admin_required):
         response.headers["Cache-Control"] = "no-store"
         return response
 
+    @bp.route("/api/admin/markers")
+    @admin_required
+    def markers():
+        """Open "Diambil tanpa izin" markers with a link to their clip."""
+        result = database.get_open_markers()
+        if result:  # events() reads every record: only when there is a marker
+            clips = {
+                e.get("alarm_id"): e["event_id"]
+                for e in service.store.events(limit=500)
+                if e.get("kind") == "tool_alarm"
+                and (e.get("clip") or {}).get("status") == "captured"
+            }
+        for marker in result:
+            event_id = clips.get(marker.pop("alarm_id"))
+            marker["clip_url"] = "/admin/security#clip-" + event_id if event_id else None
+        response = jsonify(success=True, markers=result)
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
     @bp.route("/api/admin/security/events/<event_id>/photo")
     @admin_required
     def photo(event_id):

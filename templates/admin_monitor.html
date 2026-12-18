@@ -7,7 +7,7 @@
 <div class="page-head">
     <div>
         <h1>Monitor Alat</h1>
-        <p>Status rak, pengembalian, peminjaman, dan pengelolaan alat.</p>
+        <p>Status rak, peminjaman, dan pengelolaan alat.</p>
     </div>
     <div class="page-head__actions">
         <span class="section-head__meta num" id="updated"></span>
@@ -18,49 +18,6 @@
 
 
 <div class="load-notice" id="state-error" role="status" hidden></div>
-
-<div class="admin-queues">
-<section class="section" aria-labelledby="alarms-title" data-pane="Alarm" data-pane-count="alarms-count">
-    <div class="section-head" id="alarms-head">
-        <h2 id="alarms-title">Alarm terbuka</h2>
-        <span class="section-head__meta" id="alarms-count"></span>
-    </div>
-    <table data-page-size="5" class="table">
-        <thead>
-            <tr>
-                <th scope="col">Alat</th>
-                <th scope="col">Sejak</th>
-                <th scope="col"><span class="visually-hidden">Tindakan</span></th>
-            </tr>
-        </thead>
-        <tbody id="alarms-body">
-            <tr><td class="empty" colspan="3">Memuat…</td></tr>
-        </tbody>
-    </table>
-</section>
-
-<section class="section" aria-labelledby="unverified-title" data-pane="Verifikasi" data-pane-count="unverified-count">
-    <div class="section-head">
-        <h2 id="unverified-title">Dikembalikan, belum diverifikasi</h2>
-        <span class="section-head__meta" id="unverified-count"></span>
-    </div>
-    <p class="field__hint">Alat kembali ke rak tanpa sesi KTM. Periksa alatnya, lalu verifikasi.</p>
-    <table data-page-size="5" class="table">
-        <thead>
-            <tr>
-                <th scope="col">Alat</th>
-                <th scope="col">Peminjam</th>
-                <th scope="col">Kembali</th>
-                <th scope="col"><span class="visually-hidden">Tindakan</span></th>
-            </tr>
-        </thead>
-        <tbody id="unverified-body">
-            <tr><td class="empty" colspan="4">Memuat…</td></tr>
-        </tbody>
-    </table>
-</section>
-
-</div>
 
 <section class="section" aria-labelledby="loans-title" data-pane="Alat" data-pane-count="loans-count">
     <div class="section-head">

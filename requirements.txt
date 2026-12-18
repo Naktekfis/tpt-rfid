@@ -13,3 +13,8 @@ pyserial==3.5
 gunicorn==21.2.0
 flask-mail==0.10.0
 openpyxl==3.1.2
+# Phone passkey login (WebAuthn): 2.6.0 is the last release for Python 3.8.
+webauthn==2.6.0
+cryptography==44.0.3
+cbor2==5.6.5
+pyOpenSSL==25.1.0

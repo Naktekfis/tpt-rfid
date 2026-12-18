@@ -160,6 +160,14 @@ class Config:
     # can use the kiosk; the alarm itself stays open for admin.
     ALARM_OVERLAY_SECONDS = int(os.getenv("ALARM_OVERLAY_SECONDS", "30"))
 
+    # Phone passkey login (routes/phone_routes.py): the WebAuthn relying party is
+    # the public admin host behind the tunnel; station QR links point there too.
+    WEBAUTHN_RP_ID = os.getenv("WEBAUTHN_RP_ID", "admin.labfabrikasi-itb.my.id")
+    WEBAUTHN_ORIGIN = os.getenv(
+        "WEBAUTHN_ORIGIN", "https://admin.labfabrikasi-itb.my.id"
+    )
+    PHONE_BASE_URL = os.getenv("PHONE_BASE_URL", WEBAUTHN_ORIGIN)
+
 
 class DevelopmentConfig(Config):
     """Development configuration"""

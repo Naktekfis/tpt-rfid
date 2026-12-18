@@ -834,6 +834,28 @@ class DatabaseHandler:
             for a in alarms
         ]
 
+    def get_open_markers(self) -> List[Dict]:
+        """Open alarms as "Diambil tanpa izin" markers: {alarm_id, tool_id,
+        tag, name, since} with since a short WIB display string. A marker
+        closes when the tool is read on the rack again."""
+        rows = (
+            db.session.query(AlarmEvent.id, AlarmEvent.started_at, Tool.id, Tool.name, Tool.rfid_uid)
+            .join(Tool, Tool.id == AlarmEvent.tool_id)
+            .filter(AlarmEvent.ended_at.is_(None))
+            .order_by(AlarmEvent.started_at)
+            .all()
+        )
+        today = utc_to_wib(datetime.utcnow()).date()
+        markers = []
+        for alarm_id, started, tool_id, name, tag in rows:
+            wib = utc_to_wib(started)
+            since = wib.strftime("%H.%M" if wib.date() == today else "%d/%m %H.%M")
+            markers.append(
+                {"alarm_id": str(alarm_id), "tool_id": str(tool_id), "tag": tag,
+                 "name": name, "since": since}
+            )
+        return markers
+
     def get_alarm_history(self, limit: int = 100) -> List[Dict]:
         alarms = (
             AlarmEvent.query.order_by(
@@ -843,20 +865,6 @@ class DatabaseHandler:
             .all()
         )
         return [alarm.to_dict() for alarm in alarms]
-
-    def acknowledge_alarm(self, alarm_id: int, ended_by: str = "admin") -> bool:
-        """Close one open alarm; False if it does not exist or is already closed."""
-        try:
-            closed = db.session.execute(
-                db.update(AlarmEvent)
-                .where(AlarmEvent.id == alarm_id, AlarmEvent.ended_at.is_(None))
-                .values(ended_at=datetime.utcnow(), ended_by=ended_by)
-            ).rowcount
-            db.session.commit()
-            return closed == 1
-        except Exception:
-            db.session.rollback()
-            raise
 
     def get_tools_presence(self) -> List[Dict]:
         return [
@@ -1205,12 +1213,9 @@ class DatabaseHandler:
 
     # ==================== Kiosk session operations ====================
 
-    def close_borrow(
-        self, tool_id: int, returned_by_id: Optional[int], verified: bool
-    ) -> Optional[Dict]:
-        """Close the open borrow of a tool, whoever returns it. None if the
-        tool has no open borrow. Unlike return_tool_atomic this does not
-        require the returner to be the borrower."""
+    def close_borrow(self, tool_id: int) -> Optional[Dict]:
+        """Close the open borrow of a tool: it is back on the rack, whoever put
+        it there (no session needed). None if the tool has no open borrow."""
         try:
             tool = db.session.execute(
                 db.select(Tool).filter_by(id=int(tool_id)).with_for_update()
@@ -1223,70 +1228,12 @@ class DatabaseHandler:
                 return None
             txn.return_time = datetime.utcnow()
             txn.status = "returned"
-            txn.returned_by_id = returned_by_id
-            txn.return_verified = verified
+            txn.returned_by_id = txn.student_id
+            txn.return_verified = True
             tool.status = "available"
             db.session.commit()
-            logger.info(
-                f"Close borrow: tool {tool_id} by {returned_by_id} verified={verified}"
-            )
+            logger.info(f"Close borrow: tool {tool_id} back on the rack")
             return txn.to_dict()
-        except Exception:
-            db.session.rollback()
-            raise
-
-    def get_unverified_returns(self) -> List[Dict]:
-        rows = (
-            Transaction.query.filter_by(status="returned", return_verified=False)
-            .order_by(Transaction.return_time)
-            .all()
-        )
-        return [
-            {
-                "transaction_id": str(t.id),
-                "tool_id": str(t.tool_id),
-                "tool_name": t.tool_name,
-                "borrower_id": str(t.student_id),
-                "borrower_name": t.student_name,
-                "return_time": utc_to_wib(t.return_time).isoformat()
-                if t.return_time
-                else None,
-            }
-            for t in rows
-        ]
-
-    def verify_return(self, transaction_id: int) -> bool:
-        """Admin: mark an unverified return as verified. False if there is none."""
-        try:
-            n = db.session.execute(
-                db.update(Transaction)
-                .where(
-                    Transaction.id == transaction_id,
-                    Transaction.status == "returned",
-                    Transaction.return_verified.is_(False),
-                )
-                .values(return_verified=True)
-            ).rowcount
-            db.session.commit()
-            return n == 1
-        except Exception:
-            db.session.rollback()
-            raise
-
-    def verify_returns_by_borrower(self, student_id: int) -> int:
-        """A student's own unverified returns count as verified by them."""
-        try:
-            n = db.session.execute(
-                db.update(Transaction)
-                .where(
-                    Transaction.student_id == int(student_id),
-                    Transaction.status == "returned",
-                    Transaction.return_verified.is_(False),
-                )
-                .values(return_verified=True, returned_by_id=int(student_id))
-            ).rowcount
-            db.session.commit()
-            return n
         except Exception:
             db.session.rollback()
             raise

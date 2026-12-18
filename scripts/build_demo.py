@@ -67,7 +67,7 @@ APIS = [
     "/api/admin/transactions",
     "/api/admin/emails",
     "/api/admin/face/status",
-    "/api/admin/kiosk/alerts",
+    "/api/admin/markers",
     "/api/admin/tool_types",
     "/api/admin/tools_status",
     "/api/admin/security",
@@ -152,7 +152,7 @@ def main() -> None:
 
         # Some history: one finished loan, one still open.
         database.borrow_tool_atomic(budi["student_id"], str(tool("Obeng Set #1").id))
-        database.close_borrow(tool("Obeng Set #1").id, int(budi["student_id"]), True)
+        database.close_borrow(tool("Obeng Set #1").id)
         database.borrow_tool_atomic(
             siti["student_id"], str(tool("Solder Station #2").id)
         )
@@ -169,11 +169,12 @@ def main() -> None:
         snap("unknown_card")
         kiosk._to_idle()
         kiosk.qr_open()
-        snap("qr_nim")
-        kiosk.qr_wait("demo", "13323018@mahasiswa.itb.ac.id", 120)
-        snap("qr_wait")
-        kiosk.qr_refuse("not_registered")
-        snap("qr_unregistered")
+        snap("qr_login")
+        station_qr = get_json(client, "/api/station/qr")
+        kiosk.qr_notice("qr_expired")
+        snap("qr_expired")
+        kiosk.qr_notice("phone_unlinked")
+        snap("phone_unlinked")
         kiosk._to_idle()
         kiosk.start_session(ahmad)
         snap("session")
@@ -197,6 +198,7 @@ def main() -> None:
             assert res.status_code == 200, f"{page}: HTTP {res.status_code}"
             write_page(page, res.get_data(as_text=True))
         apis = {url.split("?")[0]: get_json(client, url) for url in APIS}
+        apis["/api/station/qr"] = station_qr
         # The page opens on "30 hari"; record that range so the deltas show.
         end = (datetime.utcnow() + timedelta(hours=7)).date()
         apis["/api/admin/analytics"] = get_json(

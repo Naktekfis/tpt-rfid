@@ -415,14 +415,19 @@ class RosterStudent(db.Model):
     )
 
 
-class QRLoginToken(db.Model):
-    """One-time kiosk QR login (utils/qr_login.py): emailed to NIM@mahasiswa,
-    valid 2 minutes, used once. The rows also count sends per NIM."""
+class PhoneCredential(db.Model):
+    """A student's phone passkey (WebAuthn, routes/phone_routes.py). Relinking
+    sets revoked_at on the old rows; a revoked credential never logs in."""
 
-    __tablename__ = "qr_login_tokens"
-    id = db.Column(db.Integer, primary_key=True)
-    nim = db.Column(db.String(20), nullable=False, index=True)
-    nonce = db.Column(db.String(64), nullable=False, unique=True)
+    __tablename__ = "phone_credentials"
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    student_id = db.Column(
+        db.Integer, db.ForeignKey("students.id"), nullable=False, index=True
+    )
+    credential_id = db.Column(db.String(512), nullable=False, unique=True, index=True)
+    public_key = db.Column(db.LargeBinary, nullable=False)
+    sign_count = db.Column(db.Integer, nullable=False, default=0)
+    transports = db.Column(db.String(100), nullable=True)
+    aaguid = db.Column(db.String(64), nullable=True)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
-    expires_at = db.Column(db.DateTime, nullable=False)
-    used_at = db.Column(db.DateTime, nullable=True)
+    revoked_at = db.Column(db.DateTime, nullable=True)

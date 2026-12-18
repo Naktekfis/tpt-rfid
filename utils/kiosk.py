@@ -1,6 +1,7 @@
 """NFC kiosk sessions tied to UHF tool-presence events.
 
-Card identity opens borrowing and return sessions. Timeouts are evaluated
+A KTM tap or a phone passkey (station QR) opens a borrowing session; returns
+need no session (a rack read closes the loan). Timeouts are evaluated
 lazily by every public method, including the state API's regular polling.
 A lock serializes NFC callbacks, UHF events, and request threads.
 """
@@ -19,7 +20,9 @@ logger = logging.getLogger(__name__)
 
 UNKNOWN_CARD_SECONDS = 4.0
 SUMMARY_SECONDS = 3.0
-QR_NIM_SECONDS = 60.0  # NIM keypad left untouched goes back Home
+QR_LOGIN_SECONDS = 60.0  # station QR left untouched goes back Home
+QR_NOTICE_SECONDS = 4.0  # qr_expired / phone_unlinked, then the QR again
+QR_STATES = ("qr_login", "qr_expired", "phone_unlinked")
 
 
 class Kiosk:
@@ -55,10 +58,7 @@ class Kiosk:
         self._expires = 0.0  # session end
         self._tool_events = 0
         self._borrowed: List[Dict[str, Any]] = []
-        self._returned: List[Dict[str, Any]] = []
-        self._via = "ktm"  # how the session started: ktm | qr
-        self._qr_nonce: Optional[str] = None
-        self._qr_email: Optional[str] = None
+        self._via = "ktm"  # how the session started: ktm | passkey
 
     def _to_idle(self, reason: Optional[str] = None) -> None:
         self._reset_all()
@@ -76,8 +76,11 @@ class Kiosk:
             self._end_locked()
         if self._state == "summary" and now >= self._until:
             self._to_idle()
-        elif self._state in ("unknown_card", "qr_nim", "qr_wait") and now >= self._until:
+        elif self._state in ("unknown_card", "qr_login") and now >= self._until:
             self._to_idle()
+        elif self._state in ("qr_expired", "phone_unlinked") and now >= self._until:
+            self._state = "qr_login"
+            self._until = now + QR_LOGIN_SECONDS
 
     # ---- NFC identity ----
 
@@ -114,52 +117,39 @@ class Kiosk:
             self._reason = reason
             return result
 
-    # ---- QR login (utils/qr_login.py): keypad -> emailed QR -> camera ----
+    # ---- QR login: the station shows a passkey QR (routes/phone_routes.py) ----
 
     def qr_open(self) -> bool:
-        """Show the NIM keypad; False while a session runs."""
+        """Show the station QR; False while a session runs."""
         with self._lock:
             self._tick_locked()
             if self._state == "session" or self._experiment_active():
                 return False
             self._reset_all()
-            self._state = "qr_nim"
-            self._until = self._clock() + QR_NIM_SECONDS
+            self._state = "qr_login"
+            self._until = self._clock() + QR_LOGIN_SECONDS
             return True
 
-    def qr_wait(self, nonce: str, email: str, seconds: float) -> bool:
-        """The QR was emailed: wait for it at the camera. Only from the keypad."""
+    def qr_showing(self) -> bool:
         with self._lock:
             self._tick_locked()
-            if self._state != "qr_nim":
-                return False
-            self._state = "qr_wait"
-            self._qr_nonce = nonce
-            self._qr_email = email
-            self._until = self._clock() + seconds
-            return True
+            return self._state == "qr_login"
 
-    def qr_pending(self) -> Optional[str]:
-        """The nonce the camera may accept now, or None."""
+    def qr_notice(self, notice: str) -> bool:
+        """Show qr_expired or phone_unlinked for a few seconds, then the QR
+        again; False if the station is not in the QR flow."""
         with self._lock:
             self._tick_locked()
-            return self._qr_nonce if self._state == "qr_wait" else None
-
-    def qr_refuse(self, reason: str) -> bool:
-        """Leave the QR flow on the unknown-card screen (reason: not_registered |
-        qr_rejected); False if no QR flow is on screen."""
-        with self._lock:
-            self._tick_locked()
-            if self._state not in ("qr_nim", "qr_wait"):
+            if self._state not in QR_STATES:
                 return False
-            self._unknown_card_locked()
-            self._reason = reason
+            self._state = notice
+            self._until = self._clock() + QR_NOTICE_SECONDS
             return True
 
     def qr_cancel(self) -> bool:
         with self._lock:
             self._tick_locked()
-            if self._state not in ("qr_nim", "qr_wait"):
+            if self._state not in QR_STATES:
                 return False
             self._to_idle()
             return True
@@ -204,7 +194,6 @@ class Kiosk:
                 ):
                     self._borrowed.append(_entry(txn, late=True))
                     self._tool_events += 1  # attributed: "Bukan saya" no longer allowed
-                self.database.verify_returns_by_borrower(sid)
         except Exception:  # keep the session usable
             logger.exception("Kiosk: session start bookkeeping failed")
         logger.info("Kiosk: session started for student %s", sid)
@@ -259,23 +248,6 @@ class Kiosk:
             self._extend_locked(self._clock())
             return True
 
-    def on_tool_back(self, info: Dict[str, Any]) -> bool:
-        with self._lock:
-            self._tick_locked()
-            if self._state != "session" or info.get("status") != "borrowed":
-                return False
-            student_id = int(self._student["student_id"])
-            with self.app.app_context():
-                txn = self.database.close_borrow(info["id"], student_id, True)
-            if txn is None:
-                return False
-            entry = _entry(txn)
-            entry["own"] = txn["student_id"] == str(student_id)
-            self._returned.append(entry)
-            self._tool_events += 1
-            self._extend_locked(self._clock())
-            return True
-
     # ---- state for the API ----
 
     def state_dict(self) -> Dict[str, Any]:
@@ -294,14 +266,14 @@ class Kiosk:
                 out["can_cancel"] = self._tool_events == 0
             if self._state in ("session", "summary"):
                 out["borrowed"] = list(self._borrowed)
-                out["returned"] = list(self._returned)
             if self._state == "summary":
                 out["summary_ends_in"] = round(max(0.0, self._until - now), 1)
             elif self._state == "unknown_card":
                 out["unknown_ends_in"] = round(max(0.0, self._until - now), 1)
-            elif self._state in ("qr_nim", "qr_wait"):
+            elif self._state == "qr_login":
                 out["qr_ends_in"] = round(max(0.0, self._until - now), 1)
-                out["qr_email"] = self._qr_email
+            elif self._state in ("qr_expired", "phone_unlinked"):
+                out["notice_ends_in"] = round(max(0.0, self._until - now), 1)
             return out
 
 

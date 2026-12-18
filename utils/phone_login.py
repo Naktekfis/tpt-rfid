@@ -1,0 +1,166 @@
+"""Short-lived tokens for phone passkey login (routes/phone_routes.py).
+
+Station token: the station shows it as a QR (/p/<token>) while the station is
+in qr_login. It is valid 30 s for fetching options and is used once: the first
+successful verify consumes it. A rotated or used token is remembered a few
+minutes so a late scan reads "expired" instead of "unknown".
+
+Link token: an admin links a student's phone (/t/<token>), valid 120 s and
+bound to the admin browser (capture_owner) for status polling.
+
+Challenges belong to one token and outlive it a little (120 s), so a student
+who scanned in time can still finish Face ID / fingerprint. Everything is in
+memory: a restart drops pending logins, which only means scanning again.
+"""
+
+from __future__ import annotations
+
+import secrets
+import threading
+import time
+from dataclasses import dataclass
+from typing import Callable, Dict, Optional, Tuple
+
+STATION_SECONDS = 30.0
+LINK_SECONDS = 120.0
+CHALLENGE_SECONDS = 120.0
+RECENT_SECONDS = 300.0  # rotated/used station tokens still count as "expired"
+
+
+def qr_png(text: str, scale: int = 10, border: int = 4) -> bytes:
+    """PNG of a QR code with OpenCV (QRCodeEncoder, OpenCV >= 4.5.3)."""
+    import cv2
+
+    matrix = cv2.QRCodeEncoder.create().encode(text)
+    matrix = cv2.resize(
+        matrix, None, fx=scale, fy=scale, interpolation=cv2.INTER_NEAREST
+    )
+    matrix = cv2.copyMakeBorder(
+        matrix, *([border * scale] * 4), cv2.BORDER_CONSTANT, value=255
+    )
+    ok, buf = cv2.imencode(".png", matrix)
+    if not ok:
+        raise RuntimeError("QR PNG encode failed")
+    return buf.tobytes()
+
+
+@dataclass
+class _Station:
+    expires: float
+    used: bool = False
+
+
+@dataclass
+class Link:
+    student_id: int
+    owner: str
+    expires: float
+    done: bool = False
+
+
+class PhoneLogin:
+    def __init__(self, clock: Callable[[], float] = time.monotonic):
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._current: Optional[str] = None
+        self._station: Dict[str, _Station] = {}
+        self._links: Dict[str, Link] = {}
+        self._challenges: Dict[Tuple[str, str], Tuple[bytes, float]] = {}
+
+    # ---- station QR ----
+
+    def station_token(self) -> Tuple[str, float]:
+        """The token the station shows now and its seconds left; a new one
+        once the current token expired or was used."""
+        with self._lock:
+            now = self._clock()
+            self._prune(now)
+            cur = self._station.get(self._current or "")
+            if cur is None or cur.used or now >= cur.expires:
+                self._current = secrets.token_urlsafe(18)
+                cur = self._station[self._current] = _Station(now + STATION_SECONDS)
+            return self._current, cur.expires - now
+
+    def station_status(self, token: str) -> str:
+        """'valid' (unused, in time), 'expired' (known but rotated or used) or
+        'unknown'."""
+        with self._lock:
+            now = self._clock()
+            self._prune(now)
+            entry = self._station.get(token)
+            if entry is None:
+                return "unknown"
+            return "valid" if not entry.used and now < entry.expires else "expired"
+
+    def consume_station(self, token: str) -> bool:
+        """Use the token once. Its 30 s are not checked again here: a pending
+        challenge (issued while it was valid) is what allows a late verify."""
+        with self._lock:
+            entry = self._station.get(token)
+            if entry is None or entry.used:
+                return False
+            entry.used = True
+            return True
+
+    # ---- admin phone link ----
+
+    def start_link(self, student_id: int, owner: str) -> Tuple[str, float]:
+        with self._lock:
+            now = self._clock()
+            self._prune(now)
+            token = secrets.token_urlsafe(18)
+            self._links[token] = Link(int(student_id), owner, now + LINK_SECONDS)
+            return token, LINK_SECONDS
+
+    def link(self, token: str) -> Optional[Link]:
+        """The pending link for this token, None once done or expired."""
+        with self._lock:
+            entry = self._links.get(token)
+            if entry is None or entry.done or self._clock() >= entry.expires:
+                return None
+            return entry
+
+    def finish_link(self, token: str) -> bool:
+        with self._lock:
+            entry = self._links.get(token)
+            if entry is None or entry.done:
+                return False
+            entry.done = True
+            return True
+
+    def link_status(self, token: str, owner: str) -> str:
+        with self._lock:
+            entry = self._links.get(token)
+            if entry is None or entry.owner != owner:
+                return "expired"
+            if entry.done:
+                return "done"
+            return "pending" if self._clock() < entry.expires else "expired"
+
+    # ---- WebAuthn challenges, one per (kind, token) ----
+
+    def put_challenge(self, kind: str, token: str, challenge: bytes) -> None:
+        with self._lock:
+            self._challenges[(kind, token)] = (
+                challenge,
+                self._clock() + CHALLENGE_SECONDS,
+            )
+
+    def take_challenge(self, kind: str, token: str) -> Optional[bytes]:
+        """The pending challenge (once), None if missing or too old."""
+        with self._lock:
+            entry = self._challenges.pop((kind, token), None)
+            if entry is None or self._clock() >= entry[1]:
+                return None
+            return entry[0]
+
+    def _prune(self, now: float) -> None:
+        for token, s in list(self._station.items()):
+            if now - s.expires > RECENT_SECONDS:
+                del self._station[token]
+        for token, link in list(self._links.items()):
+            if now - link.expires > RECENT_SECONDS:
+                del self._links[token]
+        for key, (_, until) in list(self._challenges.items()):
+            if now >= until:
+                del self._challenges[key]
