@@ -1,0 +1,107 @@
+{
+ "StRingkasan": [
+  1360,
+  1277,
+  "Station · Home, satu item Diambil tanpa izin"
+ ],
+ "StAlat": [
+  1360,
+  1294,
+  "Station · Alat, unit Diambil tanpa izin"
+ ],
+ "StAlatUnit": [
+  1360,
+  768,
+  "Station · Detail unit, klip kamera"
+ ],
+ "StKeamanan": [
+  1360,
+  1712,
+  "Station · Keamanan, klip Diambil tanpa izin (dibuka dari Lihat klip)"
+ ],
+ "StAnalitikAlat": [
+  1360,
+  2357,
+  "Station · Analitik v2, tab Alat"
+ ],
+ "StAnalitikPeminjam": [
+  1360,
+  1873,
+  "Station · Analitik v2, tab Peminjam"
+ ],
+ "PCRingkasan": [
+  1440,
+  1277,
+  "PC · Home, satu item Diambil tanpa izin"
+ ],
+ "PCAlat": [
+  1440,
+  1206,
+  "PC · Alat, unit Diambil tanpa izin"
+ ],
+ "PCAlatUnit": [
+  1440,
+  900,
+  "PC · Detail unit, klip kamera"
+ ],
+ "PCKeamanan": [
+  1440,
+  1692,
+  "PC · Keamanan, klip Diambil tanpa izin (dibuka dari Lihat klip)"
+ ],
+ "PCAnalitikAlat": [
+  1440,
+  2329,
+  "PC · Analitik v2, tab Alat"
+ ],
+ "PCAnalitikPeminjam": [
+  1440,
+  1845,
+  "PC · Analitik v2, tab Peminjam"
+ ],
+ "HPRingkasan": [
+  390,
+  1127,
+  "HP · Home, satu item Diambil tanpa izin"
+ ],
+ "HPAlat": [
+  390,
+  1085,
+  "HP · Alat, unit Diambil tanpa izin"
+ ],
+ "HPAlatUnit": [
+  390,
+  844,
+  "HP · Detail unit, klip kamera"
+ ],
+ "HPKeamanan": [
+  390,
+  1818,
+  "HP · Keamanan, klip Diambil tanpa izin (dibuka dari Lihat klip)"
+ ],
+ "HPAnalitikAlat": [
+  390,
+  3028,
+  "HP · Analitik v2, tab Alat"
+ ],
+ "HPAnalitikPeminjam": [
+  390,
+  2359,
+  "HP · Analitik v2, tab Peminjam"
+ ],
+ "A4Laporan1": [
+  794,
+  1123,
+  "A4 · Laporan PDF A4, halaman 1"
+ ],
+ "A4Laporan2": [
+  794,
+  1123,
+  "A4 · Laporan PDF A4, halaman 2"
+ ],
+ "A4Laporan3": [
+  794,
+  1123,
+  "A4 · Laporan PDF A4, halaman 3"
+ ]
+}

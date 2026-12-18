@@ -1,0 +1,33 @@
+/* === ui.css: replace the "Orbit logo + credit" block (ui.css ~631-644) with this. === */
+
+/* Orbit: one size everywhere. 36px tall (121x36) on station, PC and login; 24px (81x24) on phone. */
+.orbit { display: block; height: 2.25rem; width: auto; }
+.topbar__brand .orbit, .brandbar__brand .orbit, .login__top .orbit { height: 2.25rem; margin: 0; } /* overrides kiosk.css 629, pages.css 1373/1377 (delete those) */
+@media (max-width: 600px) { .orbit, .login__top .orbit, html .ptop__left .orbit { height: 1.5rem; } }
+
+/* Credit (templates/_brand.html credit()): row 1 = label + hairline to the end; row 2 = ITB | TF + name, flush left. */
+.credit { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-3); min-width: 0; font-size: var(--fs-sm); font-weight: 300; line-height: 1.25; color: var(--c-text-muted); }
+.credit__head { display: flex; align-items: center; gap: var(--sp-3); }
+.credit__label { flex: none; }
+.credit__rule { display: block; flex: 1 1 auto; min-width: var(--sp-6); border-top: var(--hairline); }
+.credit__row { display: flex; align-items: center; gap: var(--sp-3); }
+.credit__row img { flex: none; display: block; height: 2rem; width: auto; }
+.credit__sep { flex: none; align-self: stretch; width: 1px; background: var(--c-hairline); }
+.credit__name { display: flex; flex-direction: column; margin-left: var(--sp-1); white-space: nowrap; }
+.credit__name strong { font-weight: 600; color: var(--c-ink); }
+.credit--dark { color: var(--c-on-dark-muted); }
+.credit--dark .credit__rule { border-top-color: var(--c-dark-3); }
+.credit--dark .credit__sep { background: var(--c-dark-3); }
+.credit--dark .credit__name strong { color: var(--c-on-dark); }
+@media (max-width: 600px) {
+  .credit { gap: var(--sp-2); font-size: var(--fs-xs); }
+  .credit__row img { height: 1.75rem; }
+}
+
+/* PIN as six cells over one real input (login on PC, phone and station). The input stays the control. */
+.pin { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--sp-2); }
+.pin__input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; font-size: 16px; caret-color: transparent; cursor: pointer; }
+.pin__cell { display: grid; place-items: center; height: 3.5rem; border: 1px solid var(--c-text-subtle); background: var(--c-surface); }
+.pin__cell.is-on::after { content: ""; width: 0.75rem; height: 0.75rem; border-radius: 50%; background: var(--c-ink); }
+.pin__cell.is-next { border: 2px solid var(--c-accent); }
+.pin[aria-invalid="true"] .pin__cell { border-color: var(--c-danger); }

@@ -1,0 +1,5 @@
+<html><body style="margin:0"><iframe id=f src="HPAlat.html" style="border:0;width:390px;height:900px"></iframe><script>
+f.onload=()=>setTimeout(()=>{const d=f.contentDocument;const out=[];const tr=d.querySelectorAll("#loans-body tr")[1];
+out.push(d.querySelector(".table").getBoundingClientRect().width, tr.getBoundingClientRect().width, f.contentWindow.getComputedStyle(tr).gridTemplateColumns);
+[...tr.cells].forEach(c=>{const cs=f.contentWindow.getComputedStyle(c);out.push(c.dataset.label+" w"+Math.round(c.getBoundingClientRect().width)+" "+cs.display+" col "+cs.gridColumn+" ws "+cs.whiteSpace+" minw "+cs.minWidth)});
+document.body.setAttribute("data-x",JSON.stringify(out))},400)</script></body></html>

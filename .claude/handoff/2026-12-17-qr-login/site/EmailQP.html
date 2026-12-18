@@ -1,0 +1,98 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="e.css"><style>body{margin:0}
+/* phone board grows with its content */
+.board-hp .app,.board-hp .app-main{height:auto!important;min-height:0!important;overflow:visible!important}
+/* kiosk: QR screens */
+.qr-start{align-self:flex-start;margin-top:var(--sp-2)}
+.qr-title{margin:0;font-size:2rem;line-height:1.15;font-weight:700;color:#fff}
+.qr-steps{display:flex;flex-direction:column;gap:var(--sp-4);margin:0;padding:0;list-style:none;font-size:1.125rem;line-height:1.4;color:var(--c-on-dark-soft)}
+.qr-steps li{display:flex;gap:var(--sp-3);align-items:flex-start}
+.qr-steps span{flex:none;display:inline-grid;place-items:center;width:2rem;height:2rem;border:1px solid var(--c-accent);color:var(--c-accent);font-weight:700}
+.qr-steps p{margin:0;padding-top:.15rem}
+.qr-steps li.is-done{color:var(--c-on-dark-muted)}
+.qr-steps li.is-done span{background:var(--c-accent);color:var(--c-ink)}
+.qr-steps li.is-now{color:#fff;font-weight:600}
+.qr-main{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-5);padding:var(--sp-8)}
+.qr-box{position:relative;padding:28px;background:#fff;border:1px solid var(--c-ink)}
+.qr-box .qr-code{display:block;width:400px;height:400px}
+.qr-box__over{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgb(255 255 255 / .9);color:var(--c-ink);font-size:1.5rem;font-weight:700}
+.qr-box__over svg{width:88px;height:88px;fill:none;stroke:var(--c-brand);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.qr-cap{margin:0;font-size:1.125rem;color:var(--c-text-muted);text-align:center}
+.qr-cap strong{color:var(--c-ink)}
+/* kiosk: camera viewfinder for QR pribadi */
+.cam-view{position:relative;width:640px;height:440px;background:#11292c;display:grid;place-items:center;overflow:hidden}
+.cam-view__guide{width:260px;height:260px;border:3px solid var(--c-accent);box-shadow:0 0 0 2000px rgb(0 0 0 / .25)}
+.cam-view__live{position:absolute;top:14px;left:16px;display:flex;align-items:center;gap:8px;color:#fff;font-size:var(--fs-sm);font-weight:600}
+.cam-view__live::before{content:"";width:10px;height:10px;border-radius:50%;background:#e5484d}
+/* QR login: NIM pad on the kiosk screen */
+.nim-pad{display:flex;flex-direction:column;gap:var(--sp-3);width:26rem}
+.nim-pad .input--nim{width:100%;min-height:72px;padding:0 var(--sp-4);font-size:2.25rem;letter-spacing:.14em;font-variant-numeric:tabular-nums;border:1px solid var(--c-ink)}
+.nim-pad .keypad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-2)}
+.nim-pad .keypad .btn{min-height:4.25rem;justify-content:center;font-size:var(--fs-2xl,1.75rem);font-weight:600}
+.nim-pad .keypad .btn--fn{color:var(--c-text-muted)}
+.nim-pad>.btn{justify-content:center}
+.side__copy strong{color:#fff;font-weight:600}
+/* Peminjam: Daftar NIM in a dialog (static mockup of the modal) */
+.page-head__actions{display:flex;align-items:center;gap:var(--sp-4)}
+.dlg-backdrop{position:fixed;inset:0;z-index:40;background:rgba(10,70,78,.45)}
+.dialog--roster{position:fixed;inset:0;z-index:41;margin:auto;width:min(64rem,92vw);height:fit-content;max-height:90vh;overflow:auto}
+.dialog__head{display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--sp-4)}
+.dialog__head h2{margin:0}
+.dialog--roster p{font-size:var(--fs-sm);line-height:1.45}
+.dialog__x{width:48px;height:48px;border:1px solid var(--c-hairline);background:none;font-size:28px;line-height:1;color:var(--c-ink);cursor:pointer}
+/* QR login (v2): text link in the rack footer, credit row pushed right */
+.rack__foot .rack__qr{margin-left:auto;margin-right:var(--sp-6);font-weight:700;text-decoration:underline;text-underline-offset:4px;color:var(--c-ink)}
+.side__credit.credit--v2{flex-wrap:nowrap;gap:var(--sp-4);padding-top:0;border-top:0}
+.credit--v2 .credit__label{flex:none}
+.credit--v2 .credit__rule{flex:1 1 auto;min-width:var(--sp-6);border-top:1px solid var(--c-dark-3)}
+.credit--v2 .credit__group{display:flex;align-items:center;gap:var(--sp-4)}
+.credit--v2 .credit__logos img+img{padding-left:0;border-left:0}
+.credit--v2 .credit__name{display:flex;flex-direction:column;line-height:1.3}
+.credit--v2 .credit__name strong{font-weight:600;color:#fff}
+/* admin: step 4 ID digital */
+.nm-steps.nm-steps--four{grid-template-columns:repeat(4,minmax(0,1fr));column-gap:var(--sp-10,40px)}
+.nm-steps--four .nm-step+.nm-step::before{left:calc(var(--sp-10,40px) / -2)}
+.nm-frame--qr{background:var(--c-fill);color:var(--c-text-muted)}
+.nm-frame--qr.is-live{display:flex;align-items:center;justify-content:center;background:#fff;border:1px solid var(--c-ink)}
+.nm-frame--qr.is-live svg.qr-code{width:166px;height:166px;fill:none;stroke-width:1;stroke-linecap:butt;stroke-linejoin:miter}
+.nm-frame--qr.is-ok{color:var(--c-ink);font-weight:600}
+.nm-frame--qr.is-ok svg{stroke:var(--c-brand)}
+.vid-pin{display:flex;align-items:baseline;justify-content:space-between;gap:var(--sp-3);padding:var(--sp-2) var(--sp-3);background:var(--c-fill);border-left:3px solid var(--c-accent)}
+.vid-pin span{font-size:var(--fs-sm);color:var(--c-text-muted)}
+.vid-pin strong{font-size:1.75rem;letter-spacing:.18em;font-variant-numeric:tabular-nums}
+.vid-wait{color:var(--c-text-muted);font-size:var(--fs-sm)}
+.nm-foot .reg-ok{color:var(--c-brand);font-weight:600}
+@media (max-width:600px){
+ .vid-pin{flex-direction:column;align-items:flex-start;gap:2px}
+ .nm-foot .form__actions a{order:2;align-self:center}
+ .pf-row .nm-frame--qr.is-live{width:150px;height:150px}
+ .nm-frame--qr.is-live svg.qr-code{width:132px;height:132px}
+ .vid-pin strong{font-size:1.375rem}
+}
+</style><style>*{animation:none!important;transition:none!important}</style></head><body><div class="board-hp" style="width: 560px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F2EAD3"><tr><td align="center" style="padding:16px 8px">
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="width:100%;max-width:560px;background:#ffffff">
+ <tr><td style="font-family:Poppins, 'Segoe UI', Arial, sans-serif;color:#0B1F22;background:#0A464E;padding:18px 24px;color:#ffffff;font-size:22px;font-weight:700">Orbit<br><span style="font-size:13px;font-weight:400;color:#F2EAD3">Lab Fabrikasi TF ITB</span></td></tr>
+ <tr><td style="font-family:Poppins, 'Segoe UI', Arial, sans-serif;color:#0B1F22;padding:24px 24px 0">
+  <p style="margin:0 0 4px;font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#9a6b00">QR login</p>
+  <h1 style="margin:0 0 10px;font-size:22px;line-height:28px;color:#0B1F22">QR untuk sesi pinjam Anda</h1>
+  <p style="margin:0;font-size:15px;line-height:22px">Anda meminta QR login di kiosk pukul 10.42. QR ini hanya untuk satu sesi pinjam dan berlaku 2 menit.</p>
+ </td></tr>
+ <tr><td align="center" style="padding:20px 24px">
+  <table role="presentation" cellpadding="0" cellspacing="0" style="border:1px solid #0B1F22"><tr><td align="center" style="font-family:Poppins, 'Segoe UI', Arial, sans-serif;color:#0B1F22;padding:16px 24px">
+   <svg role="img" aria-label="QR login" style="display:block;width:220px;height:220px;margin:0 auto" viewBox="0 0 232 232" class="segno"><path transform="scale(8)" class="qrline" stroke="#0b1f22" d="M0 0.5h7m1 0h1m5 0h1m1 0h2m1 0h1m2 0h7m-29 1h1m5 0h1m1 0h2m6 0h2m4 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m2 0h1m3 0h4m2 0h1m2 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h3m1 0h1m4 0h2m1 0h1m1 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m2 0h3m2 0h3m2 0h2m1 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m2 0h1m1 0h3m3 0h3m2 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-21 1h2m1 0h1m2 0h1m2 0h1m2 0h1m-21 1h1m1 0h2m1 0h3m1 0h1m3 0h1m2 0h5m1 0h1m2 0h1m1 0h2m-28 1h2m1 0h2m1 0h1m1 0h3m1 0h1m2 0h1m2 0h1m1 0h1m1 0h2m1 0h2m-28 1h3m3 0h2m1 0h1m2 0h2m3 0h2m2 0h2m2 0h3m-28 1h1m1 0h3m2 0h5m9 0h3m-24 1h1m1 0h2m2 0h5m1 0h1m1 0h1m2 0h1m2 0h1m3 0h2m1 0h1m-28 1h1m1 0h1m2 0h1m3 0h2m3 0h3m2 0h2m4 0h2m-25 1h1m2 0h2m1 0h1m2 0h1m1 0h1m2 0h1m2 0h1m1 0h1m3 0h1m1 0h2m-29 1h2m1 0h1m1 0h1m1 0h1m1 0h4m1 0h1m4 0h1m2 0h3m2 0h2m-29 1h1m1 0h3m1 0h2m2 0h2m2 0h1m1 0h1m1 0h1m4 0h1m-22 1h1m5 0h1m1 0h2m2 0h2m7 0h1m2 0h3m-29 1h1m2 0h2m1 0h1m1 0h1m1 0h1m2 0h4m3 0h1m1 0h1m2 0h1m-19 1h3m1 0h1m1 0h2m1 0h2m1 0h2m1 0h1m1 0h5m-28 1h3m1 0h2m1 0h1m3 0h3m1 0h9m2 0h1m-20 1h1m2 0h1m4 0h1m1 0h3m3 0h1m2 0h1m-28 1h7m1 0h1m1 0h1m1 0h1m1 0h1m2 0h1m1 0h2m1 0h1m1 0h4m-28 1h1m5 0h1m1 0h1m1 0h1m1 0h5m1 0h3m3 0h1m2 0h2m-29 1h1m1 0h3m1 0h1m4 0h1m3 0h1m1 0h1m2 0h6m-26 1h1m1 0h3m1 0h1m1 0h2m2 0h1m2 0h2m2 0h1m3 0h2m1 0h1m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h2m2 0h1m1 0h1m2 0h1m1 0h1m1 0h1m3 0h2m1 0h1m-29 1h1m5 0h1m2 0h3m1 0h4m2 0h3m1 0h2m2 0h1m-28 1h7m1 0h2m2 0h1m2 0h1m4 0h2m1 0h1m1 0h1m1 0h1"/></svg>
+   <p style="margin:10px 0 0;font-size:15px;font-weight:700">NIM 13323018</p>
+   <p style="margin:2px 0 0;font-size:13px;color:#55666A">Sekali pakai, berlaku sampai 10.44</p>
+  </td></tr></table>
+ </td></tr>
+ <tr><td style="font-family:Poppins, 'Segoe UI', Arial, sans-serif;color:#0B1F22;padding:0 24px">
+  <p style="margin:0 0 12px;font-size:16px;font-weight:700">Langkah berikutnya</p>
+  <table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr><td width="34" valign="top" style="padding:0 0 12px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td width="24" height="24" align="center" style="font-family:Poppins, 'Segoe UI', Arial, sans-serif;color:#0B1F22;border:1px solid #EEB23A;color:#9a6b00;font-size:13px;font-weight:700">1</td></tr></table></td><td valign="top" style="font-family:Poppins, 'Segoe UI', Arial, sans-serif;color:#0B1F22;padding:2px 0 12px;font-size:15px;line-height:22px">Arahkan QR ini ke kamera kiosk, jarak sekitar 20 cm.</td></tr><tr><td width="34" valign="top" style="padding:0 0 12px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td width="24" height="24" align="center" style="font-family:Poppins, 'Segoe UI', Arial, sans-serif;color:#0B1F22;border:1px solid #EEB23A;color:#9a6b00;font-size:13px;font-weight:700">2</td></tr></table></td><td valign="top" style="font-family:Poppins, 'Segoe UI', Arial, sans-serif;color:#0B1F22;padding:2px 0 12px;font-size:15px;line-height:22px">Tunggu nama Anda muncul, ambil alat, lalu tekan <strong>Selesai</strong>.</td></tr></table>
+ </td></tr>
+ <tr><td style="padding:4px 24px 0"><table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>
+  <td width="3" style="background:#EEB23A"></td>
+  <td style="font-family:Poppins, 'Segoe UI', Arial, sans-serif;color:#0B1F22;background:#F2EAD3;padding:12px 14px;font-size:14px;line-height:21px">Tidak merasa meminta QR ini? Abaikan saja, QR batal sendiri. Jangan teruskan email ini: peminjaman tercatat atas nama Anda.</td>
+ </tr></table></td></tr>
+ <tr><td style="font-family:Poppins, 'Segoe UI', Arial, sans-serif;color:#0B1F22;padding:20px 24px 24px;font-size:12px;line-height:18px;color:#55666A">Uji coba tampilan: QR di email ini belum bisa dipakai.<br>Email otomatis dari Orbit, Lab Fabrikasi Teknik Fisika ITB. Tidak perlu dibalas.</td></tr>
+</table>
+</td></tr></table>
+</div></body></html>
