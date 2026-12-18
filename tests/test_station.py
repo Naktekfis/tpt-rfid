@@ -298,9 +298,9 @@ def test_grace_conversion(env, station, clock, alice, database):
     service.on_round([])
     assert len(service.open_alarms()) == 2
     old_alarm = AlarmEvent.query.filter_by(tool_id=int(old["tool_id"])).one()
-    old_alarm.started_at = datetime.utcnow() - timedelta(seconds=40)
+    old_alarm.started_at = datetime.utcnow() - timedelta(seconds=90)
     fresh_alarm = AlarmEvent.query.filter_by(tool_id=int(fresh["tool_id"])).one()
-    fresh_alarm.started_at = datetime.utcnow() - timedelta(seconds=20)
+    fresh_alarm.started_at = datetime.utcnow() - timedelta(seconds=40)
     db.session.commit()
     start_session(station, clock, alice)
     f = db.session.get(Tool, int(fresh["tool_id"]))
