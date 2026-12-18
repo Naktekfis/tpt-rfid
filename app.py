@@ -202,7 +202,7 @@ _reloader_parent = (
 )
 nfc_reader = create_nfc_reader(
     enabled=app.config.get("NFC_READER_ENABLED", False),
-    model=app.config.get("NFC_READER_MODEL", "rc522"),
+    model=app.config.get("NFC_READER_MODEL", "pn532"),
 )
 card_policy = CardPolicy(
     pepper=app.config.get("NFC_POLICY_PEPPER", ""),
