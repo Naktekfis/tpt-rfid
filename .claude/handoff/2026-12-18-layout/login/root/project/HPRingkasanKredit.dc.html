@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>HP · Ringkasan, credit di atas tab bar</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/512f1a055af29b90fdd9b290a3ea6b34">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+
+*{animation:none!important;transition:none!important}
+.board-pc .app,.board-pc .app-main,.board-hp .app,.board-hp .app-main{height:auto!important;min-height:0!important;overflow:visible!important}
+.board-hp .page.login{min-height:844px}
+.spec{padding:40px;background:#fff;font-family:var(--font-sans);color:var(--c-ink)}
+.spec h1{font-size:26px;margin:0 0 6px}.spec>p{margin:0 0 28px;color:var(--c-text-muted)}
+.spec__grid{display:grid;grid-template-columns:1.1fr 1.1fr 360px;gap:32px;align-items:start}
+.spec__cell{display:flex;flex-direction:column;gap:12px}
+.spec__cell h2{font-size:15px;margin:0}.spec__cell p{margin:0;font-size:13px;color:var(--c-text-muted);line-height:1.45}
+.spec__dark{padding:24px 32px;background:var(--c-dark)}.spec__light{padding:24px 32px;border:1px solid var(--c-hairline)}
+.spec__phone{width:360px;box-sizing:border-box;padding:20px 16px;border:1px solid var(--c-hairline)}
+.spec__phone .credit{font-size:13px;gap:8px}.spec__phone .credit__row img{height:28px}
+.spec__dim{font-size:12px;color:var(--c-warn);font-variant-numeric:tabular-nums}
+
+</style>
+</helmet>
+<div class="board-hp" style="width: 390px">
+<div class="app">
+        
+        
+
+
+<header class="topbar topbar--admin topbar--kiosk">
+    <a class="topbar__brand kbrand" href="/admin">
+        <img class="orbit" src="/_blob/c6e4bc050166c4f04f671e2320eabdaa" alt="Orbit" width="246" height="73">
+    </a>
+    <div class="knav__scrim" hidden></div>
+    <nav class="knav" aria-label="Menu admin">
+        
+        
+        <details class="knav__item">
+            <summary>Alat</summary>
+            <div class="knav__panel">
+                
+                <a href="/admin/monitor">Alat di rak</a>
+                
+                <a href="/admin/input_tool">Tambah alat</a>
+                
+            </div>
+        </details>
+        
+        
+        <details class="knav__item">
+            <summary>Peminjam</summary>
+            <div class="knav__panel">
+                
+                <a href="/admin/students">Peminjam</a>
+                
+                <a href="/admin/register">Daftar mahasiswa</a>
+                
+                <a href="/admin/register/non">Daftar non-mahasiswa</a>
+                
+            </div>
+        </details>
+        
+        
+        <details class="knav__item">
+            <summary>Lainnya</summary>
+            <div class="knav__panel">
+                
+                <a href="/admin/history">Riwayat</a>
+                
+                <a href="/admin/analytics">Analitik</a>
+                
+                <a href="/admin/security">Keamanan</a>
+                
+                <a href="/admin/uhf-recording">Perekaman UHF</a>
+                
+            </div>
+        </details>
+        
+    </nav>
+    <span class="topbar__clock num" data-clock>10.42</span>
+    <a class="btn btn--danger topbar__exit" href="/admin/logout">Keluar</a>
+</header>
+<header class="topbar topbar--admin ptop">
+    <span class="ptop__left">
+        <img class="orbit" src="/_blob/c6e4bc050166c4f04f671e2320eabdaa" alt="Orbit" width="246" height="73">
+    </span>
+    <span class="ptop__title">Ringkasan</span>
+    <span class="ptop__right"></span>
+</header>
+<nav class="site-nav" aria-label="Menu admin">
+    <ul>
+        
+        <li><a href="/admin" aria-current="page">
+            <svg class="tab__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5"/></svg>
+            <span>Ringkasan</span>
+        </a></li>
+        
+        <li><a href="/admin/monitor">
+            <svg class="tab__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>
+            <span>Alat</span>
+        </a></li>
+        
+        <li><a href="/admin/students">
+            <svg class="tab__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg>
+            <span>Peminjam</span>
+        </a></li>
+        
+        <li><a href="#lainnya" data-psheet="psheet-more" aria-haspopup="dialog">
+            <svg class="tab__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"/></svg>
+            <span>Lainnya</span>
+        </a></li>
+    </ul>
+</nav>
+
+
+
+
+        <div id="banners"></div>
+
+        <main class="app-main">
+            
+<div class="page page--admin " data-tab-root>
+    
+    
+<section class="dash-hero" aria-labelledby="hero-title">
+    <p class="eyebrow">Ringkasan hari ini</p>
+    <h1 class="hero" id="hero-title">Admin</h1>
+    <p id="hero-date" class="hero-sub num">Kamis, 18 Desember 2026</p>
+    
+    <a class="btn btn--danger dash-hero__cta" id="todo-cta" href="/admin/monitor" hidden></a>
+</section>
+
+<div class="load-notice" id="dash-error" role="status" hidden></div>
+
+<div class="stats" aria-label="Ringkasan">
+    <a class="stat stat--danger stat--on" href="/admin/monitor"><span class="stat__num num" id="stat-alarms">1</span><span class="stat__label">Diambil tanpa izin</span></a>
+    <a class="stat" href="/admin/monitor"><span class="stat__num num" id="stat-unverified">0</span><span class="stat__label">Belum diverifikasi</span></a>
+    <a class="stat" href="/admin/monitor"><span class="stat__num num" id="stat-borrowed">3</span><span class="stat__label">Alat dipinjam</span></a>
+    <a class="stat stat--warn stat--on" href="/admin/monitor"><span class="stat__num num" id="stat-overdue">1</span><span class="stat__label">Terlambat</span></a>
+</div>
+
+<section class="section" aria-labelledby="dash-loans-title">
+    <div class="section-head"><h2 id="dash-loans-title">Sedang dipinjam</h2><a class="section-head__meta" id="dash-loans-all" href="/admin/monitor#pane=2">Lihat semua</a></div>
+    <ul class="dash-loans" id="dash-loans"><li><a href="/admin/monitor"><span><strong>Multimeter #2</strong><span class="sub">Rizky Pratama · 13321045</span></span><span class="dash-loans__due">Jumat 19 Des, 10.41</span></a></li><li><a href="/admin/monitor"><span><strong>Obeng #1</strong><span class="sub">Rizky Pratama · 13321045</span></span><span class="dash-loans__due">Jumat 19 Des, 10.41</span></a></li><li><a href="/admin/monitor"><span><strong>Tang potong #1</strong><span class="sub">Salsabila Putri · 13322017</span></span><span class="dash-loans__due dash-loans__due--late">Terlambat 3 jam</span></a></li></ul>
+</section>
+<section class="section" aria-labelledby="devices-title">
+    <div class="section-head"><h2 id="devices-title">Perangkat</h2></div>
+    <dl class="devices" id="devices-list">
+        <div><dt>Pembaca UHF</dt><dd id="dev-reader">Terhubung</dd></div>
+        <div><dt>Pembaca KTM (NFC)</dt><dd id="dev-nfc">Terhubung</dd></div>
+        <div><dt>Kamera</dt><dd id="dev-camera">Aktif</dd></div>
+        <div><dt>Kondisi kamera</dt><dd id="dev-condition">Normal</dd></div>
+    </dl>
+</section>
+
+    <div class="credit page__credit"><div class="credit__head"><span class="credit__label">Developed with</span><span class="credit__rule" aria-hidden="true"></span></div><div class="credit__row"><img src="/_blob/8648c13751e788c066c3233e0191578b" alt="Institut Teknologi Bandung" width="32" height="32"><span class="credit__sep" aria-hidden="true"></span><img src="/_blob/f8f5d313942551a2b8436d0b24d3862c" alt="Teknik Fisika ITB" width="57" height="32"><span class="credit__name"><strong>Lab Fabrikasi</strong><span>TF ITB</span></span></div></div></div>
+
+        </main></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1012}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

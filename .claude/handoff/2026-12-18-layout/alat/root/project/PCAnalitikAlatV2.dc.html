@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>PC · Analitik v2, tab Alat</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/2815f0debc445a7331905a1fbf4bd597">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#0a464e}a:hover{color:#062f34}
+.app,.app-main{height:auto!important;min-height:0!important;overflow:visible!important}
+</style>
+</helmet>
+<div style="width: 1440px; height: 2329px; position: relative; overflow: hidden; transform: translateZ(0)">
+<div class="app"><header class="topbar topbar--admin topbar--kiosk">
+    <a class="topbar__brand kbrand" href="/admin">
+        <img class="orbit" src="/_blob/c6e4bc050166c4f04f671e2320eabdaa" alt="Orbit" width="246" height="73">
+    </a>
+    <div class="knav__scrim" hidden></div>
+    <nav class="knav" aria-label="Menu admin">
+        <details class="knav__item">
+            <summary>Alat</summary>
+            <div class="knav__panel">
+                <a href="/admin/monitor">Alat di rak</a>
+                <a href="/admin/input_tool">Tambah alat</a>
+            </div>
+        </details>
+        <details class="knav__item">
+            <summary>Peminjam</summary>
+            <div class="knav__panel">
+                <a href="/admin/students">Peminjam</a>
+                <a href="/admin/register">Daftar mahasiswa</a>
+                <a href="/admin/register/non">Daftar non-mahasiswa</a>
+            </div>
+        </details>
+        <details class="knav__item is-current">
+            <summary>Lainnya</summary>
+            <div class="knav__panel">
+                <a href="/admin/history">Riwayat</a>
+                <a href="/admin/analytics" aria-current="page">Analitik</a>
+                <a href="/admin/security">Keamanan</a>
+                <a href="/admin/uhf-recording">Perekaman UHF</a>
+            </div>
+        </details>
+    </nav>
+    <span class="topbar__clock num" data-clock>10.42</span>
+    <a class="btn btn--danger topbar__exit" href="/admin/logout">Keluar</a>
+</header>
+<header class="topbar topbar--admin ptop">
+    <span class="ptop__left">
+        <img class="orbit" src="/_blob/c6e4bc050166c4f04f671e2320eabdaa" alt="Orbit" width="246" height="73">
+    </span>
+    <span class="ptop__title">Analitik</span>
+    <span class="ptop__right"></span>
+</header>
+<nav class="site-nav" aria-label="Menu admin">
+    <ul>
+        <li><a href="/admin">
+            <svg class="tab__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5"/></svg>
+            <span>Home</span>
+        </a></li>
+        <li><a href="/admin/monitor">
+            <svg class="tab__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>
+            <span>Alat</span>
+        </a></li>
+        <li><a href="/admin/students">
+            <svg class="tab__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg>
+            <span>Peminjam</span>
+        </a></li>
+        <li><a href="#lainnya" data-psheet="psheet-more" aria-haspopup="dialog" aria-current="page">
+            <svg class="tab__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"/></svg>
+            <span>Lainnya</span>
+        </a></li>
+    </ul>
+</nav><main class="app-main"><div class="page page--admin an-page"><a class="pback no-phone" href="#"><span aria-hidden="true">‹</span> Kembali</a><div class="page-head"><div><h1>Analitik</h1><p>Pola pemakaian alat dan kebiasaan peminjam. Semua waktu WIB.</p></div><div class="anhead-actions"><button type="button" class="btn btn--primary"><svg class="btn__ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>Unduh laporan PDF</button><span class="section-head__meta">Alat dan Peminjam dalam satu file</span></div></div><form class="toolbar history-filter" novalidate><div class="field"><label class="field__label" for="an-start">Dari</label><input class="input input--sm" id="an-start" type="date" value="2026-11-16"></div><div class="field"><label class="field__label" for="an-end">Sampai</label><input class="input input--sm" id="an-end" type="date" value="2026-12-15"></div><button type="submit" class="btn btn--secondary btn--sm">Terapkan</button><div class="quick-ranges" role="group" aria-label="Periode cepat"><button type="button" class="linkbtn">7 hari</button><button type="button" class="linkbtn" aria-pressed="true">30 hari</button><button type="button" class="linkbtn">Semester</button><button type="button" class="linkbtn">Semua</button></div><span class="section-head__meta history-count num">16 Nov - 15 Des 2026</span></form><div class="atabs" role="tablist" aria-label="Sudut pandang"><a href="PCAnalitikAlat.dc.html" role="tab" aria-selected="true">Alat</a><a href="PCAnalitikPeminjam.dc.html" role="tab" aria-selected="false">Peminjam</a></div><div class="stats" aria-label="Ringkasan periode"><div class="stat"><span class="stat__num num">126</span><span class="stat__label">Peminjaman</span><span class="stat__delta stat__delta--up">↑ 18% dari periode lalu</span></div><div class="stat"><span class="stat__num num">4 / 8</span><span class="stat__label">Unit sedang dipinjam</span><span class="stat__delta">saat ini</span></div><div class="stat stat--on stat--warn"><span class="stat__num num">68</span><span class="stat__label">Kali alat habis di rak</span><span class="stat__delta stat__delta--warn">terbanyak Solder (22 kali)</span></div><div class="stat"><span class="stat__num num">Sel 14.00</span><span class="stat__label">Jam paling ramai</span><span class="stat__delta">Selasa 14.00-16.00</span></div></div><section class="anote" aria-labelledby="note-alat"><h2 id="note-alat">Perlu perhatian</h2><ul><li><span class="anote__tag">Sering habis</span><span><strong>Solder:</strong> semua unit sedang dipinjam 22 kali dalam periode ini, total 189 jam (78% dari jam buka lab). Pertimbangkan menambah unit.</span></li><li><span class="anote__tag">Sering terlambat</span><span><strong>Obeng:</strong> 4 dari 18 peminjaman dikembalikan lewat dari batas 1 hari.</span></li><li><span class="anote__tag">Tidak pernah dipinjam</span><span><strong>Tang clipper #2:</strong> tidak dipinjam sama sekali dalam periode ini, sementara Tang clipper #1 dipinjam 22 kali.</span></li><li><span class="anote__tag">Belum ada unit</span><span><strong>Obeng set:</strong> jenis ini sudah terdaftar tetapi belum punya unit, jadi belum bisa dipinjam.</span></li></ul></section><section class="section" aria-labelledby="t-jenis" style="margin-bottom:0"><div class="section-head"><h2 id="t-jenis">Pemakaian per jenis</h2></div><table class="table"><thead><tr><th scope="col">Jenis</th><th scope="col">Dipinjam</th><th scope="col" style="width: 24%">Pemakaian</th><th scope="col">Habis di rak</th><th scope="col">Rata-rata lama pinjam</th><th scope="col">Terlambat kembali</th></tr></thead><tbody><tr><td><strong>Solder</strong><span class="sub">1 unit</span></td><td class="num">31 kali</td><td><span class="abar-cell"><span class="abar abar--warn"><span style="width: 78%"></span></span><span class="num">78%</span></span></td><td class="num status status--warn">22 kali · 189 j</td><td class="num">4 j 10 m</td><td class="num">3 kali</td></tr><tr><td><strong>Multimeter</strong><span class="sub">2 unit</span></td><td class="num">34 kali</td><td><span class="abar-cell"><span class="abar"><span style="width: 52%"></span></span><span class="num">52%</span></span></td><td class="num">9 kali · 18 j</td><td class="num">3 j 05 m</td><td class="num">1 kali</td></tr><tr><td><strong>Obeng</strong><span class="sub">1 unit</span></td><td class="num">18 kali</td><td><span class="abar-cell"><span class="abar"><span style="width: 40%"></span></span><span class="num">40%</span></span></td><td class="num status status--warn">17 kali · 97 j</td><td class="num">1 j 45 m</td><td class="num">4 kali</td></tr><tr><td><strong>Tang clipper</strong><span class="sub">2 unit</span></td><td class="num">22 kali</td><td><span class="abar-cell"><span class="abar"><span style="width: 31%"></span></span><span class="num">31%</span></span></td><td class="num">Tidak pernah</td><td class="num">2 j 20 m</td><td class="num">0 kali</td></tr><tr><td><strong>Tang potong</strong><span class="sub">1 unit</span></td><td class="num">14 kali</td><td><span class="abar-cell"><span class="abar"><span style="width: 27%"></span></span><span class="num">27%</span></span></td><td class="num">13 kali · 65 j</td><td class="num">2 j 50 m</td><td class="num">1 kali</td></tr><tr><td><strong>Tang skun</strong><span class="sub">1 unit</span></td><td class="num">7 kali</td><td><span class="abar-cell"><span class="abar"><span style="width: 9%"></span></span><span class="num">9%</span></span></td><td class="num">7 kali · 22 j</td><td class="num">1 j 30 m</td><td class="num">0 kali</td></tr><tr><td><strong>Obeng set</strong><span class="sub">0 unit</span></td><td class="num">-</td><td><span class="sub">Belum ada unit</span></td><td></td><td></td><td></td></tr></tbody></table></section><aside class="akey" aria-label="Keterangan"><h3>Keterangan</h3><dl><dt>Pemakaian</dt><dd>berapa persen jam buka lab alat itu sedang di luar rak (dipinjam). Jenis dengan 2 unit dihitung rata-rata.</dd><dt>Habis di rak</dt><dd>semua unit satu jenis sedang dipinjam, jadi tidak ada yang bisa diambil. Angka kedua = total lamanya.</dd><dt>Jam buka lab</dt><dd>Senin-Jumat 07.00-18.00 WIB. Malam dan akhir pekan tidak dihitung.</dd></dl></aside><div class="agrid" style="margin-top:0"><section class="section" aria-labelledby="t-heat"><div class="section-head"><h2 id="t-heat">Waktu ramai</h2><span class="section-head__meta">peminjaman per jam · WIB</span></div><div class="heat" role="img" aria-label="Peminjaman per hari dan jam; paling ramai Selasa pukul 14.00-16.00"><span></span><span class="heat__h num">07</span><span class="heat__h num">08</span><span class="heat__h num">09</span><span class="heat__h num">10</span><span class="heat__h num">11</span><span class="heat__h num">12</span><span class="heat__h num">13</span><span class="heat__h num">14</span><span class="heat__h num">15</span><span class="heat__h num">16</span><span class="heat__h num">17</span><span class="heat__d">Sen</span><span class="heat__c"></span><span class="heat__c l1"></span><span class="heat__c l2"></span><span class="heat__c l3"></span><span class="heat__c l2"></span><span class="heat__c l1"></span><span class="heat__c l2"></span><span class="heat__c l3"></span><span class="heat__c l2"></span><span class="heat__c l1"></span><span class="heat__c"></span><span class="heat__d">Sel</span><span class="heat__c"></span><span class="heat__c l1"></span><span class="heat__c l2"></span><span class="heat__c l2"></span><span class="heat__c l1"></span><span class="heat__c l1"></span><span class="heat__c l3"></span><span class="heat__c l4"></span><span class="heat__c l4"></span><span class="heat__c l2"></span><span class="heat__c l1"></span><span class="heat__d">Rab</span><span class="heat__c"></span><span class="heat__c l1"></span><span class="heat__c l3"></span><span class="heat__c l3"></span><span class="heat__c l2"></span><span class="heat__c"></span><span class="heat__c l2"></span><span class="heat__c l2"></span><span class="heat__c l1"></span><span class="heat__c l1"></span><span class="heat__c"></span><span class="heat__d">Kam</span><span class="heat__c l1"></span><span class="heat__c l1"></span><span class="heat__c l2"></span><span class="heat__c l2"></span><span class="heat__c l1"></span><span class="heat__c l1"></span><span class="heat__c l3"></span><span class="heat__c l3"></span><span class="heat__c l2"></span><span class="heat__c l1"></span><span class="heat__c"></span><span class="heat__d">Jum</span><span class="heat__c"></span><span class="heat__c l2"></span><span class="heat__c l3"></span><span class="heat__c l2"></span><span class="heat__c"></span><span class="heat__c"></span><span class="heat__c l1"></span><span class="heat__c l2"></span><span class="heat__c l1"></span><span class="heat__c"></span><span class="heat__c"></span></div><div class="heat-legend"><span>Sepi</span><span class="heat__c"></span><span class="heat__c l1"></span><span class="heat__c l2"></span><span class="heat__c l3"></span><span class="heat__c l4"></span><span>Ramai</span></div><p class="field__hint">Paling ramai: Selasa pukul 14.00-16.00. Makin gelap kotaknya, makin banyak peminjaman dimulai di jam itu.</p></section><section class="section" aria-labelledby="t-trend"><div class="section-head"><h2 id="t-trend">Tren mingguan</h2><span class="section-head__meta">8 minggu terakhir</span></div><div class="trend" role="img" aria-label="Peminjaman per minggu, naik dari 18 ke 32"><div class="trend__w"><b class="num">18</b><i style="height: 51%"></i></div><div class="trend__w"><b class="num">22</b><i style="height: 63%"></i></div><div class="trend__w"><b class="num">25</b><i style="height: 71%"></i></div><div class="trend__w"><b class="num">19</b><i style="height: 54%"></i></div><div class="trend__w"><b class="num">28</b><i style="height: 80%"></i></div><div class="trend__w"><b class="num">31</b><i style="height: 89%"></i></div><div class="trend__w"><b class="num">35</b><i style="height: 100%"></i></div><div class="trend__w"><b class="num">32</b><i style="height: 91%"></i></div></div><div class="trend-x"><span>21 Okt</span><span>28 Okt</span><span>4 Nov</span><span>11 Nov</span><span>18 Nov</span><span>25 Nov</span><span>2 Des</span><span>9 Des</span></div><p class="field__hint">Jumlah peminjaman per minggu. Batang paling gelap = minggu terakhir.</p></section></div><div class="agrid"><section class="section" aria-labelledby="t-top"><div class="section-head"><h2 id="t-top">Unit paling sering dipinjam</h2><span class="section-head__meta">kali pinjam</span></div><ol class="arank"><li><span><strong>Solder #1</strong></span><span class="abar"><span style="width: 100%"></span></span><span class="num">31</span></li><li><span><strong>Tang clipper #1</strong></span><span class="abar"><span style="width: 71%"></span></span><span class="num">22</span></li><li><span><strong>Multimeter #1</strong></span><span class="abar"><span style="width: 65%"></span></span><span class="num">20</span></li><li><span><strong>Obeng #1</strong></span><span class="abar"><span style="width: 58%"></span></span><span class="num">18</span></li><li><span><strong>Multimeter #2</strong></span><span class="abar"><span style="width: 45%"></span></span><span class="num">14</span></li></ol></section><section class="section" aria-labelledby="t-rare"><div class="section-head"><h2 id="t-rare">Unit paling jarang dipinjam</h2><span class="section-head__meta">kali pinjam</span></div><ol class="arank"><li><span><strong>Tang clipper #2</strong><span class="sub">tidak dipinjam dalam periode ini</span></span><span class="abar"><span style="width: 0%"></span></span><span class="num">0</span></li><li><span><strong>Tang skun #1</strong><span class="sub">terakhir 2 Des</span></span><span class="abar"><span style="width: 23%"></span></span><span class="num">7</span></li></ol><p class="field__hint">Termasuk unit yang tidak dipinjam sama sekali dalam periode ini.</p></section></div><div class="credit page__credit"><div class="credit__head"><span class="credit__label">Developed with</span><span class="credit__rule" aria-hidden="true"></span></div><div class="credit__row"><img src="/_blob/8648c13751e788c066c3233e0191578b" alt="Institut Teknologi Bandung" width="32" height="32"><span class="credit__sep" aria-hidden="true"></span><img src="/_blob/f8f5d313942551a2b8436d0b24d3862c" alt="Teknik Fisika ITB" width="57" height="32"><span class="credit__name"><strong>Lab Fabrikasi</strong><span>TF ITB</span></span></div></div></div></main></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2329}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

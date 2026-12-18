@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="id" class="on-kiosk">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="IjhlMWQyY2RhN2E5NWFiOTQ2ZGM3MzQ5YTgyOWQzNWVjMGEyNDIyNGIi.ayQ60Q.kDOeieyRMPHENJgroIqbDKL04DU">
+    <link rel="icon" type="image/png" href="/static/icons/favicon-32.png?v=1797518137">
+    <title>Home — Orbit</title>
+    
+    <link rel="stylesheet" href="/static/css/tokens.css?v=1797518530">
+    <link rel="stylesheet" href="/static/css/ui.css?v=1797533444">
+    
+<link rel="stylesheet" href="/static/css/kiosk.css?v=1797533816">
+
+</head>
+
+<body>
+    <div class="app">
+        
+        
+
+        <div id="banners"></div>
+
+        <main class="app-main">
+            
+<div class="kiosk" id="kiosk" data-state="idle">
+
+    <!-- Idle and unknown card -->
+    <section class="screen screen--idle" data-screen="idle unknown_card">
+        <div class="side">
+            <div class="brandbar">
+                <span class="brandbar__brand"><img class="orbit" src="/static/assets/orbit-light.svg?v=1797518137" alt="Orbit" width="246" height="73"></span>
+                <span class="brandbar__clock num" data-clock>--.--</span>
+            </div>
+            <div class="side__visual side__hero">
+                <img src="/static/assets/hero_itb.jpg?v=1792823508" alt="Kampus Institut Teknologi Bandung">
+            </div>
+            <div class="side__text" aria-live="polite">
+                <p class="side__reason" id="idle-reason" hidden></p>
+                <div class="stack-sm" data-view="idle">
+                    <p class="eyebrow">Peminjaman mandiri</p>
+                    <h1 class="hero">Tempelkan KTM untuk mulai</h1>
+                    <p class="hero-sub">Gunakan KTM atau kartu yang didaftarkan. Tunggu sampai nama Anda muncul, lalu angkat KTM.</p>
+                </div>
+                <div class="unknown" data-view="unknown_card" hidden>
+                    <div class="stack-sm">
+                        <h1 class="hero" id="unknown-title">Kartu belum terdaftar</h1>
+                        <p class="hero-sub" id="unknown-sub">Silakan bertemu Pak Indra untuk mendaftarkan kartu.</p>
+                    </div>
+                    <div class="unknown__actions">
+                        <span class="hero-note num" id="unknown-ends"></span>
+                    </div>
+                </div>
+            </div>
+            <ol class="kiosk-steps" aria-label="Cara meminjam dan mengembalikan">
+                <li><span>1</span> Tempelkan KTM</li>
+                <li><span>2</span> Ambil atau kembalikan alat</li>
+                <li><span>3</span> Tekan Selesai</li>
+            </ol>
+            <div class="credit credit--dark side__credit">
+    <span class="credit__label">Developed with</span>
+    <span class="credit__rule" aria-hidden="true"></span>
+    <span class="credit__logos">
+        <img src="/static/assets/Logo_Teknik_Fisika_white.png?v=1795462092" alt="Teknik Fisika ITB">
+        <img src="/static/assets/Logo_ITB_white.png?v=1795462092" alt="Institut Teknologi Bandung">
+    </span>
+    <span class="credit__name"><span>Lab Fabrikasi</span> <span>TF ITB</span></span>
+</div>
+        </div>
+
+        <div class="rack">
+            <div class="section-head">
+                <h2>Di rak sekarang</h2>
+                <span class="section-head__meta" id="rack-count"></span>
+            </div>
+            <ul class="rack-list" id="rack-list">
+                <li class="empty">Memuat data alat…</li>
+            </ul>
+            <div class="legend" id="rack-legend"></div>
+            <div class="rack__foot">
+                <span class="rack__hint"><strong>Ketuk alat untuk melihat detail</strong><span>Pinjaman berlaku 1 hari</span></span>
+                <span class="rack__links">
+                    <button type="button" class="rack__qr" id="qr-open">QR login</button>
+                    <a class="rack__admin" href="/admin/login">Admin</a>
+                </span>
+            </div>
+        </div>
+    </section>
+
+    <!-- QR login: NIM keypad, then the emailed QR at the camera (utils/qr_login.py) -->
+    <section class="screen screen--session screen--qr" data-screen="qr_nim qr_wait" hidden>
+        <div class="side side--narrow">
+            <div class="brandbar">
+                <span class="brandbar__brand"><img class="orbit" src="/static/assets/orbit-light.svg?v=1797518137" alt="Orbit" width="246" height="73"></span>
+                <span class="brandbar__clock num" data-clock>--.--</span>
+            </div>
+            <p class="eyebrow">QR login</p>
+            <h1 class="qr__title" id="qr-title">Ketik NIM Anda</h1>
+            <ol class="qr-steps" id="qr-steps">
+                <li><span>1</span><p>Ketik NIM, lalu tekan <strong>Kirim QR</strong>.</p></li>
+                <li><span>2</span><p>Buka email <strong>QR login Orbit</strong> di HP.</p></li>
+                <li><span>3</span><p>Tunjukkan QR ke kamera kiosk.</p></li>
+            </ol>
+            <p class="side__copy" data-view="qr_wait">QR dikirim ke <strong class="qr__email" id="qr-email"></strong>.</p>
+            <div class="side__bottom">
+                <p class="side__countdown num" data-view="qr_wait">QR berlaku <strong id="qr-left"></strong></p>
+                <button type="button" class="btn btn--on-dark-secondary btn--lg btn--block" id="qr-cancel">Batal</button>
+            </div>
+        </div>
+        <div class="qr-main">
+            <form class="qr-pad" data-view="qr_nim" id="qr-form" autocomplete="off" novalidate>
+                <label class="field__label" for="qr-nim">NIM</label>
+                <input class="input qr-pad__nim num" id="qr-nim" type="text" inputmode="none" maxlength="8" readonly>
+                <div class="qr-pad__keys" role="group" aria-label="Papan angka NIM">
+                    <button type="button" class="btn btn--secondary" data-key="1">1</button><button type="button" class="btn btn--secondary" data-key="2">2</button><button type="button" class="btn btn--secondary" data-key="3">3</button><button type="button" class="btn btn--secondary" data-key="4">4</button><button type="button" class="btn btn--secondary" data-key="5">5</button><button type="button" class="btn btn--secondary" data-key="6">6</button><button type="button" class="btn btn--secondary" data-key="7">7</button><button type="button" class="btn btn--secondary" data-key="8">8</button><button type="button" class="btn btn--secondary" data-key="9">9</button>
+                    <button type="button" class="btn btn--secondary btn--fn" data-key="C" aria-label="Hapus semua">C</button>
+                    <button type="button" class="btn btn--secondary" data-key="0">0</button>
+                    <button type="button" class="btn btn--secondary btn--fn" data-key="B" aria-label="Hapus satu angka">⌫</button>
+                </div>
+                <button type="submit" class="btn btn--primary btn--lg btn--block" id="qr-send" disabled>Kirim QR</button>
+                <p class="qr-pad__error" id="qr-error" role="alert"></p>
+            </form>
+            <div class="qr-cam" data-view="qr_wait">
+                <div class="qr-cam__view">
+                    <img id="qr-cam-img" alt="">
+                    <span class="qr-cam__live">Kamera</span>
+                    <span class="qr-cam__box" aria-hidden="true"></span>
+                </div>
+                <p class="qr-cam__hint">Belum masuk? Cek folder Junk, atau tekan Batal dan coba lagi.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Session and summary (D3) -->
+    <section class="screen screen--session" data-screen="session summary" hidden>
+        <div class="side side--narrow">
+            <div class="brandbar">
+                <span class="brandbar__brand"><img class="orbit" src="/static/assets/orbit-light.svg?v=1797518137" alt="Orbit" width="246" height="73"></span>
+                <span class="brandbar__clock num" data-clock>--.--</span>
+            </div>
+            <p class="side__copy" id="ses-via">Sesi KTM</p>
+            <div class="stack-xs">
+                <span class="side__name" id="ses-name"></span>
+                <span class="side__nim num" id="ses-nim"></span>
+            </div>
+            <p class="side__copy" data-view="session">Ambil alat dari rak untuk meminjam. Letakkan kembali untuk
+                mengembalikan.</p>
+            <p class="side__copy" data-view="summary" hidden>Transaksi Anda sudah tercatat.</p>
+            <div class="side__bottom" data-view="session">
+                <p class="side__countdown num">Sesi selesai otomatis dalam <strong id="ses-left"></strong></p>
+                <button type="button" class="btn btn--on-dark btn--lg btn--block" id="btn-end">Selesai</button>
+                <button type="button" class="btn btn--on-dark-secondary btn--block" id="btn-cancel">Bukan saya</button>
+            </div>
+            <div class="side__bottom" data-view="summary" hidden>
+                <p class="side__countdown num" id="sum-ends"></p>
+            </div>
+        </div>
+
+        <div class="session-main">
+            <div class="session-lists" id="ses-lists" aria-live="polite"></div>
+            <div class="rack-grid-wrap">
+                <div class="section-head section-head--sm">
+                    <h2>Di rak</h2>
+                    <span class="section-head__meta" id="grid-count"></span>
+                </div>
+                <ul class="rack-grid" id="rack-grid"></ul>
+                <div class="session-foot">
+                    <div class="legend" id="grid-legend"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+</div>
+
+        </main>
+    </div>
+
+    
+
+<dialog class="kdetail" id="kdetail" aria-labelledby="kdetail-title">
+    <div class="kdetail__head" id="kdetail-head"></div>
+    <ul class="kdetail__list" id="kdetail-list"></ul>
+    <button type="button" class="btn btn--primary btn--lg kdetail__close" id="kdetail-close">Tutup</button>
+</dialog>
+<div class="alarm overlay" id="alarm" role="alertdialog" aria-labelledby="alarm-title" hidden>
+    <div class="alarm__side">
+        <div class="brandbar">
+            <span class="brandbar__brand"><img class="orbit" src="/static/assets/orbit-light.svg?v=1797518137" alt="Orbit" width="246" height="73"></span>
+            <span class="brandbar__clock num" data-clock>--.--</span>
+        </div>
+        <div class="side__visual nfc-panel" aria-hidden="true">
+                <svg class="nfc-panel__card" viewBox="0 0 240 160" fill="none">
+                    <rect x="8" y="8" width="224" height="144" rx="14" stroke="currentColor" stroke-width="5"/>
+                    <rect x="35" y="45" width="44" height="34" rx="5" stroke="currentColor" stroke-width="4"/>
+                    <path d="M127 52 Q155 80 127 108 M147 35 Q192 80 147 125 M108 68 Q119 80 108 92" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>
+                </svg>
+            </div>
+        <div class="stack-sm">
+            <h2 class="hero" id="alarm-title">Alat diambil tanpa verifikasi</h2>
+            <p class="hero-sub alarm__look">Peminjam: tempelkan KTM untuk mencatat peminjaman.</p>
+        </div>
+    </div>
+    <div class="alarm__main">
+        <strong class="alarm__bar-title">Alat diambil tanpa verifikasi</strong>
+        <div class="section-head alarm__head">
+            <h2>Belum tercatat</h2>
+            <span class="section-head__meta" id="alarm-count"></span>
+        </div>
+        <ul class="alarm__list" id="alarm-list"></ul>
+        <p class="alarm__text">Alat diambil tanpa sesi KTM. Kembalikan alat, atau tempelkan KTM dalam
+            30 detik untuk mencatat peminjaman. Alarm tetap tercatat untuk Pak Indra.</p>
+        <div class="alarm__admin">
+            <button type="button" class="btn btn--primary" id="alarm-close-btn">Tutup</button>
+            <button type="button" class="btn btn--secondary" id="alarm-admin-btn">Admin</button>
+            <form class="alarm__form" id="alarm-admin-form" hidden autocomplete="off">
+                <div class="field">
+                    <label class="field__label" for="alarm-pin">PIN admin</label>
+                    <input class="input" id="alarm-pin" type="password" inputmode="numeric" maxlength="12"
+                        autocomplete="off">
+                </div>
+                <button type="submit" class="btn btn--danger">Matikan alarm</button>
+                <button type="button" class="btn btn--secondary" id="alarm-admin-close">Batal</button>
+            </form>
+            <span class="alarm__error" id="alarm-error" role="alert"></span>
+        </div>
+    </div>
+</div>
+
+    <div class="toasts" id="toasts" aria-live="polite"></div>
+
+    <script src="/static/js/ui.js?v=1797533215"></script>
+    <script src="/static/js/vkeyboard.js?v=1796382627"></script>
+    <script>
+        // Hidden exit to the desktop: 5 taps in the top-left corner within 3 s.
+        (function () {
+            let taps = [];
+            document.addEventListener('pointerdown', (e) => {
+                if (e.clientX > 80 || e.clientY > 80) return;
+                const now = Date.now();
+                taps = taps.filter((t) => now - t < 3000).concat(now);
+                if (taps.length >= 5) {
+                    taps = [];
+                    UI.postJSON('/api/kiosk/exit-desktop', {}).catch(() => {});
+                }
+            }, true);
+        })();
+    </script>
+    
+<script src="/static/js/kiosk.js?v=1797533714"></script>
+
+</body>
+
+</html>

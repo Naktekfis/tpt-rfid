@@ -1,0 +1,82 @@
+/* === kiosk.css: station home, borrow session, "tanpa izin" notice.
+       Delete .side__credit rules (~621-628), .brandbar__brand .orbit (~629), .kiosk-steps (~566-568),
+       .rack__foot .rack__admin + .rack__links/.rack__qr (~229-245, ~632-633); add this. === */
+
+/* Brand line: logo left at the content inset, clock + date right. */
+.brandbar__when { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.brandbar__date { font-size: var(--fs-sm); font-weight: 400; color: var(--c-on-dark-muted); }
+.screen--idle .brandbar { padding: var(--sp-6) var(--sp-8) var(--sp-5); }
+
+/* Idle side: photo, one instruction, QR login right under it (a borrow method, so it sits with the borrow copy). */
+.screen--idle .side__visual { position: relative; }
+.side__hero img { width: 100%; height: 100%; object-fit: cover; object-position: 55% 40%; display: block; }
+.screen--idle .side__text { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-6) var(--sp-8) var(--sp-5); }
+.screen--idle .hero { font-size: 2.5rem; line-height: 1.08; text-wrap: balance; }
+.screen--idle .hero-sub { text-wrap: pretty; }
+.side__qr { align-self: flex-start; gap: var(--sp-3); margin-top: var(--sp-3); height: 3.5rem; padding: 0 var(--sp-6); font-size: 1.0625rem; touch-action: manipulation; }
+.side__qr svg { width: 1.375rem; height: 1.375rem; fill: none; stroke: var(--c-accent); stroke-width: 1.8; stroke-linecap: square; }
+.side__qr span { font-weight: 400; color: var(--c-on-dark-muted); }
+
+/* Borrow vs return, side by side: return needs no tap. Replaces the 1-2-3 steps. */
+.side__how { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 var(--sp-8) var(--sp-5); border-top: 1px solid var(--c-dark-3); }
+.side__how > div { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-3) var(--sp-4) 0 0; }
+.side__how > div + div { padding-left: var(--sp-4); border-left: 1px solid var(--c-dark-3); }
+.side__how dt { font-size: var(--fs-sm); font-weight: 600; color: var(--c-accent); }
+.side__how dd { margin: 0; font-size: var(--fs-md); line-height: 1.35; color: var(--c-on-dark-soft); text-wrap: balance; }
+.side__credit { margin: 0 var(--sp-8) var(--sp-6); }
+
+/* Rack head: title + live count left, the staff entry (Admin) right, boxed like Keluar in the admin header. */
+.rack__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-4); }
+.rack__head h2 { font-size: var(--fs-xl); line-height: 1.15; }
+.rack__live { display: flex; align-items: center; gap: var(--sp-2); margin-top: 2px; font-size: var(--fs-md); color: var(--c-text-muted); font-variant-numeric: tabular-nums; }
+.rack__live::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--c-accent); box-shadow: 0 0 0 3px rgb(238 178 58 / 0.25); }
+.rack__admin { flex: none; display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 3rem; padding: 0 var(--sp-5); border: 1px solid var(--c-ink); color: var(--c-ink); font-size: var(--fs-base); font-weight: 600; text-decoration: none; touch-action: manipulation; }
+.rack__admin svg { width: 1.125rem; height: 1.125rem; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.rack__admin:active { background: var(--c-fill); }
+@media (prefers-reduced-motion: no-preference) {
+  .rack__live::before { animation: rack-live 2.4s var(--ease-out) infinite; }
+  @keyframes rack-live { 0%, 60%, 100% { box-shadow: 0 0 0 3px rgb(238 178 58 / 0.25); } 30% { box-shadow: 0 0 0 6px rgb(238 178 58 / 0); } }
+}
+
+/* Rack rows: cream tile, a tool whose units are all out reads quieter. */
+.rack-item--btn { min-height: 7.25rem; }
+.rack-item--btn:active .tool-photo { background: var(--c-hairline); }
+.tool-photo__initials { color: var(--c-brand); opacity: 0.55; }
+.rack-item.is-empty .rack-item__name { color: var(--c-text-muted); }
+.rack__foot { justify-content: flex-start; gap: var(--sp-2) var(--sp-6); }
+.rack__foot .rack__hint { flex-direction: row; gap: var(--sp-6); }
+
+/* "Diambil tanpa izin": a calm notice over the rack foot. No close button; it hides itself (10 s), never blocks a tap. */
+.notice-izin { position: absolute; right: var(--sp-10); bottom: var(--sp-6); z-index: 5; width: min(34rem, calc(100% - 2 * var(--sp-10)));
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-4); align-items: center; padding: var(--sp-4) var(--sp-5) var(--sp-5);
+  background: var(--c-surface); border: 1px solid var(--c-danger); pointer-events: none; overflow: hidden; }
+.notice-izin .tool-photo { width: 4.5rem; height: 4.5rem; }
+.notice-izin .tool-photo__initials { font-size: 1.25rem; }
+.notice-izin__title { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-lg); font-weight: 700; color: var(--c-danger); }
+.notice-izin__title::before { content: ""; width: 0.75rem; height: 0.75rem; background: var(--c-danger); }
+.notice-izin__tool { font-size: var(--fs-lg); font-weight: 600; color: var(--c-ink); }
+.notice-izin__how { margin-top: 2px; font-size: var(--fs-md); color: var(--c-text-muted); line-height: 1.35; }
+.notice-izin__timer { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--c-danger); transform-origin: left; }
+@media (prefers-reduced-motion: no-preference) {
+  .notice-izin { animation: ui-enter var(--dur-enter) var(--ease-out) both; }
+  .notice-izin__timer { animation: notice-timer 10s linear both; }
+  @keyframes notice-timer { to { transform: scaleX(0); } }
+}
+.count--danger { color: var(--c-danger); }
+
+/* Borrow session (borrow only): via chip, list of what was taken, rack below. */
+.via { align-self: flex-start; display: inline-flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-3); border: 1px solid var(--c-accent); color: var(--c-accent); font-size: var(--fs-sm); font-weight: 600; letter-spacing: 0.02em; }
+.via svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.side--narrow .brandbar { margin-bottom: var(--sp-3); }
+.txn__due { color: var(--c-ink); font-weight: 600; }
+.ses-empty { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-4) 0; border-top: 2px solid var(--c-ink); border-bottom: var(--hairline); color: var(--c-text-muted); font-size: var(--fs-lg); }
+.back-note { display: flex; gap: var(--sp-3); align-items: baseline; padding: var(--sp-4) var(--sp-5); background: var(--c-fill); font-size: var(--fs-lg); line-height: 1.4; color: var(--c-ink); }
+.back-note strong { flex: none; font-weight: 700; }
+.summary-main { padding: var(--sp-8) var(--sp-10); display: flex; flex-direction: column; gap: var(--sp-6); min-width: 0; }
+.summary-main .txn-group__title { font-size: 2.25rem; line-height: 1.1; text-wrap: balance; }
+/* Session: the borrowed list leads; the rack below is a compact reference (smaller tiles, one row for ~6 tools). */
+.session-main { padding: var(--sp-6) var(--sp-8) var(--sp-4); gap: var(--sp-6); }
+.session-lists .txn-group__title { font-size: 1.75rem; }
+.screen--session .rack-grid { grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: var(--sp-4) var(--sp-3); }
+.screen--session .rack-tile .tool-photo--md { height: 5.5rem; }
+.screen--session .rack-tile__name { font-size: var(--fs-base); }
