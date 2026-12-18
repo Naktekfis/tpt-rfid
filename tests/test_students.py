@@ -1,3 +1,4 @@
+from tests.conftest import linked_phone
 import app as app_module
 
 FORM = {
@@ -12,7 +13,7 @@ FORM = {
 def test_register_student_without_photo(client, reg_admin):
     token = client.post("/api/nfc/registration/start").get_json()["token"]
     app_module.nfc_reader.simulate_scan("01020304")
-    resp = client.post("/api/register", data=dict(FORM, nfc_token=token))
+    resp = client.post("/api/register", data=dict(FORM, phone_token=linked_phone(client, FORM["nim"]), nfc_token=token))
     assert resp.status_code == 200
     body = resp.get_json()
     assert body["success"] is True
@@ -29,15 +30,15 @@ def test_register_missing_nim(client, reg_admin):
 
 
 def test_register_invalid_nim(client, reg_admin):
-    resp = client.post("/api/register", data=dict(FORM, nim="12"))
+    resp = client.post("/api/register", data=dict(FORM, phone_token=linked_phone(client, "12"), nim="12"))
     assert resp.status_code == 400
 
 
 def test_register_duplicate_nim_and_uid(client, reg_admin, database):
     database.create_student(dict(FORM, rfid_uid="STU-002"))
-    resp = client.post("/api/register", data=dict(FORM, rfid_uid="OTHER"))
+    resp = client.post("/api/register", data=dict(FORM, phone_token=linked_phone(client, FORM["nim"]), rfid_uid="OTHER"))
     assert resp.status_code == 400
-    resp = client.post("/api/register", data=dict(FORM, nim="13311111"))
+    resp = client.post("/api/register", data=dict(FORM, phone_token=linked_phone(client, "13311111"), nim="13311111"))
     assert resp.status_code == 409
 
 
@@ -87,6 +88,6 @@ def test_register_requires_fresh_card(client, reg_admin):
     assert client.post("/api/register", data=FORM).status_code == 409
     token = client.post("/api/nfc/registration/start").get_json()["token"]
     assert (
-        client.post("/api/register", data=dict(FORM, nfc_token=token)).status_code
+        client.post("/api/register", data=dict(FORM, phone_token=linked_phone(client, FORM["nim"]), nfc_token=token)).status_code
         == 409
     )

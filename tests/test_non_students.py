@@ -1,4 +1,4 @@
-"""Daftar non-mahasiswa: NM ids, validation, the card tied to the NM id, and the
+"""Daftar non-mahasiswa: NM ids, validation, any card, and the
 admin list / analytics treating them as non-students."""
 
 from __future__ import annotations
@@ -6,8 +6,8 @@ from __future__ import annotations
 import pytest
 
 import app as app_module
-from tests.conftest import admin_session
-from tests.test_nfc_policy import EMONEY, policy_with_db
+from tests.conftest import admin_session, linked_phone
+from tests.test_nfc_policy import EMONEY, make_policy
 from utils.models import BorrowerProfile
 
 PERSON = dict(
@@ -17,7 +17,7 @@ PERSON = dict(
 
 @pytest.fixture()
 def policy(database, monkeypatch):
-    policy = policy_with_db(database)
+    policy = make_policy()
     monkeypatch.setattr(app_module.nfc_service, "policy", policy)
     monkeypatch.setattr(app_module, "card_policy", policy)
     return policy
@@ -28,7 +28,7 @@ def register(client, uid="04:c0:ff:ee", **form):
     assert res.status_code == 200, res.get_json()
     return client.post(
         "/api/register",
-        data=dict(PERSON, nfc_token=res.get_json()["token"], **form),
+        data=dict(PERSON, phone_token=linked_phone(client, None), nfc_token=res.get_json()["token"], **form),
     )
 
 
@@ -42,12 +42,13 @@ def test_registers_with_nm_id_and_profile(client, database, policy):
     student = database.get_student_by_nfc("04C0FFEE")
     assert student["email"] == "budi@itb.ac.id"
     assert BorrowerProfile.query.count() == 2
-    listed = {s["nim"]: s for s in database.get_students_admin(policy)}
+    listed = {s["nim"]: s for s in database.get_students_admin()}
     assert listed["NM0001"]["category"] == "Dosen"
     assert listed["NM0001"]["unit"] == "KK Instrumentasi"
-    # The card is tied to the NM id: an e-money chip passes the KTM check at the kiosk.
-    assert policy.check_tap({"uid": "04C0FFEE", "card": EMONEY}) is None
-    assert policy.check_student("04C0FFEE", "NM0001") is None
+    assert listed["NM0001"]["phone_linked"]
+    # Any chip an admin registered opens the station (no KTM check).
+    app_module.nfc_reader.simulate_scan("04C0FFEE", EMONEY)
+    assert app_module.kiosk.state_dict()["state"] == "session"
 
 
 @pytest.mark.parametrize(

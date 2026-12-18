@@ -6,7 +6,10 @@ successful verify consumes it. A rotated or used token is remembered a few
 minutes so a late scan reads "expired" instead of "unknown".
 
 Link token: an admin links a student's phone (/t/<token>), valid 120 s and
-bound to the admin browser (capture_owner) for status polling.
+bound to the admin browser (capture_owner) for status polling. During
+registration the account does not exist yet: the link carries the NIM (or the
+reserved NM id) and name, and the verified passkey waits in the link until
+/api/register takes it.
 
 Challenges belong to one token and outlive it a little (120 s), so a student
 who scanned in time can still finish Face ID / fingerprint. Everything is in
@@ -19,12 +22,13 @@ import secrets
 import threading
 import time
 from dataclasses import dataclass
-from typing import Callable, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, Optional, Tuple
 
 STATION_SECONDS = 30.0
 LINK_SECONDS = 120.0
 CHALLENGE_SECONDS = 120.0
 RECENT_SECONDS = 300.0  # rotated/used station tokens still count as "expired"
+PENDING_SECONDS = 1800.0  # a passkey made during registration waits this long for Daftar
 
 
 def qr_png(text: str, scale: int = 10, border: int = 4) -> bytes:
@@ -52,10 +56,13 @@ class _Station:
 
 @dataclass
 class Link:
-    student_id: int
+    student_id: Optional[int]  # None while registering: the account comes later
     owner: str
     expires: float
+    nim: str = ""
+    name: str = ""
     done: bool = False
+    credential: Optional[Dict[str, Any]] = None  # pending registration only
 
 
 class PhoneLogin:
@@ -104,12 +111,15 @@ class PhoneLogin:
 
     # ---- admin phone link ----
 
-    def start_link(self, student_id: int, owner: str) -> Tuple[str, float]:
+    def start_link(
+        self, student_id: Optional[int], owner: str, nim: str = "", name: str = ""
+    ) -> Tuple[str, float]:
         with self._lock:
             now = self._clock()
             self._prune(now)
             token = secrets.token_urlsafe(18)
-            self._links[token] = Link(int(student_id), owner, now + LINK_SECONDS)
+            sid = None if student_id is None else int(student_id)
+            self._links[token] = Link(sid, owner, now + LINK_SECONDS, nim, name)
             return token, LINK_SECONDS
 
     def link(self, token: str) -> Optional[Link]:
@@ -120,13 +130,31 @@ class PhoneLogin:
                 return None
             return entry
 
-    def finish_link(self, token: str) -> bool:
+    def finish_link(self, token: str, credential=None) -> bool:
+        """Mark the link done; a registration link keeps the credential."""
         with self._lock:
             entry = self._links.get(token)
             if entry is None or entry.done:
                 return False
             entry.done = True
+            entry.credential = credential
             return True
+
+    def pending_credential(self, token: str, owner: str) -> Optional[Link]:
+        """The finished registration link of this admin browser, None if
+        missing, not done, or already taken. Kept PENDING_SECONDS after the
+        link expired, so the form can still be submitted later."""
+        with self._lock:
+            entry = self._links.get(token)
+            if entry is None or entry.owner != owner or entry.credential is None:
+                return None
+            return entry
+
+    def take_credential(self, token: str) -> None:
+        with self._lock:
+            entry = self._links.get(token)
+            if entry is not None:
+                entry.credential = None
 
     def link_status(self, token: str, owner: str) -> str:
         with self._lock:
@@ -159,7 +187,8 @@ class PhoneLogin:
             if now - s.expires > RECENT_SECONDS:
                 del self._station[token]
         for token, link in list(self._links.items()):
-            if now - link.expires > RECENT_SECONDS:
+            keep = PENDING_SECONDS if link.credential is not None else RECENT_SECONDS
+            if now - link.expires > keep:
                 del self._links[token]
         for key, (_, until) in list(self._challenges.items()):
             if now >= until:

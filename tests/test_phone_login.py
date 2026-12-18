@@ -367,3 +367,40 @@ def test_verify_while_a_session_runs_is_busy(client, phone, student):
     assert app_module.kiosk.start_session(student, via="ktm")
     res = client.post("/p/%s/verify" % token, json=fake.get(opts))
     assert res.status_code == 409 and res.get_json()["error"] == "busy"
+
+
+def test_phone_linked_while_registering_then_login(client, phone, database):
+    """The account does not exist while the form is open: the passkey waits
+    in the link (user handle = NIM) until /api/register saves it."""
+    from tests.conftest import add_roster
+
+    add_roster("13312345", name="Dimas Pratama")
+    admin_session(client)
+    start = client.post("/api/admin/phone-link/start", json={"nim": "13312345"})
+    token = start.get_json()["token"]
+    page = json.loads(client.get("/t/" + token).get_data(as_text=True))
+    assert page[1]["first_name"] == "Dimas"
+    fake = FakePhone()
+    opts = client.post("/t/%s/options" % token).get_json()
+    assert opts["user"]["name"] == "13312345"
+    assert client.post("/t/%s/register" % token, json=fake.create(opts)).get_json()["ok"]
+    assert PhoneCredential.query.count() == 0  # not saved before Daftar
+    nfc = client.post("/api/admin/cards/start").get_json()["token"]
+    app_module.nfc_reader.simulate_scan("0A0B0C0D")
+    res = client.post(
+        "/api/register", data={"nim": "13312345", "nfc_token": nfc, "phone_token": token}
+    )
+    assert res.status_code == 200, res.get_json()
+    station = _station_token(client)
+    opts = client.post("/p/%s/options" % station).get_json()
+    res = client.post("/p/%s/verify" % station, json=fake.get(opts))
+    assert res.get_json() == {"ok": True, "name": "Dimas"}
+
+
+def test_registration_link_refuses_unknown_or_taken_nim(client, phone, student):
+    admin_session(client)
+    url = "/api/admin/phone-link/start"
+    assert client.post(url, json={"nim": "13399999"}).status_code == 400
+    assert client.post(url, json={"kind": "non", "name": ""}).status_code == 400
+    non = client.post(url, json={"kind": "non", "name": "Dr. Hendra"}).get_json()
+    assert phone.link(non["token"]).nim == "NM0001"

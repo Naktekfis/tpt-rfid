@@ -37,16 +37,15 @@
                 {% endif %}
                 <option value="borrowed" data-short="Meminjam">Dengan pinjaman aktif</option>
                 <option value="overdue" data-short="Terlambat">Dengan pinjaman terlambat</option>
-                <option value="no-card" data-short="Tanpa kartu">Kartu belum terdaftar</option>
+                <option value="incomplete" data-short="Belum lengkap">Belum lengkap (HP atau kartu)</option>
             </select>
         </div>
     </div>
-    {% if not non_tab %}<p class="field__hint">Pinjaman aktif menampilkan alat dan batas kembali. Pengingat, daftarkan kartu, dan hapus ada di tombol Kelola tiap baris.</p>{% endif %}
     <table class="table">
         <thead>
             <tr>
                 <th scope="col">{{ 'Nama' if non_tab else 'Mahasiswa' }}</th>
-                <th scope="col">Email</th>
+                <th scope="col">HP</th>
                 <th scope="col">Kartu</th>
                 <th scope="col">Pinjaman aktif</th>
                 <th scope="col"><span class="visually-hidden">Tindakan</span></th>
@@ -120,5 +119,6 @@ window.ADMIN_STUDENTS_CONFIG = {
     placeholderPhoto: {{ url_for('static', filename='assets/placeholder_profile.png') | tojson }},
 };
 </script>
+<script src="{{ url_for('static', filename='js/phone_link.js') }}"></script>
 <script src="{{ url_for('static', filename='js/admin_students.js') }}"></script>
 {% endblock %}

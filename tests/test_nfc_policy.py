@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import app as app_module
-from tests.conftest import add_roster, admin_session
+from tests.conftest import add_roster, admin_session, linked_phone
 from utils.nfc_policy import MSG_BROKEN, MSG_NOT_KTM, CardPolicy
 
 KTM = {"atqa": "0004", "sak": 0x28, "ats": "0D78007003990200D103042201"}
@@ -62,7 +62,7 @@ def test_registration_refuses_non_ktm_then_accepts_ktm(reg_admin, monkeypatch):
     state = client.get("/api/nfc/registration").get_json()
     assert state["ready"] and state["rejected"] is None
     assert (
-        client.post("/api/register", data=dict(FORM, nfc_token=token)).status_code
+        client.post("/api/register", data=dict(FORM, phone_token=linked_phone(client, FORM["nim"]), nfc_token=token)).status_code
         == 200
     )
 
@@ -73,11 +73,11 @@ def test_special_card_registers_only_for_its_nim(reg_admin, database, monkeypatc
     monkeypatch.setattr(app_module, "card_policy", make_policy())
     token = client.post("/api/nfc/registration/start").get_json()["token"]
     app_module.nfc_reader.simulate_scan(SPECIAL_UID, EMONEY)
-    wrong = client.post("/api/register", data=dict(FORM, nfc_token=token))
+    wrong = client.post("/api/register", data=dict(FORM, phone_token=linked_phone(client, FORM["nim"]), nfc_token=token))
     assert wrong.status_code == 409 and wrong.get_json()["error"] == MSG_BROKEN
     assert database.get_student_by_nfc(SPECIAL_UID) is None
     right = client.post(
-        "/api/register", data=dict(FORM, nim=SPECIAL_NIM, nfc_token=token)
+        "/api/register", data=dict(FORM, phone_token=linked_phone(client, SPECIAL_NIM), nim=SPECIAL_NIM, nfc_token=token)
     )
     assert right.status_code == 200
     assert database.get_student_by_nfc(SPECIAL_UID)
@@ -97,69 +97,78 @@ def test_refusal_is_logged_without_the_uid(app, monkeypatch, caplog):
     assert "0A0B0C0D" not in caplog.text
 
 
-def policy_with_db(database):
-    policy = make_policy()
-    policy.lookup = database.get_card_exception
-    return policy
+REMOTE = {"REMOTE_ADDR": "100.64.0.9"}
 
 
-def test_admin_registers_with_other_card_in_one_submit(
+def test_admin_registers_any_card_and_it_opens_the_station(
     reg_admin, database, monkeypatch
 ):
     client = reg_admin
-    policy = policy_with_db(database)
-    monkeypatch.setattr(app_module.nfc_service, "policy", policy)
-    monkeypatch.setattr(app_module, "card_policy", policy)
+    monkeypatch.setattr(app_module.nfc_service, "policy", make_policy())
+    monkeypatch.setattr(app_module, "card_policy", make_policy())
     token = client.post("/api/admin/cards/start").get_json()["token"]
     app_module.nfc_reader.simulate_scan("0A0B0C0D", EMONEY)
     res = client.post(
-        "/api/register", data=dict(FORM, nfc_token=token, card_exception="other")
+        "/api/register",
+        data=dict(FORM, phone_token=linked_phone(client, FORM["nim"]), nfc_token=token),
     )
     assert res.status_code == 200, res.get_json()
     assert database.get_student_by_nfc("0A0B0C0D")["nim"] == FORM["nim"]
-    assert [c["kind"] for c in database.list_card_exceptions()] == ["other"]
-    # The card now opens a kiosk session for that student only.
-    assert policy.check_tap({"uid": "0A0B0C0D", "card": EMONEY}) is None
-    assert policy.check_student("0A0B0C0D", OTHER_NIM) == MSG_BROKEN
     app_module.nfc_reader.simulate_scan("0A0B0C0D", EMONEY)
     assert app_module.kiosk.state_dict()["state"] == "session"
 
 
-def test_admin_binds_another_card_to_an_account_and_ktm_kind_is_gone(
-    client, database, student, monkeypatch
-):
-    policy = policy_with_db(database)
-    monkeypatch.setattr(app_module.nfc_service, "policy", policy)
+def test_admin_binds_any_card_to_an_account(client, database, student, monkeypatch):
+    monkeypatch.setattr(app_module.nfc_service, "policy", make_policy())
     admin_session(client)
     token = client.post("/api/admin/cards/start").get_json()["token"]
     app_module.nfc_reader.simulate_scan("0A0B0C0D", EMONEY)
     url = f"/api/admin/students/{student['student_id']}/nfc"
-    assert client.post(url, json={"nfc_token": token, "card_exception": "ktm"}).status_code == 400
-    res = client.post(url, json={"nfc_token": token, "card_exception": "other"})
+    res = client.post(url, json={"nfc_token": token})
     assert res.status_code == 200, res.get_json()
     assert database.get_student_by_nfc("0A0B0C0D")["nim"] == student["nim"]
-    assert policy.check_tap({"uid": "0A0B0C0D", "card": EMONEY}) is None
 
 
-def test_registration_is_admin_only_and_ktm_is_not_an_exception_kind(
-    client, database, monkeypatch
-):
-    policy = policy_with_db(database)
-    monkeypatch.setattr(app_module.nfc_service, "policy", policy)
-    monkeypatch.setattr(app_module, "card_policy", policy)
+def test_registration_is_admin_only_and_needs_the_linked_phone(client, database):
     assert client.post("/api/admin/cards/start").status_code == 401
     assert client.post("/api/nfc/registration/start").status_code == 401
     assert client.post("/api/register", data=FORM).status_code == 401
-    add_roster(FORM["nim"])
+    add_roster(FORM["nim"], OTHER_NIM)
     admin_session(client)
-    token = client.post("/api/nfc/registration/start").get_json()["token"]
-    app_module.nfc_reader.simulate_scan("05060708", KTM)
-    res = client.post(
-        "/api/register", data=dict(FORM, nfc_token=token, card_exception="ktm")
-    )
-    assert res.status_code == 400
-    assert database.list_card_exceptions() == []
+    for phone in ("", linked_phone(client, OTHER_NIM)):
+        token = client.post("/api/admin/cards/start").get_json()["token"]
+        app_module.nfc_reader.simulate_scan("05060708", KTM)
+        res = client.post(
+            "/api/register", data=dict(FORM, phone_token=phone, nfc_token=token)
+        )
+        assert res.status_code == 400 and res.get_json()["phone_missing"]
     assert database.get_student_by_nim(FORM["nim"]) is None
+    phone = linked_phone(client, FORM["nim"])
+    res = client.post("/api/register", data=dict(FORM, phone_token=phone, nfc_token=token))
+    assert res.status_code == 200
+    sid = int(res.get_json()["student"]["student_id"])
+    assert [s["phone_linked"] for s in database.get_students_admin() if int(s["student_id"]) == sid] == [True]
+    # The passkey is taken once.
+    assert app_module.phone_login.pending_credential(phone, "x") is None
+
+
+def test_a_pc_cannot_read_cards_on_the_station_reader(client):
+    admin_session(client)
+    for url in ("/api/admin/cards/start", "/api/nfc/registration/start"):
+        assert client.post(url, environ_base=REMOTE).status_code == 403
+
+
+def test_release_card_frees_it_for_anyone(client, database, student):
+    admin_session(client)
+    database.bind_student_nfc(student["student_id"], "0A0B0C0D")
+    database.save_nfc_profile("0A0B0C0D", ("0004", 8, ""))
+    url = f"/api/admin/students/{student['student_id']}/nfc/release"
+    assert client.post(url).status_code == 200
+    assert database.get_student_by_nfc("0A0B0C0D") is None
+    assert database.get_nfc_profile("0A0B0C0D") is None
+    listed = database.get_students_admin()[0]
+    assert not listed["has_nfc"] and listed["card_tail"] == ""
+    assert client.post(url).status_code == 404
 
 
 def test_session_entries_carry_a_wib_time(client, student, tool, database):

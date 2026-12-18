@@ -46,12 +46,7 @@ from utils.kiosk import Kiosk
 from utils.nfc_policy import CardPolicy
 from utils.nfc_reader import create_nfc_reader
 from utils.nfc_service import NFCService, NFCCaptureError
-from routes.nfc_routes import (
-    PEPPER_MISSING,
-    capture_owner,
-    create_nfc_blueprint,
-    save_card_exception,
-)
+from routes.nfc_routes import capture_owner, create_nfc_blueprint
 from utils.presence import PresenceMonitor
 from utils.presence_v2 import AdaptivePresence
 from utils.tool_presence import ToolPresenceService
@@ -216,7 +211,6 @@ card_policy = CardPolicy(
     enforce=app.config.get("NFC_CARD_POLICY", True),
 )
 nfc_service = NFCService(app, nfc_reader, kiosk, policy=card_policy)
-card_policy.lookup = database.get_card_exception
 
 
 def send_reminder_mail(recipient: str, subject: str, body: str) -> None:
@@ -392,7 +386,7 @@ app.register_blueprint(
     )
 )
 
-from routes.phone_routes import create_phone_blueprint  # noqa: E402
+from routes.phone_routes import create_phone_blueprint, save_phone  # noqa: E402
 from utils.phone_login import PhoneLogin  # noqa: E402
 
 phone_login = PhoneLogin()
@@ -414,7 +408,6 @@ app.register_blueprint(
         camera,
         admin_required,
         app.config["ALLOWED_EXTENSIONS"],
-        card_policy,
     )
 )
 
@@ -619,24 +612,43 @@ def check_rfid():
         return jsonify({"success": False, "error": "Failed to check RFID"}), 500
 
 
+class PhoneMissing(Exception):
+    """/api/register: no passkey linked for this NIM in this admin browser."""
+
+
 @app.route("/api/register", methods=["POST"])
 @admin_required
 @limiter.limit("10 per minute")
 def api_register():
-    """Register a student from the roster with a fresh server-side NFC capture.
-    Admin only; name from the roster, email from the NIM, no phone number.
+    """Register a borrower: all four steps are required (data, face photo, a
+    fresh server-side NFC capture, and a phone passkey made through
+    /api/admin/phone-link/start while the form was open). Admin only.
+    Student: name from the roster, email from the NIM, no phone number.
     kind=non: a non-student (name, email, category, unit from the form) gets
-    an "NM…" id and any NFC card, tied to that id."""
+    the "NM…" id reserved by its phone link."""
     try:
         nfc_token = request.form.get("nfc_token", "")
+        phone_token = request.form.get("phone_token", "")
+        link = phone_login.pending_credential(phone_token, capture_owner())
+        phone_error = jsonify(
+            success=False,
+            error="HP belum terhubung atau sudah kedaluwarsa. Hubungkan HP lagi.",
+            phone_missing=True,
+        )
         if request.form.get("kind") == "non":
             person, error = parse_non_student(request.form)
             if error:
                 return jsonify(success=False, error=error), 400
-            nim = database.next_non_student_id()
+            if link is None or not link.nim.startswith("NM"):
+                return phone_error, 400
+            nim = link.nim  # reserved when the phone was linked
             name = person["name"]
-            # Tie the card to the NM id so the KTM chip check lets it through.
-            card_exception = "other" if card_policy.can_hash else ""
+            if database.get_student_by_nim(nim):
+                return jsonify(
+                    success=False,
+                    error="Nomor peminjam sudah terpakai. Hubungkan HP lagi.",
+                    phone_missing=True,
+                ), 409
             student_data = {
                 "name": name,
                 "nim": nim,
@@ -646,14 +658,6 @@ def api_register():
             }
         else:
             nim = sanitize_input(request.form.get("nim", ""))
-            # "" = KTM; "other" = no KTM, another card tied to this NIM.
-            card_exception = request.form.get("card_exception", "")
-            if card_exception:
-                if card_exception != "other":
-                    return jsonify(success=False, error="Jenis kartu tidak valid"), 400
-                if not card_policy.can_hash:
-                    return jsonify(success=False, error=PEPPER_MISSING), 409
-
             if not roster.valid_nim(nim):
                 return jsonify(
                     success=False, error="NIM harus 8 digit angka dan diawali 133"
@@ -674,15 +678,12 @@ def api_register():
             }
 
         # Face photo taken on the server by the guided capture (a student can
-        # never upload one); required whenever the kiosk camera can take it.
+        # never upload one), or uploaded by a remote admin from its own camera
+        # (same token). Required, except on a station whose camera is off.
         photo_jpeg = None
         photo_token = request.form.get("photo_token", "")
-        # A remote admin uploads it from its own camera (same token); for them
-        # the server cannot tell a phone from a PC, so the phone's "required"
-        # is checked in the browser (user decision 2026-11-29: optional on PC).
         remote_admin = not is_kiosk_request(request)
-        needs_photo = photo_capture.available and not remote_admin
-        if needs_photo or (photo_token and remote_admin):
+        if photo_capture.available or remote_admin:
             # Peek now, consume only after the account exists, so a failed
             # card read does not cost the student a new photo.
             photo_jpeg = photo_capture.preview(capture_owner(), photo_token)
@@ -695,23 +696,28 @@ def api_register():
 
         # Create student
         def create_with_card(uid):
-            # A card already exempt keeps its own rule (and its NIM check).
-            new_exception = card_exception and not card_policy.is_exempt(uid)
-            error = None if new_exception else card_policy.check_student(uid, nim)
+            error = card_policy.check_student(uid, nim)
             if error:
                 raise NFCCaptureError(error)
             if database.get_student_by_nfc(uid):
-                raise NFCCaptureError("KTM sudah terdaftar")
-            if new_exception:
-                save_card_exception(database, card_policy, uid, card_exception, nim)
+                raise NFCCaptureError("Kartu sudah terdaftar")
+            if link is None or link.nim != nim:
+                raise PhoneMissing
             return database.create_student(dict(student_data, nfc_uid=uid))
 
         try:
             student = nfc_service.submit(
                 capture_owner(), nfc_token, create_with_card, bind=True
             )
+        except PhoneMissing:
+            return phone_error, 400
         except (NFCCaptureError, ValueError) as exc:
             return jsonify(success=False, error=str(exc)), 409
+
+        # A restored (deleted) account may still hold an old passkey: replaced.
+        save_phone(student["student_id"], link.credential)
+        db.session.commit()
+        phone_login.take_credential(phone_token)
 
         if photo_jpeg:
             photo_capture.take(capture_owner(), photo_token)

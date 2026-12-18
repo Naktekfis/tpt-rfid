@@ -1,14 +1,14 @@
-/* Admin registration (/admin/register, 2026-11-29): NIM from the Daftar NIM
- * (name and email come from the server), face photo, then one fresh card read
- * on the server. Card: any NFC card, KTM or not (no kind is asked; the reader
- * chip data marks it in the DB), saved with the same submit. On the kiosk the NIM is typed on a pad that opens
- * when the field is tapped, and the photo comes from the kiosk camera (guided
- * 3-2-1 with reader beeps), required while the camera is on. Off the kiosk
- * (remotePhoto) the photo comes from this device's camera: required on a phone
- * with a camera, optional on a PC. The reader read skips the KTM chip check, and
- * an Android phone with Web NFC can read the card itself ("Baca dengan HP ini");
- * the server turns its UID into the same capture token.
- * nonStudent (/admin/register/non): category, name, email and unit replace the NIM. */
+/* Admin registration (/admin/register, canvas page 5): four required steps,
+ * Daftar only when all are done. 1 NIM from the Daftar NIM (name and email
+ * come from the server), 2 face photo, 3 one fresh card read (any NFC card),
+ * 4 Hubungkan HP: a passkey made on the borrower's phone (static/js/phone_link.js),
+ * held by the server until Daftar. On the station the NIM is typed on a pad
+ * that opens when the field is tapped, the photo comes from the station camera
+ * (guided 3-2-1 with reader beeps) and the card from its reader. Off the
+ * station (remotePhoto) the photo comes from this device's camera and the card
+ * only from an Android phone with NFC ("Baca dengan HP ini"): no card
+ * registration from a PC. nonStudent (/admin/register/non): category, name,
+ * email and unit replace the NIM. */
 (function () {
     'use strict';
     const UI = window.UI;
@@ -28,6 +28,8 @@
     const REMOTE = !!CFG.remotePhoto;
     let cam = null;  // remote: this device's camera while a photo is taken
     let nimOk = false;   // in the Daftar NIM and not registered yet
+    let nimName = '';
+    let phoneToken = null;  // passkey linked for this form (step 4)
     let nimCheck = 0;
     // Phone NFC: the Android app's native reader, else Web NFC (static/js/nfc-adapter.js).
     const PHONE_NFC = !!CFG.admin && !!window.TptNfc && window.TptNfc.isAvailable();
@@ -42,10 +44,16 @@
     function dataDone() {
         return !!CFG.student || nimOk || (NON && nameOk() && emailOk());
     }
+    function person() {
+        if (CFG.student) return CFG.student;
+        return NON ? { name: $('nm-name').value.trim(), nim: '' } : { name: nimName, nim: $('nim').value.trim() };
+    }
+    function first() { return window.PhoneLink.firstName(person().name || WHO); }
     function updateSteps() {
         const steps = [['step-nim', dataDone()]];
         if (!CFG.student) steps.push(['step-photo', photoReady]);
         steps.push(['step-card', ready]);
+        if (!CFG.student) steps.push(['step-phone', !!phoneToken]);
         let next = true;
         steps.forEach(function (st) {
             const el = $(st[0]);
@@ -58,12 +66,42 @@
 
     function updateSubmit() {
         updateSteps();
-        $('form-submit').disabled = !ready || saving || !dataDone() || (photoRequired && !photoReady);
-        const data = NON ? [!nameOk() && 'nama', !emailOk() && 'email'] : [!dataDone() && 'NIM'];
-        const missing = data.concat([photoRequired && !photoReady && 'foto wajah', !ready && 'kartu']).filter(Boolean);
-        $('form-missing').textContent = missing.length && !saving ? 'Belum lengkap: ' + missing.join(', ') + '.' : '';
-        $('card-empty').textContent = ready ? 'Kartu terbaca' : 'Belum ada kartu';
+        const phoneOk = !!CFG.student || !!phoneToken;
+        $('form-submit').disabled = !ready || saving || !dataDone() || (photoRequired && !photoReady) || !phoneOk;
+        const todo = CFG.student ? [!ready && 'baca kartu'] : [
+            !dataDone() && (NON ? 'isi data diri' : 'isi NIM'),
+            photoRequired && !photoReady && 'ambil foto wajah',
+            !ready && 'baca kartu',
+            !phoneOk && 'hubungkan HP ' + (dataDone() ? first() : WHO),
+        ];
+        const missing = todo.filter(Boolean);
+        const total = todo.length;
+        const box = $('form-missing');
+        box.classList.toggle('reg-ok', !missing.length);
+        box.textContent = saving ? '' : !missing.length ? (total > 1 ? 'Lengkap: ' + total + ' dari ' + total + ' langkah.' : '')
+            : (total > 1 ? (total - missing.length) + ' dari ' + total + ' langkah. ' : '') + 'Tinggal ' + missing.join(', ') + '.';
+        $('card-empty').textContent = ready ? 'Kartu terbaca \u2713' : 'Belum ada kartu';
         $('card-frame').classList.toggle('is-ready', ready);
+        if ($('phone-frame')) {
+            $('phone-frame').classList.toggle('is-ready', !!phoneToken);
+            $('phone-empty').textContent = phoneToken ? 'HP terhubung \u2713' : 'Belum terhubung';
+            $('phone-start').className = phoneToken ? 'textbtn' : 'btn btn--primary';
+            $('phone-start').textContent = phoneToken ? 'Hubungkan ulang' : 'Hubungkan HP';
+            $('phone-start').disabled = !dataDone() || saving;
+            const f = dataDone() ? first() : WHO;
+            $('phone-status').textContent = phoneToken
+                ? 'HP ' + f + ' terhubung, passkey Orbit tersimpan di HP-nya. ' + f + ' bisa pinjam lewat QR login di station.'
+                : dataDone() ? 'Minta ' + f + ' men-scan QR dengan kamera HP-nya, tanpa aplikasi. HP-nya harus memakai kunci layar.'
+                    : (NON ? 'Isi data diri dulu' : 'Isi NIM dulu') + ', lalu minta ' + WHO + ' men-scan QR dengan kamera HP-nya.';
+        }
+    }
+
+    async function linkPhone() {
+        const who = person();
+        const req = NON ? { kind: 'non', name: who.name } : { nim: who.nim };
+        const token = await window.PhoneLink.open(req, who);
+        if (token) phoneToken = token;
+        updateSubmit();
     }
 
     function photoStatus(text, hint) {
@@ -177,9 +215,7 @@
             cam = await window.DeviceCamera.open({ live: $('photo-live'), stream: $('photo-stream') });
         } catch (e) {
             if (current === photoGen) {
-                done(e.message, photoRequired
-                    ? 'Foto wajib diisi. Izinkan kamera lalu ulangi, atau daftar dari perangkat berkamera.'
-                    : 'Foto tidak wajib: lanjutkan tanpa foto, atau izinkan kamera lalu ulangi.');
+                done(e.message, 'Foto wajib diisi. Izinkan kamera lalu ulangi, atau daftar dari perangkat berkamera.');
             }
             return;
         }
@@ -244,7 +280,7 @@
         let camera = false;
         if (REMOTE) {
             camera = await deviceHasCamera();
-            photoRequired = camera && window.matchMedia('(pointer: coarse)').matches;
+            photoRequired = true;
         } else {
             try {
                 const res = await UI.fetchJSON('/api/register/photo/status');
@@ -256,25 +292,26 @@
         }
         $('photo-start').hidden = !camera;
         if (!camera) {
-            photoStatus(REMOTE ? 'Perangkat ini tidak punya kamera. Foto boleh dilewati.'
-                : 'Kamera kiosk tidak aktif. Foto boleh dilewati.');
+            photoStatus(REMOTE ? 'Perangkat ini tidak punya kamera. Daftar dari station atau HP admin.'
+                : 'Kamera station tidak aktif. Foto boleh dilewati.');
         } else if (REMOTE) {
-            photoStatus(photoRequired ? 'Tekan Ambil foto, lalu arahkan kamera HP ke wajah ' + WHO + '.'
-                : 'Tekan Ambil foto, lalu lihat ke kamera perangkat ini. Foto diambil setelah hitungan 3-2-1.',
-                photoRequired ? '' : 'Foto tidak wajib.');
+            photoStatus('Tekan Ambil foto, lalu arahkan kamera ke wajah ' + WHO + '. Foto diambil setelah hitungan 3-2-1.');
         }
         updateSubmit();
     }
 
     // KTM and other cards are one kind now (any NFC card).
     function noun() { return 'kartu'; }
-    // Off the kiosk the kiosk reader is used remotely ("Baca di kiosk"); Web NFC is the other button.
-    function readLabel() { return REMOTE ? 'Baca di kiosk' : 'Baca kartu'; }
+    // The station reads with its own reader; off the station only a phone with NFC reads (no PC card registration).
+    function readLabel() { return REMOTE ? 'Baca dengan HP ini' : 'Baca kartu'; }
     function idleText() {
-        const n = noun();
-        if (REMOTE && PHONE_NFC) return 'Tempelkan ' + n + ' ke belakang HP ini, atau tekan Baca di kiosk dan tempelkan ke pembaca kiosk.';
-        if (REMOTE) return 'Tekan Baca di kiosk, lalu minta ' + WHO + ' menempelkan ' + n + ' ke pembaca di kiosk.';
-        return 'Tekan ' + readLabel() + ', lalu tempelkan ' + n + ' ke pembaca.';
+        if (REMOTE && PHONE_NFC) return 'Tekan Baca dengan HP ini, lalu tempelkan kartu ' + WHO + ' di belakang HP ini, dekat kamera.';
+        if (REMOTE) return 'Perangkat ini tidak bisa membaca kartu.';
+        return 'Tekan Baca kartu, lalu tempelkan kartu ke pembaca kartu di samping layar.';
+    }
+    function readText() {
+        const f = dataDone() ? first() : WHO;
+        return 'Kartu ' + f + ' terbaca. ' + f + ' bisa pinjam di station cukup dengan menempelkan kartu.';
     }
     function status(message) { $('nfc-status').textContent = message; }
     function cancelServer(keepalive) {
@@ -302,8 +339,10 @@
         generation += 1;
         clearTimeout(timer);
         updateSubmit();
-        $('nfc-start').disabled = false;
-        $('nfc-start').textContent = readLabel();
+        if ($('nfc-start')) {
+            $('nfc-start').disabled = false;
+            $('nfc-start').textContent = readLabel();
+        }
         status(message);
     }
     async function pollCapture(current) {
@@ -322,7 +361,7 @@
             ready = !!res.ready;
             updateSubmit();
             const n = noun();
-            status(ready ? n.charAt(0).toUpperCase() + n.slice(1) + ' terbaca. Periksa data, lalu simpan sebelum waktu pembacaan habis.'
+            status(ready ? readText()
                 : res.rejected ? res.rejected + '. Angkat kartu, lalu tempelkan lagi.'
                 : res.connected ? 'Tempelkan ' + n + ' ke pembaca. Angkat kembali setelah terbaca.'
                     : 'Pembaca ' + n + ' belum tersambung. Periksa perangkat; pembacaan akan dilanjutkan.');
@@ -349,7 +388,7 @@
             token = res.token;
             expiresAt = Date.now() + 120000;
             $('nfc-start').disabled = false;
-            $('nfc-start').textContent = 'Ulangi pembacaan';
+            $('nfc-start').textContent = 'Baca ulang';
             pollCapture(current);
         } catch (e) {
             resetCapture('Tidak dapat menghubungi server. Coba lagi.');
@@ -358,7 +397,7 @@
     // Phone NFC (app bridge or Web NFC): the card serial ("04:c0:ff:ee") goes to the
     // admin-only endpoint, which validates it and returns a capture token.
     async function startPhoneRead() {
-        resetCapture('Tempelkan ' + noun() + ' ke bagian belakang HP ini.');
+        resetCapture('Tempelkan kartu ' + (dataDone() ? first() : WHO) + ' di belakang HP ini, dekat kamera. Tahan diam sampai HP bergetar.');
         const current = generation;
         const ctl = new AbortController();
         phoneScan = ctl;
@@ -376,9 +415,9 @@
         } catch (e) {
             if (current !== generation) return;
             resetCapture(e.name === 'NotAllowedError' ? 'Izin NFC ditolak. Izinkan NFC untuk situs ini, lalu ulangi.'
-                : e.name === 'NotReadableError' || e.name === 'NotSupportedError' ? 'NFC HP ini mati atau tidak tersedia. Nyalakan NFC di pengaturan, lalu ulangi.'
-                : e.name === 'AbortError' ? 'Waktu pembacaan habis. Tekan Baca dengan HP ini, lalu tempelkan lagi.'
-                : 'HP ini belum dapat membaca kartu. Coba lagi atau pakai pembaca kiosk.');
+                : e.name === 'NotReadableError' || e.name === 'NotSupportedError' ? 'NFC HP ini mati atau tidak ada. Nyalakan NFC di pengaturan, lalu ulangi.'
+                : e.name === 'AbortError' ? 'Waktu baca habis. Tekan Baca dengan HP ini, lalu tempelkan lagi.'
+                : 'HP ini belum dapat membaca kartu. Coba lagi atau baca di station.');
             return;
         } finally {
             ctl.abort();
@@ -406,9 +445,8 @@
         ready = true;
         $('nfc-phone').disabled = false;
         updateSubmit();
-        // Display only; the server normalizes and validates it again.
-        status(noun().charAt(0).toUpperCase() + noun().slice(1) + ' terbaca di HP ini (' + serial.replace(/:/g, '').toUpperCase() +
-            ').');
+        $('nfc-phone').textContent = 'Baca ulang';
+        status(readText());
     }
     function validate() {
         if (CFG.student || nimOk) return true;
@@ -434,12 +472,16 @@
             resetCapture(readLabel() + ' terlebih dahulu.');
             return;
         }
+        if (!CFG.student && !phoneToken) {
+            fail(null, 'Hubungkan HP ' + first() + ' terlebih dahulu.');
+            return;
+        }
         saving = true;
         $('form-submit').disabled = true;
-        $('nfc-start').disabled = true;
+        if ($('nfc-start')) $('nfc-start').disabled = true;
         clearTimeout(timer);
         const current = generation;
-        const phoneToken = viaPhone;
+        const phoneRead = viaPhone;
         try {
             let res;
             if (CFG.student) {
@@ -455,11 +497,13 @@
                     data.append('nim', $('nim').value.trim());
                 }
                 data.append('nfc_token', token);
+                data.append('phone_token', phoneToken);
                 if (photoRequired || photoReady) data.append('photo_token', photoToken);
                 res = await UI.postForm('/api/register', data);
             }
             if (!res.success) {
                 fail(null, res.error || 'Pendaftaran gagal. Coba lagi.');
+                if (res.phone_missing) phoneToken = null;
                 if (res.photo_missing) {
                     photoReady = false;
                     $('photo-preview').hidden = true;
@@ -476,17 +520,18 @@
             fail(null, 'Tidak dapat menghubungi server. Periksa daftar Mahasiswa sebelum mengulangi pendaftaran.');
         } finally {
             saving = false;
+            updateSubmit();
             if (current === generation) {
-                $('nfc-start').disabled = false;
-                if (phoneToken) updateSubmit();
-                else pollCapture(current);
+                if ($('nfc-start')) $('nfc-start').disabled = false;
+                if (!phoneRead) pollCapture(current);
             }
         }
     }
-    $('nfc-start').addEventListener('click', startCapture);
+    if ($('nfc-start')) $('nfc-start').addEventListener('click', startCapture);
+    if ($('phone-start')) $('phone-start').addEventListener('click', linkPhone);
     if (PHONE_NFC) {
         $('nfc-phone').hidden = false;
-        $('nfc-phone-hint').hidden = false;
+        if ($('nfc-phone-hint')) $('nfc-phone-hint').hidden = true;
         $('nfc-phone').addEventListener('click', startPhoneRead);
     }
     if ($('photo-start')) $('photo-start').addEventListener('click', REMOTE ? startDevicePhoto : startPhoto);
@@ -511,6 +556,7 @@
         const nim = $('nim').value.trim();
         const current = ++nimCheck;
         nimOk = false;
+        phoneToken = null;  // a passkey belongs to one NIM
         updateSubmit();
         if (!nim) { nimMatch(null); return; }
         if (!/^[0-9]*$/.test(nim)) { nimMatch('error', 'NIM hanya berisi angka.'); return; }
@@ -522,7 +568,7 @@
             if (!res.success || !res.valid) nimMatch('error', 'NIM harus 8 digit angka dan diawali 133.');
             else if (!res.in_roster) nimMatch('error', 'NIM ' + nim + ' belum ada di Daftar NIM.');
             else if (res.taken) nimMatch('error', (res.taken_name || res.name) + ' (' + nim + ') sudah terdaftar.');
-            else { nimOk = true; nimMatch('ok', res.name, res.email); }
+            else { nimOk = true; nimName = res.name; nimMatch('ok', res.name, res.email); }
         } catch (e) {
             if (current === nimCheck) nimMatch('error', 'Tidak dapat memeriksa NIM. Coba lagi.');
         }

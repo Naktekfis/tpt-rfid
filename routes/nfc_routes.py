@@ -7,6 +7,7 @@ import secrets
 
 from flask import Blueprint, jsonify, request, session
 
+from utils.helpers import is_kiosk_request
 from utils.nfc_reader import normalize_uid
 from utils.nfc_service import NFCCaptureError
 
@@ -19,18 +20,7 @@ def capture_owner():
     return session["nfc_owner"]
 
 
-PEPPER_MISSING = (
-    "NFC_POLICY_PEPPER belum diatur di .env; jalankan scripts/set_special_card.py"
-)
-
-
-def save_card_exception(database, policy, uid, kind, nim):
-    """'Tidak punya KTM': let this card past the KTM chip check, tied to one NIM."""
-    database.add_card_exception(
-        policy.digest("uid", uid),
-        kind,
-        policy.digest("nim", nim) if kind == "other" else "",
-    )
+REMOTE_READER = "Kartu dibaca di layar station atau dengan HP admin."
 
 
 def create_nfc_blueprint(service, database, admin_required, limiter):
@@ -40,7 +30,9 @@ def create_nfc_blueprint(service, database, admin_required, limiter):
     @admin_required
     def start():
         """KTM-checked capture; registration is admin-only (the admin form uses
-        /api/admin/cards/start, which reads any chip)."""
+        /api/admin/cards/start, which reads any chip). Station screen only."""
+        if not is_kiosk_request(request):
+            return jsonify(success=False, error=REMOTE_READER), 403
         try:
             token = service.start(capture_owner())
             return jsonify(success=True, token=token)
@@ -69,21 +61,9 @@ def create_nfc_blueprint(service, database, admin_required, limiter):
         data = request.get_json(silent=True) or {}
         if not isinstance(data, dict):
             return jsonify(success=False, error="Payload tidak valid"), 400
-        # "Tidak punya KTM": another card tied to this NIM, saved with the binding.
-        kind = data.get("card_exception") or ""
-        if kind not in ("", "other"):
-            return jsonify(success=False, error="Jenis kartu tidak valid"), 400
-        policy = service.policy
-        if kind and not policy.can_hash:
-            return jsonify(success=False, error=PEPPER_MISSING), 409
 
         def bind_card(uid):
-            if kind and not policy.is_exempt(uid):
-                student = database.get_student_by_id(student_id)
-                if student is None:
-                    raise ValueError("Mahasiswa tidak ditemukan")
-                save_card_exception(database, policy, uid, kind, student["nim"])
-            database.bind_student_nfc(student_id, uid, policy)
+            database.bind_student_nfc(student_id, uid, service.policy)
 
         try:
             service.submit(
@@ -119,7 +99,9 @@ def create_nfc_blueprint(service, database, admin_required, limiter):
                     error="Kartu ini tidak dapat dibaca pembaca kiosk. Pakai kartu lain.",
                 ), 400
         if database.get_student_by_nfc(uid):
-            return jsonify(success=False, error="KTM sudah terdaftar"), 409
+            return jsonify(
+                success=False, error="Kartu ini sudah dipakai peminjam lain", used=True
+            ), 409
         return jsonify(success=True, token=service.start_phone(capture_owner(), uid))
 
     @bp.route("/api/admin/students/<int:student_id>/nfc/reset", methods=["POST"])
@@ -130,9 +112,21 @@ def create_nfc_blueprint(service, database, admin_required, limiter):
             return jsonify(success=False, error="Mahasiswa belum punya KTM"), 404
         return jsonify(success=True)
 
+    @bp.route("/api/admin/students/<int:student_id>/nfc/release", methods=["POST"])
+    @admin_required
+    def release(student_id):
+        """Lepas kartu: unbind it (and its chip fingerprint) so it can be
+        registered again; the account is incomplete until a new card."""
+        if not database.release_student_nfc(student_id):
+            return jsonify(success=False, error="Peminjam belum punya kartu"), 404
+        return jsonify(success=True)
+
     @bp.route("/api/admin/cards/start", methods=["POST"])
     @admin_required
     def start_card():
+        # No card registration from a PC: a remote admin reads with its phone.
+        if not is_kiosk_request(request):
+            return jsonify(success=False, error=REMOTE_READER), 403
         try:
             token = service.start(capture_owner(), any_card=True)
             return jsonify(success=True, token=token)
