@@ -1,10 +1,10 @@
 /*
- * /kiosk screen (station): Home (idle / unknown card), Cara pakai,
+ * /station screen (station): Home (idle / unknown card), Cara pakai,
  * QR login, borrow session / summary. Components come from ui.css;
  * sizes follow the 1440x810 comps in rem (ui.css scales the root).
  */
 
-.kiosk {
+.station {
   flex: 1;
   min-height: 0;
   position: relative;
@@ -296,13 +296,13 @@
   align-items: flex-end;
   gap: var(--sp-4);
 }
-.kiosk-logos {
+.station-logos {
   display: flex;
   align-items: center;
   gap: var(--sp-3);
   flex: none;
 }
-.kiosk-logos img {
+.station-logos img {
   height: 3rem;
   width: auto;
 }
@@ -333,7 +333,7 @@
   object-position: 55% 40%;
 }
 
-/* A workshop kiosk: one instruction, three clear steps, a live rack. */
+/* A workshop station: one instruction, three clear steps, a live rack. */
 .eyebrow { font-size: var(--fs-sm); letter-spacing: 0.12em; text-transform: uppercase; color: var(--c-accent); margin-bottom: var(--sp-2); }
 .rack-list > .empty, .rack-grid > .empty { grid-column: 1 / -1; padding: var(--sp-6) 0; }
 .rack-item__name, .rack-tile__name, .side__name { overflow-wrap: anywhere; }
@@ -346,7 +346,7 @@
   .hero { font-size: 2.25rem; line-height: 1.12; }
 }
 @media (max-width: 760px), (max-height: 540px) {
-  .kiosk { overflow-y: auto; }
+  .station { overflow-y: auto; }
   .screen { position: relative; inset: auto; min-height: 100%; grid-template-columns: minmax(0, 1fr); }
   .side__visual { min-height: 8rem; flex: none; height: 9rem; }
   .side__text { padding: var(--sp-5) var(--sp-6); }
@@ -378,7 +378,7 @@
 .kdetail .status--muted { color: var(--c-text-muted); font-weight: 400; }
 
 
-/* ===== Station round 2 (handoff 2026-12-18-layout: login/deltas/kiosk.css + station/deltas/station.css) ===== */
+/* ===== Station round 2 (handoff 2026-12-18-layout: login/deltas/station.css + station/deltas/station.css) ===== */
 /* Brand line: logo left at the content inset, clock + date right. */
 .brandbar__when { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .brandbar__date { font-size: var(--fs-sm); font-weight: 400; color: var(--c-on-dark-muted); }
@@ -435,7 +435,7 @@
 .screen--session .rack-tile .tool-photo--md { height: 5.5rem; }
 .screen--session .rack-tile__name { font-size: var(--fs-base); }
 
-/* === station.css (round 2): on top of login/deltas/kiosk.css.
+/* === station.css (round 2): on top of login/deltas/station.css.
        Home: standby landing (1-2-3, reader cue on the right edge), QR login behind a secondary button, help entry, Admin boxed in the rack head.
        Cara pakai full screen, Sesi HP, short refusals, student phone pages (/p/<token>). === */
 

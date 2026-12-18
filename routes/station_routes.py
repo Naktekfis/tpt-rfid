@@ -1,10 +1,10 @@
 """
-Kiosk API: one polled state (session state + tool board + alarms), tool
+Station API: one polled state (session state + tool board + alarms), tool
 type photos for the board, end/cancel a session, the station QR screen
 (open/cancel; the QR itself is routes/phone_routes.py), and a hidden exit to
 the desktop.
 
-Kiosk, database and the admin decorator are passed in by app.py so this
+Station, database and the admin decorator are passed in by app.py so this
 module does not import app. Not CSRF-exempt: the UI must send the token.
 """
 
@@ -14,20 +14,20 @@ import subprocess
 
 from flask import Blueprint, Response, jsonify, request
 
-from utils.helpers import is_kiosk_request
+from utils.helpers import is_station_request
 
 
-def create_kiosk_blueprint(
-    database, kiosk, admin_required, alarm_overlay_seconds: int = 30
+def create_station_blueprint(
+    database, station, admin_required, alarm_overlay_seconds: int = 30
 ) -> Blueprint:
-    bp = Blueprint("kiosk", __name__)
+    bp = Blueprint("station", __name__)
 
-    @bp.route("/api/kiosk/state", methods=["GET"])
-    def api_kiosk_state():
+    @bp.route("/api/station/state", methods=["GET"])
+    def api_station_state():
         return jsonify(
             {
                 "success": True,
-                **kiosk.state_dict(),
+                **station.state_dict(),
                 "board": database.get_board(),
                 "alarms": database.get_open_alarms(),
                 "alarm_overlay_seconds": alarm_overlay_seconds,
@@ -44,27 +44,27 @@ def create_kiosk_blueprint(
         resp.cache_control.max_age = 300
         return resp
 
-    @bp.route("/api/kiosk/end", methods=["POST"])
-    def api_kiosk_end():
-        if kiosk.end():
+    @bp.route("/api/station/end", methods=["POST"])
+    def api_station_end():
+        if station.end():
             return jsonify({"success": True})
         return jsonify({"success": False, "error": "Tidak ada sesi aktif"}), 409
 
-    @bp.route("/api/kiosk/exit-desktop", methods=["POST"])
-    def api_kiosk_exit_desktop():
-        """Close the kiosk browser (secret corner taps); the desktop icon reopens it.
+    @bp.route("/api/station/exit-desktop", methods=["POST"])
+    def api_station_exit_desktop():
+        """Close the station browser (secret corner taps); the desktop icon reopens it.
 
-        Open to anyone at the kiosk screen by the owner's choice; never remotely.
+        Open to anyone at the station screen by the owner's choice; never remotely.
         """
-        if not is_kiosk_request(request):
-            return jsonify({"success": False, "error": "Hanya dari layar kiosk"}), 403
-        # Only the browser started with --kiosk (kiosk.sh); a dev browser is left alone.
+        if not is_station_request(request):
+            return jsonify({"success": False, "error": "Hanya dari layar station"}), 403
+        # Only the browser started with --kiosk (station.sh); a dev browser is left alone.
         subprocess.Popen(["pkill", "-f", "chromium.*--kiosk"])
         return jsonify({"success": True})
 
-    @bp.route("/api/kiosk/cancel", methods=["POST"])
-    def api_kiosk_cancel():
-        result = kiosk.cancel()
+    @bp.route("/api/station/cancel", methods=["POST"])
+    def api_station_cancel():
+        result = station.cancel()
         if result == "ok":
             return jsonify({"success": True})
         error = (
@@ -76,17 +76,17 @@ def create_kiosk_blueprint(
 
     # ---- QR login screen: only the station screen itself opens it ----
 
-    @bp.route("/api/kiosk/qr/open", methods=["POST"])
-    def api_kiosk_qr_open():
-        if not is_kiosk_request(request):
-            return jsonify({"success": False, "error": "Hanya dari layar kiosk"}), 403
-        if not kiosk.qr_open():
+    @bp.route("/api/station/qr/open", methods=["POST"])
+    def api_station_qr_open():
+        if not is_station_request(request):
+            return jsonify({"success": False, "error": "Hanya dari layar station"}), 403
+        if not station.qr_open():
             return jsonify({"success": False, "error": "QR login tidak tersedia"}), 409
         return jsonify({"success": True})
 
-    @bp.route("/api/kiosk/qr/cancel", methods=["POST"])
-    def api_kiosk_qr_cancel():
-        kiosk.qr_cancel()
+    @bp.route("/api/station/qr/cancel", methods=["POST"])
+    def api_station_qr_cancel():
+        station.qr_cancel()
         return jsonify({"success": True})
 
     return bp

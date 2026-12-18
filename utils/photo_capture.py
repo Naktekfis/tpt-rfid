@@ -1,7 +1,7 @@
 """
-Guided face photo for student self-registration at the kiosk.
+Guided face photo for student self-registration at the station.
 
-The student presses "Ambil foto"; a background thread reads the kiosk camera:
+The student presses "Ambil foto"; a background thread reads the station camera:
 a moment to read "Lihat ke kamera", a 3-2-1 countdown with a short beep from
 the reader's buzzer on each count, a longer beep ("cekrek"), then up to
 `capture_seconds` of frames. A frame counts only if YuNet finds exactly one
@@ -149,7 +149,7 @@ class PhotoCapture:
 
     def store(self, owner: str, jpeg: bytes) -> Capture:
         """A ready capture holding a photo from the admin's own device camera
-        (remote registration), so /api/register takes it like a kiosk photo."""
+        (remote registration), so /api/register takes it like a station photo."""
         now = self._clock()
         capture = Capture(
             token=secrets.token_urlsafe(18),

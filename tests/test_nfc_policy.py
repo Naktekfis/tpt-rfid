@@ -83,10 +83,10 @@ def test_special_card_registers_only_for_its_nim(reg_admin, database, monkeypatc
     assert database.get_student_by_nfc(SPECIAL_UID)
 
 
-def test_kiosk_refuses_non_ktm_tap(app, monkeypatch):
+def test_station_refuses_non_ktm_tap(app, monkeypatch):
     monkeypatch.setattr(app_module.nfc_service, "policy", make_policy())
     app_module.nfc_reader.simulate_scan("01020304", EMONEY)
-    assert app_module.kiosk.state_dict()["state"] == "unknown_card"
+    assert app_module.station.state_dict()["state"] == "unknown_card"
 
 
 def test_refusal_is_logged_without_the_uid(app, monkeypatch, caplog):
@@ -115,7 +115,7 @@ def test_admin_registers_any_card_and_it_opens_the_station(
     assert res.status_code == 200, res.get_json()
     assert database.get_student_by_nfc("0A0B0C0D")["nim"] == FORM["nim"]
     app_module.nfc_reader.simulate_scan("0A0B0C0D", EMONEY)
-    assert app_module.kiosk.state_dict()["state"] == "session"
+    assert app_module.station.state_dict()["state"] == "session"
 
 
 def test_admin_binds_any_card_to_an_account(client, database, student, monkeypatch):
@@ -172,8 +172,8 @@ def test_release_card_frees_it_for_anyone(client, database, student):
 
 
 def test_session_entries_carry_a_wib_time(client, student, tool, database):
-    app_module.kiosk.start_session(student)
-    from utils.kiosk import _entry
+    app_module.station.start_session(student)
+    from utils.station import _entry
 
     entry = _entry(
         {"transaction_id": 1, "tool_id": 1, "tool_name": "x", "due_at": None}

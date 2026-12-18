@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from flask import Flask  # noqa: E402
 
-from routes.kiosk_routes import create_kiosk_blueprint  # noqa: E402
+from routes.station_routes import create_station_blueprint  # noqa: E402
 from scripts.vx6336_latency_bench import (  # noqa: E402
     SYNTHETIC_EPC,
     ScriptedSerial,
@@ -25,7 +25,7 @@ from scripts.vx6336_latency_bench import (  # noqa: E402
     frame,
 )
 from utils import DatabaseHandler, db, rfid_reader, vx6336  # noqa: E402
-from utils.kiosk import Kiosk  # noqa: E402
+from utils.station import Station  # noqa: E402
 from utils.models import Tool, ToolType  # noqa: E402
 from utils.presence import PresenceMonitor  # noqa: E402
 from utils.tool_presence import ToolPresenceService  # noqa: E402
@@ -131,13 +131,13 @@ def run_loss_case(name):
     reader = TracedReader(serial_factory=lambda: None)
     reader.response_timeout = 0.25  # injected deadline, NOT deployment config
     monitor = TracedMonitor(missing_after=5, clock=clock.monotonic)
-    kiosk = Kiosk(app, database, clock=clock.monotonic)
-    app.register_blueprint(create_kiosk_blueprint(database, kiosk, lambda fn: fn))
+    station = Station(app, database, clock=clock.monotonic)
+    app.register_blueprint(create_station_blueprint(database, station, lambda fn: fn))
     client = app.test_client()
 
     def api_probe(stage):
         started = time.perf_counter()
-        response = client.get("/api/kiosk/state")
+        response = client.get("/api/station/state")
         host_ms = (time.perf_counter() - started) * 1000
         assert response.status_code == 200
         payload = response.get_json()
@@ -159,7 +159,7 @@ def run_loss_case(name):
                 reader.beep()
 
     ToolPresenceService(
-        app, database, reader, monitor, True, clock.monotonic, kiosk, observer
+        app, database, reader, monitor, True, clock.monotonic, station, observer
     )
 
     tail_applied = False

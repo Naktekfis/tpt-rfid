@@ -88,7 +88,7 @@ class StudentNFCCard(db.Model):
 class NFCCardProfile(db.Model):
     """Chip data (ATQA, SAK, ATS) of a bound card; a tap with the same UID but
     other chip data is a cloned UID. completed_at None = learn it on the next
-    kiosk tap (cards an admin registered from a phone, or reset by an admin)."""
+    station tap (cards an admin registered from a phone, or reset by an admin)."""
 
     __tablename__ = "nfc_card_profiles"
     id = db.Column(db.Integer, primary_key=True)

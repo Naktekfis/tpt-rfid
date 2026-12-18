@@ -9,7 +9,7 @@ from tests.test_tool_presence import Clock, FakeReader, make_tool
 from tests.test_vx6336 import EPC_A, EPC_B
 from utils import vx6336
 from utils.experiment_mode import ExperimentMode
-from utils.kiosk import Kiosk
+from utils.station import Station
 from utils.presence import PresenceMonitor
 from utils.rfid_reader import RFIDReaderMock
 from utils.tool_presence import ToolPresenceService
@@ -224,14 +224,14 @@ def test_experiment_drops_pending_alarm(app, database):
     assert service._pending == {} and service.open_alarms() == []
 
 
-def test_kiosk_refuses_card_in_experiment(app, database, student):
+def test_station_refuses_card_in_experiment(app, database, student):
     mode = ExperimentMode()
-    kiosk = Kiosk(app, database, experiment=mode)
+    station = Station(app, database, experiment=mode)
     mode.activate(5)
-    assert kiosk.on_card("ANY") == "unknown_card"
-    state = kiosk.state_dict()
+    assert station.on_card("ANY") == "unknown_card"
+    state = station.state_dict()
     assert state["reason"] == "experiment" and state["experiment_mode"] is True
-    assert kiosk.start_session(student) is False
+    assert station.start_session(student) is False
 
 
 # ---- routes ----
@@ -312,9 +312,9 @@ def test_experiment_activation_needs_pin_and_no_session(
     url = "/api/admin/uhf-recording/experiment"
     assert admin_client.post(url, json={"pin": "000000"}).status_code == 401
     assert not app_module.experiment_mode.is_active()
-    app_module.kiosk.start_session(student)
+    app_module.station.start_session(student)
     assert admin_client.post(url, json={"pin": TEST_PIN}).status_code == 409
-    app_module.kiosk._to_idle()
+    app_module.station._to_idle()
     assert (
         admin_client.post(url, json={"pin": TEST_PIN, "minutes": True}).status_code
         == 400
@@ -322,7 +322,7 @@ def test_experiment_activation_needs_pin_and_no_session(
     assert admin_client.post(url, json={"pin": TEST_PIN}).status_code == 200
     state = admin_client.get("/api/admin/uhf-recording/state").get_json()
     assert state["experiment"]["active"] and state["experiment"]["remaining_s"] > 7000
-    assert admin_client.get("/api/kiosk/state").get_json()["experiment_mode"] is True
+    assert admin_client.get("/api/station/state").get_json()["experiment_mode"] is True
     assert admin_client.post(url + "/stop").status_code == 200
     assert not app_module.experiment_mode.is_active()
 

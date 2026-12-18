@@ -18,7 +18,7 @@ allowed pages/devices).
 Login data lives in the OS user's profile (`%APPDATA%\Admin Lab Fabrikasi TF ITB`, `~/.config/Admin Lab Fabrikasi TF ITB`), never shared with Chrome or other users.
 
 ## What the shell allows (`src/policy.cjs`, tested in `tests/`)
-- Pages: `/admin` and `/admin/...` on the admin origin, `/cdn-cgi/access/...`, and the exact Access team `https://icy-meadow-7670.cloudflareaccess.com`. Everything else (kiosk, `/`, other sites, `file:`, popups, webviews) is blocked; a blocked same-site page goes back to `/admin`.
+- Pages: `/admin` and `/admin/...` on the admin origin, `/cdn-cgi/access/...`, and the exact Access team `https://icy-meadow-7670.cloudflareaccess.com`. Everything else (station, `/`, other sites, `file:`, popups, webviews) is blocked; a blocked same-site page goes back to `/admin`.
 - Camera (video only, asks once per run): `/admin/login`, `/admin/register`, `/admin/security`.
 - USB reader (Web Serial): `/admin/input_tool` only, through a port chooser every run; grants are not stored on disk.
 - Downloads: blobs made by an admin page and `/api/admin/...` files, always via the Save dialog.

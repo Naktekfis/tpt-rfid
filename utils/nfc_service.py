@@ -1,4 +1,4 @@
-"""Route each NFC tap to one short registration capture or the kiosk."""
+"""Route each NFC tap to one short registration capture or the station."""
 
 from __future__ import annotations
 
@@ -26,14 +26,14 @@ def chip_profile(card):
 
 
 class NFCService:
-    def __init__(self, app, reader, kiosk, clock=time.monotonic, policy=None):
-        self.app, self.reader, self.kiosk = app, reader, kiosk
+    def __init__(self, app, reader, station, clock=time.monotonic, policy=None):
+        self.app, self.reader, self.station = app, reader, station
         self.policy = policy or CardPolicy(enforce=False)
         self.clock = clock
         self.lock = threading.RLock()
         self.capture = None
         # owner -> capture from an admin phone (Web NFC); kept apart so it
-        # never holds the kiosk reader.
+        # never holds the station reader.
         self.phone = {}
         reader.add_listener(self.on_card)
 
@@ -46,8 +46,8 @@ class NFCService:
     def start(self, owner, any_card=False):
         with self.lock:
             self._expire()
-            if self.kiosk.state_dict()["state"] == "session":
-                raise NFCCaptureError("Selesaikan sesi kiosk terlebih dahulu")
+            if self.station.state_dict()["state"] == "session":
+                raise NFCCaptureError("Selesaikan sesi station terlebih dahulu")
             if self.capture and self.capture["owner"] != owner:
                 raise NFCCaptureError("Reader sedang dipakai untuk pendaftaran lain")
             token = secrets.token_urlsafe(32)
@@ -117,8 +117,8 @@ class NFCService:
                 return
             refusal = self._refusal(event)
             if refusal:
-                self.kiosk.reject_card(refusal if refusal == "card_mismatch" else None)
-            elif self.kiosk.on_card(event["uid"]) == "unknown_card":
+                self.station.reject_card(refusal if refusal == "card_mismatch" else None)
+            elif self.station.on_card(event["uid"]) == "unknown_card":
                 # Compare with a phone registration: UID shape and chip only.
                 card = event.get("card") or {}
                 logger.info(
@@ -142,9 +142,9 @@ class NFCService:
             )
 
     def _refusal(self, event):
-        """None to open the kiosk, else the kiosk's reason for refusing the tap."""
+        """None to open the station, else the station's reason for refusing the tap."""
         uid, card = event["uid"], event.get("card")
-        database = self.kiosk.database
+        database = self.station.database
         student = database.get_student_by_nfc(uid)
         chip = chip_profile(card) if card else None  # mock taps carry no chip data
         profile = database.get_nfc_profile(uid) if student and chip else None
@@ -195,9 +195,9 @@ class NFCService:
             return result
 
     def _save_bound_profile(self, cap):
-        database = self.kiosk.database
+        database = self.station.database
         if cap is not self.capture:  # phone: no chip data, learnt on the first tap
             database.save_nfc_profile(cap["uid"], None, "admin_phone")
         elif cap["card"]:
-            source = "admin_reader" if cap["any_card"] else "kiosk"
+            source = "admin_reader" if cap["any_card"] else "station"
             database.save_nfc_profile(cap["uid"], chip_profile(cap["card"]), source)

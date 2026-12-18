@@ -1,7 +1,7 @@
 /*
  * Runs one admin face attempt (login or enrolment) against /api/admin/face/*:
  * starts it, shows the camera and the server's instruction, until it passes or
- * fails. On the kiosk the server reads the kiosk camera (MJPEG stream shown,
+ * fails. On the station the server reads the station camera (MJPEG stream shown,
  * attempt polled). Remote (phone/PC through the tunnel) the server answers
  * `remote: true`: this browser opens its own camera and posts JPEG frames, each
  * answered with the attempt. Shared by admin_login.js and admin_faces.js.

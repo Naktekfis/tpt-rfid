@@ -2,7 +2,7 @@
 Experiment mode: tool presence handling paused for UHF measurements.
 
 While active, ToolPresenceService ignores inventory rounds (no alarms, no
-borrow/return inference) and the kiosk refuses new sessions. It ends by
+borrow/return inference) and the station refuses new sessions. It ends by
 itself after the chosen time; the presence service then starts over as after
 a restart.
 """

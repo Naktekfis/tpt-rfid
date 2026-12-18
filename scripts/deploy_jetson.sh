@@ -1,5 +1,5 @@
 #!/bin/bash
-# Deploy a pushed release tag to the Jetson kiosk.
+# Deploy a pushed release tag to the Jetson station.
 #
 #   scripts/deploy_jetson.sh <tag>      e.g. v2026.10.24.1
 #

@@ -25,7 +25,7 @@ Test in a separate staging directory first; do not run two PN532 processes.
    the service user can terminate the single Gunicorn worker with SIGTERM;
    its master replaces it after exit. Verify worker count and no overlapping
    reader ownership; do not use HUP to overlap workers sharing the hardware.
-8. Check `/api/devices/status`, `/kiosk`, `/daftar`, camera/tool capture and UHF
+8. Check `/api/devices/status`, `/station`, `/daftar`, camera/tool capture and UHF
    presence. Register real students only through their intended workflow.
 
 ## Rollback

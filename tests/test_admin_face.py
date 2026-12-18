@@ -168,7 +168,7 @@ def post_frame(client, frame, **kw):
     )
 
 
-def test_remote_login_uses_the_browsers_frames_not_the_kiosk_camera(
+def test_remote_login_uses_the_browsers_frames_not_the_station_camera(
     client, face, frames_as_json
 ):
     enrol("Ahmad", "A")
@@ -239,7 +239,7 @@ def test_remote_frames_use_the_remote_liveness_models(client, face, frames_as_js
     assert result["state"] == "passed"
 
 
-def test_kiosk_frames_are_not_gated_on_image_quality(client, face):
+def test_station_frames_are_not_gated_on_image_quality(client, face):
     enrol("Ahmad", "A")
     _, result = login(client, face, [BLURRED] * 6)
     assert result["state"] == "passed"
@@ -271,16 +271,16 @@ def test_only_the_starting_browser_can_feed_a_remote_attempt(
     assert post_frame(other, front()).status_code == 404
 
 
-def test_remote_attempt_leaves_the_kiosk_attempt_running(client, face, frames_as_json):
-    kiosk = Attempt(id="kiosk", mode="login", started=0.0)
-    face._running = kiosk
+def test_remote_attempt_leaves_the_station_attempt_running(client, face, frames_as_json):
+    station = Attempt(id="station", mode="login", started=0.0)
+    face._running = station
     client.post("/api/admin/face/login/start", headers=PROXIED)
-    assert face._running is kiosk and kiosk.state == "running"
+    assert face._running is station and station.state == "running"
 
 
-def test_kiosk_attempt_takes_no_posted_frames(client, face, frames_as_json):
+def test_station_attempt_takes_no_posted_frames(client, face, frames_as_json):
     enrol("Ahmad", "A")
-    client.post("/api/admin/face/login/start")  # kiosk, mock camera: fails at once
+    client.post("/api/admin/face/login/start")  # station, mock camera: fails at once
     assert post_frame(client, front()).status_code == 409
 
 
@@ -289,7 +289,7 @@ def test_proxy_header_makes_a_loopback_request_remote(client):
     assert logout.headers["Location"].endswith("/admin/login")
     logout = client.get("/admin/logout", headers={"Tailscale-User-Login": "a@b"})
     assert logout.headers["Location"].endswith("/admin/login")
-    assert client.get("/admin/logout").headers["Location"].endswith("/kiosk")
+    assert client.get("/admin/logout").headers["Location"].endswith("/station")
 
 
 def test_repeated_failures_lock_face_login_but_not_the_pin(client, face):
@@ -375,7 +375,7 @@ def test_face_session_ends_at_its_deadline(client, face):
     assert not is_admin(client)
 
 
-def test_kiosk_liveness_is_logged_not_enforced(client, face, caplog):
+def test_station_liveness_is_logged_not_enforced(client, face, caplog):
     enrol("Ahmad", "A")
     with caplog.at_level("INFO", logger="utils.admin_face"):
         _, result = login(client, face, good(live=0.2))

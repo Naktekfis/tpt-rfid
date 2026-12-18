@@ -1,5 +1,5 @@
 /*
- * Station screen (code name kiosk): polls /api/kiosk/state and shows one
+ * Station screen: polls /api/station/state and shows one
  * screen per state (idle / unknown_card, qr_login / qr_expired /
  * phone_unlinked, session / summary), plus the client-side guide and the
  * passive "diambil tanpa izin" notice. The logic runs server-side; this page
@@ -390,7 +390,7 @@
                 });
             }
         });
-        $('kiosk').setAttribute('data-state', state);
+        $('station').setAttribute('data-state', state);
         return screen;
     }
 
@@ -495,7 +495,7 @@
     function initQr() {
         $('qr-open').addEventListener('click', async function () {
             try {
-                const res = await UI.postJSON('/api/kiosk/qr/open');
+                const res = await UI.postJSON('/api/station/qr/open');
                 if (!res.success) UI.toast(res.error || 'QR login tidak tersedia', 'danger');
             } catch (e) {
                 UI.toast('Tidak dapat menghubungi server.', 'danger');
@@ -503,7 +503,7 @@
             poll();
         });
         $('qr-cancel').addEventListener('click', async function () {
-            try { await UI.postJSON('/api/kiosk/qr/cancel'); } catch (e) { /* the poll shows the truth */ }
+            try { await UI.postJSON('/api/station/qr/cancel'); } catch (e) { /* the poll shows the truth */ }
             poll();
         });
         setInterval(tickQr, 250);
@@ -626,7 +626,7 @@
     const timingSamples = [];
     let previousPollEnd = null;
     if (timingEnabled) {
-        window.kioskTiming = function () {
+        window.stationTiming = function () {
             const result = { samples: timingSamples.length, poll_ms: POLL_MS };
             ['schedule_wait_ms', 'request_ms', 'dom_ms', 'next_frame_ms'].forEach(function (key) {
                 const values = timingSamples.map(function (s) { return s[key]; })
@@ -656,7 +656,7 @@
             failed: true,
         } : null;
         try {
-            const s = await UI.fetchJSON('/api/kiosk/state');
+            const s = await UI.fetchJSON('/api/station/state');
             if (timing) timing.request_ms = performance.now() - started;
             if (!s.success) throw new Error('State unavailable');
             if (s.success) {
@@ -700,8 +700,8 @@
         tickClock();
         setInterval(tickClock, 1000);
         showScreen('idle');
-        $('btn-end').addEventListener('click', function () { act('/api/kiosk/end', $('btn-end')); });
-        $('btn-cancel').addEventListener('click', function () { act('/api/kiosk/cancel', $('btn-cancel')); });
+        $('btn-end').addEventListener('click', function () { act('/api/station/end', $('btn-end')); });
+        $('btn-cancel').addEventListener('click', function () { act('/api/station/cancel', $('btn-cancel')); });
         $('guide-open').addEventListener('click', openGuide);
         $('guide-close').addEventListener('click', closeGuide);
         $('ses-scroll').addEventListener('scroll', updateScrollHint, { passive: true });

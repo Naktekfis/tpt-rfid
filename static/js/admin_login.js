@@ -1,6 +1,6 @@
 /*
  * /admin/login: "Masuk dengan wajah" when face login is available, with the
- * kiosk camera, on the kiosk screen only. On the kiosk the PIN form stays
+ * station camera, on the station screen only. On the station the PIN form stays
  * hidden until face login fails PIN_AFTER_FAILS times (or is unavailable).
  */
 (function () {
@@ -8,7 +8,7 @@
 
     const UI = window.UI;
     const $ = function (id) { return document.getElementById(id); };
-    // shortcut: counted in this page only (reload resets it) and the PIN API is not gated; it only tidies the kiosk screen.
+    // shortcut: counted in this page only (reload resets it) and the PIN API is not gated; it only tidies the station screen.
     const PIN_AFTER_FAILS = 3;
     let fails = 0;
 
@@ -16,7 +16,7 @@
     function showPin(afterFails) {
         $('login-form').hidden = false;
         if (!afterFails) {
-            if (document.querySelector('.login--kiosk')) $('login-lead').textContent = 'Masuk dengan wajah belum tersedia. Masuk dengan PIN.';
+            if (document.querySelector('.login--station')) $('login-lead').textContent = 'Masuk dengan wajah belum tersedia. Masuk dengan PIN.';
             return;
         }
         $('face-login').hidden = true;

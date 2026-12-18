@@ -1,6 +1,6 @@
 """
 Passive liveness (face anti-spoofing) for admin face login: is the face in
-front of the kiosk camera a real face, or a photo / a screen?
+front of the station camera a real face, or a photo / a screen?
 
 Three small ONNX models, all run with cv2.dnn on the CPU (the Jetson's OpenCV
 has no CUDA). Each gives a real-face probability 0..1; `Liveness` combines

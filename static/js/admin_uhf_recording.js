@@ -25,7 +25,7 @@
         return bytes + ' B';
     }
     function wib(utc) {
-        if (!utc) return '—';
+        if (!utc) return '-';
         return new Date(utc).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     }
     function showError(message) {
@@ -223,10 +223,10 @@
             const i = r.info;
             const hex = function (v) { return '0x' + Number(v).toString(16).toUpperCase().padStart(2, '0'); };
             meta.appendChild(h('tr', null, h('td', null, h('strong', { text: r.label })), h('td', { text: r.active_port || r.port || r.mode }),
-                h('td', { text: i ? i.version.join('.') : '—' }), h('td', { text: i ? hex(i.reader_type) : '—' }),
-                h('td', { text: i ? hex(i.protocols) : '—' }), h('td', { class: 'num', text: i ? i.power + ' dBm' : '—' }),
-                h('td', { text: i ? hex(i.min_freq) + '–' + hex(i.max_freq) : '—' }),
-                h('td', { class: 'num', text: i ? i.scan_time + ' (×100 ms)' : '—' })));
+                h('td', { text: i ? i.version.join('.') : '-' }), h('td', { text: i ? hex(i.reader_type) : '-' }),
+                h('td', { text: i ? hex(i.protocols) : '-' }), h('td', { class: 'num', text: i ? i.power + ' dBm' : '-' }),
+                h('td', { text: i ? hex(i.min_freq) + '–' + hex(i.max_freq) : '-' }),
+                h('td', { class: 'num', text: i ? i.scan_time + ' (×100 ms)' : '-' })));
         });
 
         const counts = $('counts-body');
@@ -280,8 +280,8 @@
         if (!result.success) return;
         body.textContent = '';
         result.sessions.forEach(function (f) {
-            body.appendChild(h('tr', null, h('td', { text: f.file }), h('td', { text: f.label || '—' }), h('td', { text: wib(f.started_utc) }),
-                h('td', { class: 'num', text: f.duration_s === null ? '—' : clock(f.duration_s) }), h('td', { class: 'num', text: num(f.lines) }),
+            body.appendChild(h('tr', null, h('td', { text: f.file }), h('td', { text: f.label || '-' }), h('td', { text: wib(f.started_utc) }),
+                h('td', { class: 'num', text: f.duration_s === null ? '-' : clock(f.duration_s) }), h('td', { class: 'num', text: num(f.lines) }),
                 h('td', { class: 'num', text: size(f.size) }), h('td', { text: REASONS[f.stop_reason] || f.stop_reason }),
                 h('td', null, h('a', { href: API + '/sessions/' + encodeURIComponent(f.file), download: f.file, text: 'Unduh' }))));
         });

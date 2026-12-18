@@ -2,10 +2,10 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "redirects": [
-    { "source": "/", "destination": "/kiosk" },
-    { "source": "/scan", "destination": "/kiosk" },
+    { "source": "/", "destination": "/station" },
+    { "source": "/scan", "destination": "/station" },
     { "source": "/daftar", "destination": "/register" },
-    { "source": "/admin/logout", "destination": "/kiosk" },
+    { "source": "/admin/logout", "destination": "/station" },
     { "source": "/admin/export_history", "destination": "/admin/history" }
   ]
 }

@@ -26,7 +26,7 @@ restore() {
         fi
     elif [ "$probe_started" = 1 ]; then
         echo 'Layanan semula tidak aktif, jadi tetap tidak aktif.'
-        echo 'Untuk memakai kiosk lagi: sudo systemctl start tpt-rfid.service'
+        echo 'Untuk memakai station lagi: sudo systemctl start tpt-rfid.service'
     fi
     exit "$exit_code"
 }

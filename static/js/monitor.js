@@ -1,5 +1,5 @@
 /*
- * /monitor (public, read-only): the kiosk board from /api/kiosk/state,
+ * /monitor (public, read-only): the station board from /api/station/state,
  * polled every second. Per tool type: photo, unit marks, and one line per unit
  * that is not on the rack (borrower + due date, overdue in amber, missing in red).
  */
@@ -84,7 +84,7 @@
 
     async function poll() {
         try {
-            const s = await UI.fetchJSON('/api/kiosk/state');
+            const s = await UI.fetchJSON('/api/station/state');
             if (!s.success) throw new Error('State unavailable');
             loaded = true;
             serverDown = false;

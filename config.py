@@ -11,6 +11,11 @@ from dotenv import load_dotenv
 load_dotenv()
 
 
+def _station_env(name, default):
+    """STATION_<name>, else the old KIOSK_<name> (kept for one release)."""
+    return os.getenv("STATION_" + name) or os.getenv("KIOSK_" + name, default)
+
+
 class Config:
     """Base configuration"""
 
@@ -121,7 +126,7 @@ class Config:
         os.getenv("LOAN_REMINDER_INTERVAL_SECONDS", "300")
     )
 
-    # Admin face login (utils/admin_face.py): only on the kiosk screen, PIN
+    # Admin face login (utils/admin_face.py): only on the station screen, PIN
     # stays the fallback. Needs CAMERA_ENABLED and the models in FACE_MODEL_DIR.
     FACE_LOGIN_ENABLED = os.getenv("FACE_LOGIN_ENABLED", "false").lower() == "true"
     FACE_MODEL_DIR = os.getenv(
@@ -139,7 +144,7 @@ class Config:
     # Face recognizer: arcface_mbf (default, more accurate) or sface. Faces
     # enrolled with one recognizer must be enrolled again after a switch.
     FACE_RECOGNIZER = os.getenv("FACE_RECOGNIZER", "arcface_mbf")
-    # A face login on the shared kiosk ends after this many minutes.
+    # A face login on the shared station ends after this many minutes.
     FACE_SESSION_MINUTES = int(os.getenv("FACE_SESSION_MINUTES", "15"))
     # Empty = SFace default (cosine distance 0.637); lower is stricter.
     FACE_MATCH_THRESHOLD = (
@@ -148,16 +153,16 @@ class Config:
         else None
     )
 
-    # Kiosk session (NFC tap, then tools leaving/returning are
+    # Station session (NFC tap, then tools leaving/returning are
     # attributed to the student). Extended on every tool event, capped at
-    # KIOSK_SESSION_MAX_SECONDS from now.
-    KIOSK_SESSION_SECONDS = int(os.getenv("KIOSK_SESSION_SECONDS", "60"))
-    KIOSK_SESSION_EXTEND = int(os.getenv("KIOSK_SESSION_EXTEND", "30"))
-    KIOSK_SESSION_MAX_SECONDS = int(os.getenv("KIOSK_SESSION_MAX_SECONDS", "120"))
+    # STATION_SESSION_MAX_SECONDS from now.
+    STATION_SESSION_SECONDS = int(_station_env("SESSION_SECONDS", "60"))
+    STATION_SESSION_EXTEND = int(_station_env("SESSION_EXTEND", "30"))
+    STATION_SESSION_MAX_SECONDS = int(_station_env("SESSION_MAX_SECONDS", "120"))
     # An open alarm this young becomes a borrow by the student who identifies.
     ALARM_GRACE_SECONDS = int(os.getenv("ALARM_GRACE_SECONDS", "30"))
-    # The kiosk hides an alarm overlay after this long (or on "Tutup") so others
-    # can use the kiosk; the alarm itself stays open for admin.
+    # The station hides an alarm overlay after this long (or on "Tutup") so others
+    # can use the station; the alarm itself stays open for admin.
     ALARM_OVERLAY_SECONDS = int(os.getenv("ALARM_OVERLAY_SECONDS", "30"))
 
     # Phone passkey login (routes/phone_routes.py): the WebAuthn relying party is

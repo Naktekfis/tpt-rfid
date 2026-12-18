@@ -1,4 +1,4 @@
-"""Admin-registered cards skip the KTM check; the kiosk locks each bound card
+"""Admin-registered cards skip the KTM check; the station locks each bound card
 to its chip data (ATQA, SAK, ATS) so a cloned UID is refused."""
 
 from __future__ import annotations
@@ -22,14 +22,14 @@ def policy(database, monkeypatch):
     return policy
 
 
-def kiosk_state():
-    return app_module.kiosk.state_dict()
+def station_state():
+    return app_module.station.state_dict()
 
 
 def tap(uid, card):
-    app_module.kiosk._to_idle()
+    app_module.station._to_idle()
     app_module.nfc_reader.simulate_scan(uid, card)
-    return kiosk_state()
+    return station_state()
 
 
 def row(uid=UID):
@@ -56,7 +56,7 @@ def test_phone_capture_admin_only_validated_and_pending(client, database, policy
     assert row().source == "admin_phone" and row().completed_at is None
     again = client.post(url, json={"uid": PHONE_UID})
     assert again.status_code == 409 and again.get_json()["used"]
-    # The phone token never occupies the kiosk reader.
+    # The phone token never occupies the station reader.
     assert app_module.nfc_service.capture is None
 
 
@@ -86,7 +86,7 @@ def test_admin_reader_accepts_non_ktm_and_stores_complete_profile(client, reg_ad
     assert tap(UID, EMONEY)["state"] == "session"
 
 
-def test_kiosk_registration_still_refuses_non_ktm(client, reg_admin, database, policy):
+def test_station_registration_still_refuses_non_ktm(client, reg_admin, database, policy):
     # An admin session does not relax the KTM check of /api/nfc/registration/start.
     token = client.post("/api/nfc/registration/start").get_json()["token"]
     app_module.nfc_reader.simulate_scan(UID, EMONEY)
@@ -100,7 +100,7 @@ def test_kiosk_registration_still_refuses_non_ktm(client, reg_admin, database, p
         client.post("/api/register", data=dict(FORM, phone_token=linked_phone(client, FORM["nim"]), nfc_token=token)).status_code
         == 200
     )
-    assert row().source == "kiosk" and row().completed_at is not None
+    assert row().source == "station" and row().completed_at is not None
 
 
 def test_pending_card_opens_with_any_chip_then_locks(client, reg_admin, database, policy, caplog):
@@ -166,7 +166,7 @@ def test_soft_delete_drops_the_profile(client, reg_admin, database, policy):
     assert row() is None
 
 
-def test_phone_capture_refuses_card_the_kiosk_cannot_read(
+def test_phone_capture_refuses_card_the_station_cannot_read(
     client, database, policy, caplog
 ):
     add_roster(FORM["nim"])
@@ -174,7 +174,7 @@ def test_phone_capture_refuses_card_the_kiosk_cannot_read(
     url = "/api/admin/nfc/phone-capture"
     type_b = ["android.nfc.tech.NfcB", "android.nfc.tech.IsoDep"]
     res = client.post(url, json={"uid": PHONE_UID, "technologies": type_b})
-    assert res.status_code == 400 and "kiosk" in res.get_json()["error"]
+    assert res.status_code == 400 and "station" in res.get_json()["error"]
     assert "IsoDep,NfcB" in caplog.text and UID not in caplog.text
     type_a = ["android.nfc.tech.IsoDep", "android.nfc.tech.NfcA"]
     res = client.post(url, json={"uid": PHONE_UID, "technologies": type_a})

@@ -8,7 +8,6 @@
 {% set crumbs = [("Admin", url_for('admin_menu')), ("Daftar mahasiswa", None)] %}
 {% endif %}
 {% set list_url = url_for('admin_api.students_page', tab='non') if non_student else url_for('admin_api.students_page') %}
-{% block title %}{% if non_student %}Daftar non-mahasiswa{% else %}Daftar mahasiswa{% endif %} — Orbit Admin{% endblock %}
 {% block page %}
 {% set face_icon %}<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>{% endset %}
 {% set phone_icon %}<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2"></rect><path d="M10 18.5h4"></path></svg>{% endset %}
@@ -51,8 +50,8 @@
                 <div class="field">
                     <label class="visually-hidden" for="nim">NIM</label>
                     <div class="keypad-anchor">
-                        {% if on_kiosk %}
-                        {# Kiosk touchscreen: a number pad opens only while the field is tapped. #}
+                        {% if on_station %}
+                        {# Station touchscreen: a number pad opens only while the field is tapped. #}
                         <input class="input input--nim" id="nim" name="nim" type="text" inputmode="none" maxlength="8" readonly
                             aria-describedby="nim-hint nim-match" aria-haspopup="true" aria-expanded="false">
                         <div class="keypad-pop" id="nim-pad" role="group" aria-label="Papan angka NIM" hidden>
@@ -105,9 +104,9 @@
                         <p id="nfc-status" role="status" aria-live="polite"></p>
                         <div class="form__actions">
                             <button type="button" class="btn btn--secondary" id="nfc-phone" hidden>Baca dengan HP ini</button>
-                            {% if on_kiosk %}<button type="button" class="btn btn--secondary" id="nfc-start">Baca kartu</button>{% endif %}
+                            {% if on_station %}<button type="button" class="btn btn--secondary" id="nfc-start">Baca kartu</button>{% endif %}
                         </div>
-                        {% if not on_kiosk %}<p class="field__hint" id="nfc-phone-hint">Kartu dibaca di layar station, atau dengan HP Android admin (aplikasi Orbit atau Chrome, NFC menyala).</p>{% endif %}
+                        {% if not on_station %}<p class="field__hint" id="nfc-phone-hint">Kartu dibaca di layar station, atau dengan HP Android admin (aplikasi Orbit atau Chrome, NFC menyala).</p>{% endif %}
                     </div>
                 </div>
             </section>
@@ -147,7 +146,7 @@
         remotePhoto: {{ 'true' if remote_photo else 'false' }},
         admin: true,
         nonStudent: {{ 'true' if non_student else 'false' }},
-        kiosk: {{ 'true' if on_kiosk else 'false' }},
+        station: {{ 'true' if on_station else 'false' }},
     };
 </script>
 {% if remote_photo %}<script src="{{ url_for('static', filename='js/device_camera.js') }}"></script>{% endif %}

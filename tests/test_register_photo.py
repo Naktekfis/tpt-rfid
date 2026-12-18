@@ -149,7 +149,7 @@ def test_portrait_box_stays_inside_the_frame():
     assert x == 0 and y == 0 and y + h <= 480 and x + w <= 640
 
 
-REMOTE = {"REMOTE_ADDR": "10.42.0.1"}  # through the tunnel, not the kiosk screen
+REMOTE = {"REMOTE_ADDR": "10.42.0.1"}  # through the tunnel, not the station screen
 
 
 def jpeg_bytes():

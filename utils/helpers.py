@@ -12,11 +12,11 @@ LOCAL_ADDRS = ("127.0.0.1", "::1")
 PROXY_HEADERS = ("X-Forwarded-For", "Tailscale-User-Login")
 
 
-def is_kiosk_request(request):
-    """True only for the kiosk's own browser: loopback with no proxy header.
+def is_station_request(request):
+    """True only for the station's own browser: loopback with no proxy header.
 
     A remote admin reaching gunicorn through `tailscale serve` also arrives
-    from loopback, but with a proxy header. Faking a header only turns the kiosk
+    from loopback, but with a proxy header. Faking a header only turns the station
     into "remote", so trusting its presence is safe.
     """
     return request.remote_addr in LOCAL_ADDRS and not any(

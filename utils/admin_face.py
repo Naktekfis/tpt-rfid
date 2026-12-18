@@ -1,7 +1,7 @@
 """
 Admin face login and enrolment.
 
-One attempt at a time reads the kiosk camera in a background thread: the admin
+One attempt at a time reads the station camera in a background thread: the admin
 just looks at the camera for a moment, no head movement. Every frame used
 must hold exactly one face, big enough and roughly facing the camera; a second
 face or the face leaving the camera for long ends the attempt. Each used frame
@@ -16,15 +16,15 @@ longer one ("cekrek") when the capture starts.
 
 A remote admin (phone or PC behind the Cloudflare tunnel) uses its own camera:
 the browser posts frames to the attempt (feed) instead of a thread reading the
-kiosk camera. Same checks and lockout, no buzzer, and it never cancels a kiosk
+station camera. Same checks and lockout, no buzzer, and it never cancels a station
 attempt. Those frames come from the client, so a virtual camera can replay a
-video: remote face login is weaker than at the kiosk and sits behind the
+video: remote face login is weaker than at the station and sits behind the
 tunnel's email OTP. Phone cameras move and get backlit, which the liveness
 model reads as a spoof, so a remote frame that is blurred, dark or lit from
-behind is skipped with a hint instead (not at the kiosk: its fixed camera
+behind is skipped with a hint instead (not at the station: its fixed camera
 passes with lower values, measured on the stored login photos). Remote frames
 are judged by their own liveness models (FACE_LIVENESS_MODELS_REMOTE) and
-need min_live passes. At the kiosk liveness is only logged: mn3 rejected half
+need min_live passes. At the station liveness is only logged: mn3 rejected half
 of the real logins there. With several faces only the largest one counts.
 
 Failures are logged with a face photo (AdminLoginEvent); repeated login
@@ -372,7 +372,7 @@ class FaceAuth:
         attempt.countdown = count
 
     def _buzz(self, attempt: Attempt, **pattern) -> None:
-        if self._beep is None or attempt.remote:  # the buzzer is at the kiosk
+        if self._beep is None or attempt.remote:  # the buzzer is at the station
             return
         try:
             self._beep(**pattern)
@@ -381,7 +381,7 @@ class FaceAuth:
 
     def _decide(self, attempt: Attempt) -> None:
         s = self.settings
-        # Kiosk: liveness is logged only. On this webcam mn3 rejected half the
+        # Station: liveness is logged only. On this webcam mn3 rejected half the
         # real logins and earlier passed print/screen at 0.99 (2026-12-04 log).
         live = sum(1 for _, ok in attempt.frames if ok)
         if attempt.remote and live < s.min_live:

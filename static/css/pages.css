@@ -1,5 +1,5 @@
 /*
- * Pages on app_base.html (everything except /kiosk), design D.
+ * Pages on app_base.html (everything except /station), design D.
  * Uses tokens.css + ui.css; same rules: square corners, hairlines, no
  * shadows, no pills, no card-in-card, tabular figures for numbers.
  *
@@ -890,7 +890,7 @@ input[type="date"].input {
 
 /* ---------- Admin shell: header, site nav, footer ---------- */
 
-/* Dark ink band, same tokens as the kiosk's dark side (kiosk.css .side, .brandbar, .eyebrow). */
+/* Dark ink band, same tokens as the station's dark side (station.css .side, .brandbar, .eyebrow). */
 .topbar--admin { flex-wrap: nowrap; padding-block: var(--sp-4); background: var(--c-dark); color: var(--c-on-dark); border-bottom: 0; }
 .topbar--admin .topbar__brand, .topbar--admin .topbar__brand:hover { color: var(--c-on-dark); font-weight: 600; font-size: var(--fs-base); }
 .brandbar__brand { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; font-weight: 600; }
@@ -913,8 +913,8 @@ input[type="date"].input {
 }
 
 /* Header (2026-11-29): lockup A, text dropdowns centred, boxed Kembali + red Keluar top-right. */
-.topbar--kiosk { position: relative; gap: var(--sp-5); padding-block: var(--sp-3); }
-.topbar--kiosk .topbar__brand { flex: none; }
+.topbar--station { position: relative; gap: var(--sp-5); padding-block: var(--sp-3); }
+.topbar--station .topbar__brand { flex: none; }
 .kback {
   display: inline-flex; align-items: center; gap: var(--sp-2); flex: none;
   min-height: 48px; padding: 0 var(--sp-4) 0 var(--sp-3);
@@ -947,7 +947,7 @@ input[type="date"].input {
 .knav__panel a { display: flex; align-items: center; min-height: 56px; padding: 0 var(--sp-5); color: var(--c-ink); font-size: var(--fs-lg); font-weight: 600; white-space: nowrap; }
 .knav__panel a:hover { background: var(--c-fill); text-decoration: none; }
 .knav__panel a[aria-current="page"] { color: var(--c-brand); box-shadow: inset 4px 0 0 var(--c-brand); }
-.topbar--kiosk .topbar__exit { min-height: 48px; padding: 0 var(--sp-5); }
+.topbar--station .topbar__exit { min-height: 48px; padding: 0 var(--sp-5); }
 .knav__scrim { position: fixed; inset: 0; z-index: 20; }
 .knav__scrim[hidden] { display: none; }
 
@@ -962,7 +962,7 @@ input[type="date"].input {
 
 /* ---------- Dashboard (/admin) ---------- */
 
-/* Echoes the kiosk's dark side: dark panel, campus photo with the kiosk's crop, kicker, display heading, lead. */
+/* Echoes the station's dark side: dark panel, campus photo with the station's crop, kicker, display heading, lead. */
 .dash-hero {
   position: relative;
   display: flex;
@@ -1033,12 +1033,12 @@ input[type="date"].input {
 
 @media (max-width: 1100px) {
   /* Tablet: no room to centre the menus between brand and buttons, so they get their own row. */
-  .topbar--kiosk { flex-wrap: wrap; row-gap: 0; }
-  .topbar--kiosk .knav { position: static; transform: none; order: 10; flex-basis: 100%; justify-content: center; }
+  .topbar--station { flex-wrap: wrap; row-gap: 0; }
+  .topbar--station .knav { position: static; transform: none; order: 10; flex-basis: 100%; justify-content: center; }
 }
 @media (max-width: 760px) {
-  .topbar--kiosk .topbar__clock { display: none; }
-  .topbar--kiosk .kback { margin-left: auto; }
+  .topbar--station .topbar__clock { display: none; }
+  .topbar--station .kback { margin-left: auto; }
   .topbar--admin { padding-inline: var(--sp-5); }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -1051,7 +1051,7 @@ input[type="date"].input {
     height: calc(52px + env(safe-area-inset-top, 0px));
     padding: env(safe-area-inset-top, 0px) max(var(--sp-4), env(safe-area-inset-right, 0px)) 0 max(var(--sp-4), env(safe-area-inset-left, 0px));
   }
-  .topbar--kiosk { display: none; }
+  .topbar--station { display: none; }
   .ptop { display: grid; }
 
   .site-nav {
@@ -1278,7 +1278,7 @@ input[type="date"].input {
 .seg span { display: flex; align-items: center; justify-content: center; min-height: 48px; border: 1px solid var(--c-text-subtle); background: var(--c-surface); color: var(--c-ink); font-weight: 600; cursor: pointer; }
 .seg input:checked + span { position: relative; background: var(--c-ink); border-color: var(--c-ink); color: #fff; }
 .seg input:focus-visible + span { box-shadow: var(--focus-ring); }
-.on-kiosk .seg span { min-height: 55px; }
+.on-station .seg span { min-height: 55px; }
 .opt { font-weight: 400; color: var(--c-text-muted); }
 .nm-tag { display: inline-block; margin-right: 8px; padding: 1px 8px; border: 1px solid var(--c-hairline); font-size: 12px; font-weight: 600; color: var(--c-ink); }
 @media (max-width: 1100px) { .nm-steps { column-gap: var(--sp-8); } .nm-step + .nm-step::before { left: calc(var(--sp-8) / -2); } }
@@ -1328,7 +1328,7 @@ input[type="date"].input {
   @keyframes tq-pop { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
 }
 
-/* NIM: on the kiosk a number pad opens under the field while it is tapped. */
+/* NIM: on the station a number pad opens under the field while it is tapped. */
 .input--nim { max-width: 26rem; font-size: var(--fs-xl); letter-spacing: 0.12em; font-variant-numeric: tabular-nums; }
 .input.is-typing { border-color: var(--c-brand); box-shadow: var(--focus-ring); }
 .keypad-anchor { position: relative; }
@@ -1384,24 +1384,24 @@ input[type="date"].input {
 .pback span { font-size: 1.75rem; line-height: 1; margin-top: -3px; }
 .pback:hover { text-decoration: none; }
 
-/* Kiosk touchscreen: controls 25% bigger (44px -> 55px). The header and the number pads keep their size. */
-.on-kiosk .btn, .on-kiosk .btn--sm, .on-kiosk .input, .on-kiosk .input--sm { min-height: 55px; height: 3.4375rem; }
-.on-kiosk .btn { padding: 0 var(--sp-6); font-size: 1.125rem; }
-.on-kiosk .btn--sm { padding: 0 var(--sp-4); }
-.on-kiosk .btn--lg { height: 4.375rem; font-size: var(--fs-lg); }
-.on-kiosk .linkbtn, .on-kiosk .rowmenu__item { min-height: 55px; }
-.on-kiosk .check input { width: 1.5625rem; height: 1.5625rem; }
-.on-kiosk .topbar .btn { min-height: 48px; height: 2.75rem; padding: 0 var(--sp-5); font-size: var(--fs-base); }
-.on-kiosk .keypad .btn { padding: 0; font-size: var(--fs-2xl); }
-.on-kiosk .keypad .btn--fn { font-size: var(--fs-xl); }
-.on-kiosk .keypad .btn--ok { font-size: var(--fs-lg); }
+/* Station touchscreen: controls 25% bigger (44px -> 55px). The header and the number pads keep their size. */
+.on-station .btn, .on-station .btn--sm, .on-station .input, .on-station .input--sm { min-height: 55px; height: 3.4375rem; }
+.on-station .btn { padding: 0 var(--sp-6); font-size: 1.125rem; }
+.on-station .btn--sm { padding: 0 var(--sp-4); }
+.on-station .btn--lg { height: 4.375rem; font-size: var(--fs-lg); }
+.on-station .linkbtn, .on-station .rowmenu__item { min-height: 55px; }
+.on-station .check input { width: 1.5625rem; height: 1.5625rem; }
+.on-station .topbar .btn { min-height: 48px; height: 2.75rem; padding: 0 var(--sp-5); font-size: var(--fs-base); }
+.on-station .keypad .btn { padding: 0; font-size: var(--fs-2xl); }
+.on-station .keypad .btn--fn { font-size: var(--fs-xl); }
+.on-station .keypad .btn--ok { font-size: var(--fs-lg); }
 
-/* Kiosk face login (canvas KioskLogin, mode face): camera fills the dark hero, the panel keeps only the instructions. */
+/* Station face login (canvas StationLogin, mode face): camera fills the dark hero, the panel keeps only the instructions. */
 .login__cam { display: none; }
-.login--kiosk.is-face .login__cam { display: flex; flex: 1; min-height: 0; margin: 0 var(--sp-8) var(--sp-8); }
-.login--kiosk.is-face .login__photo, .login--kiosk.is-face .login__line, .login--kiosk.is-face .login__credit,
-.login--kiosk.is-face .login__head p, .login--kiosk.is-face .login-form { display: none; }
-.login--kiosk .face-login__instruction { font-size: var(--fs-3xl); }
+.login--station.is-face .login__cam { display: flex; flex: 1; min-height: 0; margin: 0 var(--sp-8) var(--sp-8); }
+.login--station.is-face .login__photo, .login--station.is-face .login__line, .login--station.is-face .login__credit,
+.login--station.is-face .login__head p, .login--station.is-face .login-form { display: none; }
+.login--station .face-login__instruction { font-size: var(--fs-3xl); }
 /* Number pads: instant pressed state on touch, no double-tap zoom wait. */
 .keypad .btn { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .keypad .btn--secondary:active { background: var(--c-fill); }
@@ -1418,7 +1418,7 @@ input[type="date"].input {
 .atabs > a:first-child { margin-left: 0; }
 .atabs > a:hover { background: var(--c-fill); text-decoration: none; color: var(--c-ink); }
 .atabs > a[aria-selected="true"] { background: var(--c-ink); border-color: var(--c-ink); color: #ffffff; }
-.on-kiosk .atabs > a { min-height: 55px; }
+.on-station .atabs > a { min-height: 55px; }
 .stat__delta { font-size: var(--fs-sm); color: var(--c-text-muted); }
 .stat__delta--up { color: var(--c-brand); font-weight: 600; }
 .stat__delta--warn { color: var(--c-warn); font-weight: 600; }
@@ -1552,21 +1552,21 @@ input[type="date"].input {
 .login-form .btn--primary { width: 100%; min-height: 3.25rem; }
 .login__brand { display: none; }
 
-/* Station (on_kiosk): same panel as PC, centred; face only. PIN pad only after 3 failed face tries. */
-.login--kiosk .login__panel { max-width: 26rem; margin: auto; padding: var(--sp-8); }
-.login--kiosk .pback { margin: 0 0 var(--sp-3); }
-.login--kiosk .login__head { margin-bottom: var(--sp-6); }
+/* Station (on_station): same panel as PC, centred; face only. PIN pad only after 3 failed face tries. */
+.login--station .login__panel { max-width: 26rem; margin: auto; padding: var(--sp-8); }
+.login--station .pback { margin: 0 0 var(--sp-3); }
+.login--station .login__head { margin-bottom: var(--sp-6); }
 .face-btn { width: 100%; min-height: 3.5rem; gap: var(--sp-3); justify-content: center; }
 .face-btn svg { flex: none; width: 1.5rem; height: 1.5rem; fill: none; stroke: var(--c-accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.login--kiosk .form-error { min-height: 1.4em; margin: var(--sp-3) 0 0; color: var(--c-danger); font-weight: 600; }
+.login--station .form-error { min-height: 1.4em; margin: var(--sp-3) 0 0; color: var(--c-danger); font-weight: 600; }
 .face-fail { margin: calc(-1 * var(--sp-3)) 0 var(--sp-5); padding: var(--sp-3) var(--sp-4); background: rgb(238 178 58 / 0.2); border-left: 4px solid var(--c-accent); color: var(--c-ink); }
 .face-fail strong { display: block; font-weight: 700; }
-.login--kiosk.is-typing .login__head { margin-bottom: var(--sp-5); }
-.login--kiosk .pin__cell { height: 4rem; }
-.login--kiosk .keypad-pop { position: static; width: 100%; margin-top: var(--sp-3); padding: 0; border: 0; }
-.login--kiosk .keypad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
-.login--kiosk .keypad .btn { min-height: 4rem; height: 4rem; justify-content: center; }
-.login--kiosk .keypad .btn--fn { font-size: var(--fs-lg); }
+.login--station.is-typing .login__head { margin-bottom: var(--sp-5); }
+.login--station .pin__cell { height: 4rem; }
+.login--station .keypad-pop { position: static; width: 100%; margin-top: var(--sp-3); padding: 0; border: 0; }
+.login--station .keypad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
+.login--station .keypad .btn { min-height: 4rem; height: 4rem; justify-content: center; }
+.login--station .keypad .btn--fn { font-size: var(--fs-lg); }
 
 /* Admin page foot: the credit draws its own rule, so no border; clear of the phone tab bar. */
 .page__credit { margin: var(--sp-12) 0 var(--sp-8); padding-top: 0; border-top: 0; }

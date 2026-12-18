@@ -1,6 +1,6 @@
 /*
  * This browser's own camera (phone/PC through the tunnel): a <video> placed
- * next to the (hidden) kiosk stream image, and one JPEG grab at a time.
+ * next to the (hidden) station stream image, and one JPEG grab at a time.
  * Shared by face_attempt.js (remote face login) and register.js (remote
  * admin registration photo).
  */

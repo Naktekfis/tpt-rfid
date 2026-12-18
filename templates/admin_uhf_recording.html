@@ -1,9 +1,8 @@
 {% extends "app_base.html" %}
 {% set crumbs = [("Admin", url_for('admin_menu')), ("Perekaman UHF", None)] %}
-{% block title %}Perekaman UHF — Orbit Admin{% endblock %}
 {% block page %}
 <div class="bar bar--warn rec-experiment" id="experiment-bar" role="status" hidden>
-    <span><strong>Mode eksperimen aktif.</strong> Alarm dan deteksi alat diambil/kembali dimatikan; kiosk menolak sesi pinjam. Mati otomatis dalam <span class="num" id="experiment-left">--</span>.</span>
+    <span><strong>Mode eksperimen aktif.</strong> Alarm dan deteksi alat diambil/kembali dimatikan; station menolak sesi pinjam. Mati otomatis dalam <span class="num" id="experiment-left">--</span>.</span>
     <button type="button" class="btn btn--secondary btn--sm" id="experiment-off">Keluar mode eksperimen</button>
 </div>
 <div class="page-head">
@@ -127,7 +126,7 @@
 <dialog class="dialog" id="experiment-dialog" aria-labelledby="experiment-title">
     <form method="dialog" id="experiment-form" class="form">
         <h2 id="experiment-title">Masuk mode eksperimen?</h2>
-        <p>Alarm dan deteksi alat diambil/kembali dimatikan, kiosk menolak sesi pinjam. Setelah selesai, status alat dibaca ulang seperti saat aplikasi mulai.</p>
+        <p>Alarm dan deteksi alat diambil/kembali dimatikan, station menolak sesi pinjam. Setelah selesai, status alat dibaca ulang seperti saat aplikasi mulai.</p>
         <div class="field"><label class="field__label" for="experiment-pin">PIN admin</label><input class="input input--pin" id="experiment-pin" type="password" inputmode="numeric" autocomplete="off" required></div>
         <div class="field"><label class="field__label" for="experiment-minutes">Mati otomatis setelah (menit)</label><input class="input input--sm rec-num" id="experiment-minutes" type="number" min="1" max="720" value="120" required></div>
         <p class="form-error" id="experiment-error" role="alert"></p>

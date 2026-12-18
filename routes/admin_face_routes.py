@@ -1,7 +1,7 @@
 """Admin face login, face enrolment and the admin login log (utils/admin_face.py).
 
-On the kiosk itself (loopback without a proxy header,
-utils.helpers.is_kiosk_request) an attempt reads the Jetson's camera. A remote
+On the station itself (loopback without a proxy header,
+utils.helpers.is_station_request) an attempt reads the Jetson's camera. A remote
 browser (through the Cloudflare tunnel) never starts that camera: its attempt
 is fed JPEG frames from the browser's own camera via /api/admin/face/frame.
 The browser that started an attempt is the only one that can feed it, and it
@@ -22,13 +22,13 @@ from utils.admin_face import (
     delete_admin_face,
     list_admin_faces,
 )
-from utils.helpers import is_kiosk_request, utc_to_wib
+from utils.helpers import is_station_request, utc_to_wib
 from utils.models import AdminLoginEvent
 
 
 def _is_local() -> bool:
     # An `ssh -L` tunnel adds no header and would still look local: use tailscale serve.
-    return is_kiosk_request(request)
+    return is_station_request(request)
 
 
 MAX_FRAME_BYTES = 1_000_000  # a 640x480 JPEG is ~50 kB
@@ -128,7 +128,7 @@ def create_admin_face_blueprint(
     def reply(attempt):
         name = face_auth.consume(attempt.id)
         if name:
-            # The kiosk browser is shared and never closes: a face login ends
+            # The station browser is shared and never closes: a face login ends
             # after FACE_SESSION_MINUTES (enforced in app.py), not 8 hours.
             session["admin_logged_in"] = True
             session["admin_name"] = name

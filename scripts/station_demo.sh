@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Development-only walk through the /kiosk states with the mock reader.
+# Development-only walk through the /station states with the mock reader.
 #
 # Needs a dev server with the debug routes (FLASK_ENV=development,
 # RFID_READER_ENABLED=false) and the seed data from seed_database.py.
-# Open http://localhost:5000/kiosk in a browser, then run:
+# Open http://localhost:5000/station in a browser, then run:
 #
-#   scripts/kiosk_demo.sh            # full walk: present -> session -> borrow -> end -> alarm
-#   scripts/kiosk_demo.sh present    # all seeded tags in the field
-#   scripts/kiosk_demo.sh session 1  # start a session for student 1
-#   scripts/kiosk_demo.sh borrow     # drop Bor Listrik #1 from the field
-#   scripts/kiosk_demo.sh end        # POST /api/kiosk/end (with CSRF token)
-#   scripts/kiosk_demo.sh alarm      # drop Multimeter Digital #1 while idle
+#   scripts/station_demo.sh            # full walk: present -> session -> borrow -> end -> alarm
+#   scripts/station_demo.sh present    # all seeded tags in the field
+#   scripts/station_demo.sh session 1  # start a session for student 1
+#   scripts/station_demo.sh borrow     # drop Bor Listrik #1 from the field
+#   scripts/station_demo.sh end        # POST /api/station/end (with CSRF token)
+#   scripts/station_demo.sh alarm      # drop Multimeter Digital #1 while idle
 #
 # BASE overrides the server URL (default http://localhost:5000).
 set -euo pipefail
@@ -45,12 +45,12 @@ get() { curl -fsS "$BASE$1"; echo; }
 
 present() { get "/debug/presence?epcs=$(all_epcs "${1:-}")" >/dev/null; echo "field: all tags${1:+ except $1}"; }
 
-session() { get "/debug/kiosk/identify?student_id=${1:-1}"; }
+session() { get "/debug/station/identify?student_id=${1:-1}"; }
 
 end_session() {
     local token
-    token="$(curl -fsS -c "$JAR" "$BASE/kiosk" | sed -n 's/.*name="csrf-token" content="\([^"]*\)".*/\1/p')"
-    curl -sS -b "$JAR" -X POST -H "X-CSRFToken: $token" "$BASE/api/kiosk/end"; echo
+    token="$(curl -fsS -c "$JAR" "$BASE/station" | sed -n 's/.*name="csrf-token" content="\([^"]*\)".*/\1/p')"
+    curl -sS -b "$JAR" -X POST -H "X-CSRFToken: $token" "$BASE/api/station/end"; echo
 }
 
 pause() { echo "... $1"; sleep "$2"; }
@@ -72,7 +72,7 @@ case "${1:-walk}" in
         pause "summary, then idle" 10
         present "$BOR1 $MULTI1"
         echo "Multimeter Digital #1 leaves while idle -> alarm in ~5 s (30 s grace)."
-        echo "Put it back: scripts/kiosk_demo.sh present $BOR1"
+        echo "Put it back: scripts/station_demo.sh present $BOR1"
         ;;
     *) sed -n '2,15p' "$0"; exit 1 ;;
 esac

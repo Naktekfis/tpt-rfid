@@ -22,7 +22,7 @@ All resources disappear when the process exits; no cleanup of existing
 files or tables is performed.
 
 The real frame splitter, `VX6336Reader.poll_once`, `ToolPresenceService`, database
-handler, kiosk state, and GET `/api/kiosk/state` are exercised. Serial timing uses
+handler, station state, and GET `/api/station/state` are exercised. Serial timing uses
 a virtual clock. Presence CPU/database processing and HTTP test-client timings
 use the host's real `perf_counter`. Do not add those clocks together or interpret
 virtual dispatch time as an end-to-end physical measurement. The Flask test
@@ -50,9 +50,9 @@ reader-info (historical FF gives 26 s). Startup now withholds inventory when
 reader-info remains unavailable. See [timeout recovery](timeout-recovery.md).
 
 `presence_monitor_host_wall` measures pure presence logic;
-`presence_service_host_wall` includes synchronous database/kiosk handling.
+`presence_service_host_wall` includes synchronous database/station handling.
 `presence_hit_service_host_wall` isolates rounds with the synthetic target so
-empty fast rounds do not hide the arrival cost. `kiosk_get_host_wall` includes
+empty fast rounds do not hide the arrival cost. `station_get_host_wall` includes
 20 actual GET requests, including the first cold request. Repeated sightings,
 departure/return and multi-tool semantics also remain covered by existing reader
 and presence tests.
@@ -74,10 +74,10 @@ measure placement-to-first-acquisition for a particular physical tag. The
 authenticated diagnostics route already exposes these reader summaries without
 adding another serial owner. Authentication is unchanged.
 
-For browser timing, use the kiosk URL with `?uhf_timing=1`, then inspect
-`window.kioskTiming()` in the browser console. This returns bounded local-only
+For browser timing, use the station URL with `?uhf_timing=1`, then inspect
+`window.stationTiming()` in the browser console. This returns bounded local-only
 aggregates for schedule wait, request including JSON decode, synchronous DOM
-work, and next animation-frame wait. It retains no kiosk response or identifiers
+work, and next animation-frame wait. It retains no station response or identifiers
 and uploads nothing. `next_frame_ms` is a frame boundary proxy, not proof of
 completed paint; background tabs can throttle it. Failed requests are counted;
 a request that never resolves is still a limitation of the existing fetch path.
@@ -110,7 +110,7 @@ phases, a snapshot at request start, 20 ms request time and 5 ms DOM work:
 
 The scheduling maximum improves by 750 ms at 250 ms polling, with higher query
 load. Validate on the target before choosing a new interval, and update
-`kiosk_poll_seconds` in diagnostics if it changes. Polling cannot recover RF
+`station_poll_seconds` in diagnostics if it changes. Polling cannot recover RF
 sightings that never occurred. The benchmark model values are explicit inputs,
 not measured browser/network timing.
 
@@ -136,7 +136,7 @@ Other candidates, conditional on measurement:
 - A large `epc_to_terminal` suggests exploring early positive sightings while
   retaining complete-round-only departure handling. Current implementation
   deliberately preserves the existing partial-round semantics.
-- Large `listeners` with short inventory rounds suggests database/kiosk commit
+- Large `listeners` with short inventory rounds suggests database/station commit
   work reducing polling cadence. Large gaps before the first EPC suggest
   acquisition instead. Do not lower `missing_after` to speed arrival: it only
   controls departure and can cause false alarms with weak RF reception.
@@ -180,7 +180,7 @@ p50/p95, misses, complete-round rate, read rate and longest gap including initia
 and trailing no-read periods. Preserve settings and record aggregate counts only.
 
 To connect acquisition to visible display, a separately authorized application
-instrumentation run must correlate those events with kiosk responses and
+instrumentation run must correlate those events with station responses and
 foreground browser timing, or use a synchronized external video/placement
 marker. Clock differences between browser and server must be accounted for.
 The offline tools establish measurement separation and a query improvement;

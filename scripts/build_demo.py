@@ -3,7 +3,7 @@
 
 Runs the real app with mocks and an in-memory database seeded with the
 sample data from seed_database.py, renders every page, records the JSON the
-pages fetch plus a walk through the kiosk states, and writes it all as static
+pages fetch plus a walk through the station states, and writes it all as static
 files. demo/demo.js replaces fetch() in the browser with those recordings.
 
     .venv/bin/python scripts/build_demo.py
@@ -45,7 +45,7 @@ from utils import Tool, db  # noqa: E402
 from utils.models import RosterStudent, Transaction  # noqa: E402
 
 PAGES = [
-    "/kiosk",
+    "/station",
     "/monitor",
     "/admin",
     "/admin/monitor",
@@ -109,7 +109,7 @@ def main() -> None:
     flask_app.config["WTF_CSRF_ENABLED"] = False
     app_module.limiter.enabled = False
     app_module.presence_service.stop()  # the mock reader's empty field must not mark tools missing
-    database, kiosk = app_module.database, app_module.kiosk
+    database, station = app_module.database, app_module.station
     client = flask_app.test_client()
 
     DIST.mkdir(parents=True, exist_ok=True)
@@ -128,10 +128,10 @@ def main() -> None:
             database.get_student_by_nim(s["nim"]) for s in seed_database.STUDENTS
         )
 
-        # Card states on the Mahasiswa page: learnt at the kiosk, and an admin
-        # phone registration not yet tapped at the kiosk (Budi has no card).
+        # Card states on the Mahasiswa page: learnt at the station, and an admin
+        # phone registration not yet tapped at the station (Budi has no card).
         database.bind_student_nfc(ahmad["student_id"], "04A1B2C3")
-        database.save_nfc_profile("04A1B2C3", ("0004", 0x28, "0D78"), "kiosk")
+        database.save_nfc_profile("04A1B2C3", ("0004", 0x28, "0D78"), "station")
         database.bind_student_nfc(siti["student_id"], "04C0FFEE")
         database.save_nfc_profile("04C0FFEE", None, "admin_phone")
 
@@ -158,33 +158,33 @@ def main() -> None:
         )
         set_presence("Solder Station #2", "missing")
 
-        # Walk through the kiosk states the demo panel switches between.
+        # Walk through the station states the demo panel switches between.
         states = {}
 
         def snap(name: str) -> None:
-            states[name] = get_json(client, "/api/kiosk/state")
+            states[name] = get_json(client, "/api/station/state")
 
         snap("idle")
-        kiosk.reject_card()
+        station.reject_card()
         snap("unknown_card")
-        kiosk._to_idle()
-        kiosk.qr_open()
+        station._to_idle()
+        station.qr_open()
         snap("qr_login")
         station_qr = get_json(client, "/api/station/qr")
-        kiosk.qr_notice("qr_expired")
+        station.qr_notice("qr_expired")
         snap("qr_expired")
-        kiosk.qr_notice("phone_unlinked")
+        station.qr_notice("phone_unlinked")
         snap("phone_unlinked")
-        kiosk._to_idle()
-        kiosk.start_session(ahmad)
+        station._to_idle()
+        station.start_session(ahmad)
         snap("session")
         bor = tool("Bor Listrik #1")
-        kiosk.on_tool_left({"id": bor.id, "status": "available"})
+        station.on_tool_left({"id": bor.id, "status": "available"})
         set_presence("Bor Listrik #1", "missing")
         snap("borrowed")
-        kiosk.end()
+        station.end()
         snap("summary")
-        kiosk._to_idle()
+        station._to_idle()
         snap("after")
         database.create_alarm(tool("Multimeter Digital #1").id)
         set_presence("Multimeter Digital #1", "missing")
@@ -215,13 +215,13 @@ def main() -> None:
     )
     (DIST / "demo").mkdir()
     shutil.copy(ROOT / "demo" / "demo.js", DIST / "demo" / "demo.js")
-    data = json.dumps({"api": apis, "kiosk": states}, ensure_ascii=False)
+    data = json.dumps({"api": apis, "station": states}, ensure_ascii=False)
     (DIST / "demo" / "data.js").write_text(
         f"window.DEMO_DATA = {data};\n", encoding="utf-8"
     )
     shutil.copy(ROOT / "demo" / "vercel.json", DIST / "vercel.json")
     print(
-        f"Demo built: {DIST} ({len(PAGES) + 1} pages, {len(apis)} APIs, {len(states)} kiosk states)"
+        f"Demo built: {DIST} ({len(PAGES) + 1} pages, {len(apis)} APIs, {len(states)} station states)"
     )
 
 

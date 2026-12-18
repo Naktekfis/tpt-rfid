@@ -1,4 +1,4 @@
-"""NFC kiosk sessions tied to UHF tool-presence events.
+"""NFC station sessions tied to UHF tool-presence events.
 
 A KTM tap or a phone passkey (station QR) opens a borrowing session; returns
 need no session (a rack read closes the loan). Timeouts are evaluated
@@ -25,7 +25,7 @@ QR_NOTICE_SECONDS = 4.0  # qr_expired / phone_unlinked, then the QR again
 QR_STATES = ("qr_login", "qr_expired", "phone_unlinked")
 
 
-class Kiosk:
+class Station:
     def __init__(
         self,
         app,
@@ -101,7 +101,7 @@ class Kiosk:
             with self.app.app_context():
                 student = self.database.get_student_by_nfc(uid)
             if student is None:
-                logger.info("Kiosk: unregistered card ...%s", uid[-4:])
+                logger.info("Station: unregistered card ...%s", uid[-4:])
                 return self._unknown_card_locked()
             self._start_session_locked(student)
             return "session"
@@ -195,8 +195,8 @@ class Kiosk:
                     self._borrowed.append(_entry(txn, late=True))
                     self._tool_events += 1  # attributed: "Bukan saya" no longer allowed
         except Exception:  # keep the session usable
-            logger.exception("Kiosk: session start bookkeeping failed")
-        logger.info("Kiosk: session started for student %s", sid)
+            logger.exception("Station: session start bookkeeping failed")
+        logger.info("Station: session started for student %s", sid)
 
     def _extend_locked(self, now: float) -> None:
         self._expires = min(self._expires + self.extend_seconds, now + self.max_seconds)
@@ -206,7 +206,7 @@ class Kiosk:
             return
         self._state = "summary"
         self._until = self._clock() + SUMMARY_SECONDS
-        logger.info("Kiosk: session ended")
+        logger.info("Station: session ended")
 
     def end(self) -> bool:
         with self._lock:
@@ -241,7 +241,7 @@ class Kiosk:
                     )
             except ValueError as exc:
                 # In a session every tool that leaves is a borrow: never alarm.
-                logger.warning("Kiosk: borrow refused: %s", exc)
+                logger.warning("Station: borrow refused: %s", exc)
                 return True
             self._borrowed.append(_entry(txn))
             self._tool_events += 1

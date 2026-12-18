@@ -48,7 +48,7 @@ def test_registers_with_nm_id_and_profile(client, database, policy):
     assert listed["NM0001"]["phone_linked"]
     # Any chip an admin registered opens the station (no KTM check).
     app_module.nfc_reader.simulate_scan("04C0FFEE", EMONEY)
-    assert app_module.kiosk.state_dict()["state"] == "session"
+    assert app_module.station.state_dict()["state"] == "session"
 
 
 @pytest.mark.parametrize(

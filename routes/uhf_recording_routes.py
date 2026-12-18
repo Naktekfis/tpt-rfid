@@ -23,7 +23,7 @@ def _text(data: dict, key: str):
 def create_uhf_recording_blueprint(
     recorder,
     experiment,
-    kiosk,
+    station,
     database,
     verify_pin,
     admin_required,
@@ -154,9 +154,9 @@ def create_uhf_recording_blueprint(
         minutes = data.get("minutes", DEFAULT_MINUTES)
         if isinstance(minutes, bool) or not isinstance(minutes, (int, float)):
             return bad("Durasi tidak valid")
-        if kiosk.in_session():
+        if station.in_session():
             return bad(
-                "Sesi peminjaman sedang berjalan di kiosk. Tunggu sampai selesai.", 409
+                "Sesi peminjaman sedang berjalan di station. Tunggu sampai selesai.", 409
             )
         try:
             experiment.activate(minutes)

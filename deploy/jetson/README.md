@@ -8,13 +8,13 @@ Files for running tpt-rfid on the Jetson Nano 4GB (JetPack 4.6.x, Ubuntu 18.04).
 | `99-tpt-rfid-reader.rules` | `/etc/udev/rules.d/` | Readers → `/dev/rfid-reader-1` (also `/dev/rfid-reader`) and `/dev/rfid-reader-2` by USB port, group `dialout` |
 | `tpt-rfid.service` | `/etc/systemd/system/` | gunicorn, 1 worker, 4 threads, binds `127.0.0.1:5000` |
 | `tpt-rfid-backup.{service,timer}` | `/etc/systemd/system/` | Daily 03:00 SQLite backup via `backup_db.py`, keeps 14 |
-| `kiosk.sh` + `tpt-rfid-kiosk.desktop` | `~/.config/autostart/` | Waits for the app, then opens Chromium (or Firefox) in kiosk mode |
+| `station.sh` + `tpt-rfid-station.desktop` | `~/.config/autostart/` | Waits for the app, then opens Chromium (or Firefox) in kiosk mode |
 
 ## Steps
 1. Run the device checks in `TARGET_PLATFORM.md` and record their output there.
 2. `git clone` the repo onto the device, then `cd tpt-rfid && DRY_RUN=1 deploy/jetson/install.sh` and read what it would do.
 3. `deploy/jetson/install.sh`, then log out and back in (or reboot).
-4. `curl -s 127.0.0.1:5000/api/devices/status` should show the reader connected and the camera open. The kiosk browser opens `/kiosk`; register a student card via `/daftar` (set `NFC_READER_ENABLED=true` for PN532 I²C), register tools via Admin › Input Alat.
+4. `curl -s 127.0.0.1:5000/api/devices/status` should show the reader connected and the camera open. The station browser opens `/station`; register a student card via `/daftar` (set `NFC_READER_ENABLED=true` for PN532 I²C), register tools via Admin › Input Alat.
 
 ## Not verified yet (check on the device)
 - `python3.8` / `python3.8-venv` are installable from the 18.04 apt repos, and every pin in `requirements.txt` installs on aarch64 + 3.8.
@@ -35,6 +35,6 @@ ITB blocks Tailscale, ZeroTier and ngrok; Cloudflare Tunnel passes (ports 443 an
 - Jetson: `/usr/local/bin/cloudflared` 2026.10.7, systemd service `cloudflared` from `sudo cloudflared service install <token>` (token from Cloudflare: Networking > Tunnels > tpt-jetson). Gunicorn stays on `127.0.0.1:5000`.
 - Route: tunnel `tpt-jetson`, published application `admin` -> `http://localhost:5000`.
 - Access: Zero Trust application on `admin.labfabrikasi-itb.my.id`, Allow policy `admin-lab` on listed emails, One-time PIN login. Create or change Access before any new route, or the route is public.
-- The app treats a loopback request with `X-Forwarded-For` (cloudflared adds it) as remote: face login stays kiosk-only, logout goes to `/admin/login` (`utils/helpers.is_kiosk_request`).
+- The app treats a loopback request with `X-Forwarded-For` (cloudflared adds it) as remote: face login stays station-only, logout goes to `/admin/login` (`utils/helpers.is_station_request`).
 - SSH (deploys without the cable): route `ssh.labfabrikasi-itb.my.id` -> `ssh://localhost:22` behind its own Access app (policy `admin-lab`). Laptop `~/.ssh/config` host `tpt-jetson` with `ProxyCommand cloudflared access ssh --hostname %h`; `scripts/deploy_jetson.sh` and `jetson_switch.sh` default to it (`JETSON_HOST=tpt@10.42.0.14` for the cable). First use: `cloudflared access login https://ssh.labfabrikasi-itb.my.id`.
 - Off: `sudo systemctl stop cloudflared` (disable to keep it off after reboot). The Jetson's internet currently comes through the dev laptop (`10.42.0.1`).

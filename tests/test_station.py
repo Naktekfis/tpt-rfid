@@ -5,7 +5,7 @@ import pytest
 import app as app_module
 from tests.conftest import TEST_PIN
 from utils import AlarmEvent, Tool, Transaction, db
-from utils.kiosk import Kiosk
+from utils.station import Station
 from utils.presence import PresenceMonitor
 from utils.tool_presence import ToolPresenceService
 
@@ -54,12 +54,12 @@ def clock():
 
 
 @pytest.fixture()
-def kiosk(app, database, clock):
-    return Kiosk(app, database, clock=clock)
+def station(app, database, clock):
+    return Station(app, database, clock=clock)
 
 
 @pytest.fixture()
-def env(app, database, kiosk, clock):
+def env(app, database, station, clock):
     reader = FakeReader()
     service = ToolPresenceService(
         app,
@@ -68,7 +68,7 @@ def env(app, database, kiosk, clock):
         PresenceMonitor(5.0, clock=clock),
         True,
         clock=clock,
-        kiosk=kiosk,
+        station=station,
     )
     return service, reader
 
@@ -83,9 +83,9 @@ def bob(database):
     return make_student(database, 2)
 
 
-def start_session(kiosk, clock, who):
-    assert kiosk.on_card(who["rfid_uid"]) == "session"
-    assert kiosk.state_dict()["state"] == "session"
+def start_session(station, clock, who):
+    assert station.on_card(who["rfid_uid"]) == "session"
+    assert station.state_dict()["state"] == "session"
 
 
 def leave_and_return_setup(service, clock, uid, status="available"):
@@ -109,57 +109,57 @@ def tool_back(service, clock, uid):
 # ---- NFC identity ----
 
 
-def test_registered_card_starts_session(kiosk, alice):
-    assert kiosk.state_dict()["state"] == "idle"
-    assert kiosk.on_card(alice["rfid_uid"]) == "session"
-    state = kiosk.state_dict()
+def test_registered_card_starts_session(station, alice):
+    assert station.state_dict()["state"] == "idle"
+    assert station.on_card(alice["rfid_uid"]) == "session"
+    state = station.state_dict()
     assert state["student"]["student_id"] == alice["student_id"]
     assert state["expires_in"] == 60.0
     assert state["can_cancel"] is True
 
 
-def test_unknown_card_then_idle(kiosk, clock):
-    assert kiosk.on_card("DEADBEEF") == "unknown_card"
-    state = kiosk.state_dict()
+def test_unknown_card_then_idle(station, clock):
+    assert station.on_card("DEADBEEF") == "unknown_card"
+    state = station.state_dict()
     assert state["state"] == "unknown_card"
     assert state["student"] is None
     assert state["unknown_ends_in"] == 4.0
     clock.t += 3
-    assert kiosk.state_dict()["state"] == "unknown_card"
+    assert station.state_dict()["state"] == "unknown_card"
     clock.t += 1
-    assert kiosk.state_dict()["state"] == "idle"
+    assert station.state_dict()["state"] == "idle"
 
 
-def test_known_card_can_follow_unknown_card(kiosk, alice):
-    kiosk.on_card("DEADBEEF")
-    assert kiosk.on_card(alice["rfid_uid"]) == "session"
+def test_known_card_can_follow_unknown_card(station, alice):
+    station.on_card("DEADBEEF")
+    assert station.on_card(alice["rfid_uid"]) == "session"
 
 
-def test_cards_never_replace_or_extend_active_session(kiosk, clock, alice, bob):
-    kiosk.on_card(alice["rfid_uid"])
+def test_cards_never_replace_or_extend_active_session(station, clock, alice, bob):
+    station.on_card(alice["rfid_uid"])
     clock.t += 10
     for uid in (alice["rfid_uid"], bob["rfid_uid"], "DEADBEEF"):
-        assert kiosk.on_card(uid) == "busy"
-        state = kiosk.state_dict()
+        assert station.on_card(uid) == "busy"
+        state = station.state_dict()
         assert state["student"]["student_id"] == alice["student_id"]
         assert state["expires_in"] == 50.0
-    assert kiosk.start_session(bob) is False
+    assert station.start_session(bob) is False
 
 
-def test_card_can_start_session_after_summary(kiosk, alice, bob):
-    kiosk.on_card(alice["rfid_uid"])
-    kiosk.end()
-    assert kiosk.on_card(bob["rfid_uid"]) == "session"
-    assert kiosk.state_dict()["student"]["student_id"] == bob["student_id"]
+def test_card_can_start_session_after_summary(station, alice, bob):
+    station.on_card(alice["rfid_uid"])
+    station.end()
+    assert station.on_card(bob["rfid_uid"]) == "session"
+    assert station.state_dict()["student"]["student_id"] == bob["student_id"]
 
 
 # ---- session: tool events ----
 
 
-def test_session_borrow_on_left(env, kiosk, clock, alice, database):
+def test_session_borrow_on_left(env, station, clock, alice, database):
     service, reader = env
     t = leave_and_return_setup(service, clock, "T1")
-    start_session(kiosk, clock, alice)
+    start_session(station, clock, alice)
     tool_left(service, clock)
     row = db.session.get(Tool, int(t["tool_id"]))
     assert row.status == "borrowed" and row.presence == "missing"
@@ -167,13 +167,13 @@ def test_session_borrow_on_left(env, kiosk, clock, alice, database):
     txn = Transaction.query.one()
     assert txn.student_id == int(alice["student_id"])
     assert txn.due_at - txn.borrow_time == timedelta(days=1)
-    st = kiosk.state_dict()
+    st = station.state_dict()
     assert [b["tool_id"] for b in st["borrowed"]] == [t["tool_id"]]
     assert st["can_cancel"] is False
 
 
 def test_rack_read_closes_any_loan_in_a_session(
-    env, kiosk, clock, alice, bob, database
+    env, station, clock, alice, bob, database
 ):
     """Borrow-only station: a tool back on the rack closes its loan, whoever
     is logged in; the session neither records nor extends on it."""
@@ -186,7 +186,7 @@ def test_rack_read_closes_any_loan_in_a_session(
     clock.t += 6
     service.on_round([])  # both leave: borrowed, no alarm
     clock.t += 200  # past RETURN_HOLD_WINDOW: an ordinary return
-    start_session(kiosk, clock, alice)
+    start_session(station, clock, alice)
     tool_back(service, clock, "T1")
     tool_back(service, clock, "T2")
     rows = {t.tool_name: t for t in Transaction.query.all()}
@@ -197,20 +197,20 @@ def test_rack_read_closes_any_loan_in_a_session(
         bob["student_id"]
     )
     assert Tool.query.filter_by(status="available").count() == 2
-    st = kiosk.state_dict()
+    st = station.state_dict()
     assert "returned" not in st and st["can_cancel"] is True
 
 
-def test_extension_and_cap(env, kiosk, clock, alice, database):
+def test_extension_and_cap(env, station, clock, alice, database):
     service, _ = env
     for uid in ("T1", "T2", "T3", "T4"):
         make_tool(database, uid)
     service.on_round(["T1", "T2", "T3", "T4"])
     clock.t += 6
-    start_session(kiosk, clock, alice)
-    left0 = kiosk.state_dict()["expires_in"]
+    start_session(station, clock, alice)
+    left0 = station.state_dict()["expires_in"]
     service.on_round(["T2", "T3", "T4"])  # T1 left at once (monotonic clock unchanged)
-    assert kiosk.state_dict()["expires_in"] == pytest.approx(left0 + 30, abs=0.2)
+    assert station.state_dict()["expires_in"] == pytest.approx(left0 + 30, abs=0.2)
     # events in quick succession: capped at 120 s from now
     clock.t += 6
     service.on_round(["T3", "T4"])
@@ -218,52 +218,52 @@ def test_extension_and_cap(env, kiosk, clock, alice, database):
     service.on_round(["T4"])
     clock.t += 6
     service.on_round([])
-    assert kiosk.state_dict()["expires_in"] <= 120.0
+    assert station.state_dict()["expires_in"] <= 120.0
 
 
-def test_timeout_summary_idle(env, kiosk, clock, alice):
+def test_timeout_summary_idle(env, station, clock, alice):
     service, _ = env
-    start_session(kiosk, clock, alice)
+    start_session(station, clock, alice)
     clock.t += 61
-    st = kiosk.state_dict()
+    st = station.state_dict()
     assert st["state"] == "summary" and st["borrowed"] == []
     clock.t += 2
-    assert kiosk.state_dict()["state"] == "summary"
+    assert station.state_dict()["state"] == "summary"
     clock.t += 1
-    assert kiosk.state_dict()["state"] == "idle"
+    assert station.state_dict()["state"] == "idle"
 
 
-def test_end_goes_to_summary(kiosk, clock, alice):
-    assert kiosk.end() is False
-    start_session(kiosk, clock, alice)
-    assert kiosk.end() is True
-    assert kiosk.state_dict()["state"] == "summary"
+def test_end_goes_to_summary(station, clock, alice):
+    assert station.end() is False
+    start_session(station, clock, alice)
+    assert station.end() is True
+    assert station.state_dict()["state"] == "summary"
     clock.t += 2.9
-    assert kiosk.state_dict()["state"] == "summary"
+    assert station.state_dict()["state"] == "summary"
     clock.t += 0.1
-    assert kiosk.state_dict()["state"] == "idle"
+    assert station.state_dict()["state"] == "idle"
 
 
-def test_cancel_before_and_after_tool_events(env, kiosk, clock, alice, database):
+def test_cancel_before_and_after_tool_events(env, station, clock, alice, database):
     service, _ = env
-    assert kiosk.cancel() == "no_session"
+    assert station.cancel() == "no_session"
     make_tool(database, "T1")
     service.on_round(["T1"])
     clock.t += 6
-    start_session(kiosk, clock, alice)
-    assert kiosk.state_dict()["can_cancel"] is True
-    assert kiosk.cancel() == "ok"
-    assert kiosk.state_dict()["state"] == "idle"
-    start_session(kiosk, clock, alice)
+    start_session(station, clock, alice)
+    assert station.state_dict()["can_cancel"] is True
+    assert station.cancel() == "ok"
+    assert station.state_dict()["state"] == "idle"
+    start_session(station, clock, alice)
     service.on_round([])
-    assert kiosk.cancel() == "conflict"
-    assert kiosk.state_dict()["state"] == "session"
+    assert station.cancel() == "conflict"
+    assert station.state_dict()["state"] == "session"
 
 
 # ---- no session ----
 
 
-def test_no_session_left_raises_alarm(env, kiosk, clock, database):
+def test_no_session_left_raises_alarm(env, station, clock, database):
     service, reader = env
     leave_and_return_setup(service, clock, "T1")
     tool_left(service, clock)
@@ -289,7 +289,7 @@ def test_no_session_back_of_borrowed_closes_the_loan(env, clock, alice, database
 # ---- alarm grace ----
 
 
-def test_grace_conversion(env, kiosk, clock, alice, database):
+def test_grace_conversion(env, station, clock, alice, database):
     service, reader = env
     fresh = make_tool(database, "T1")
     old = make_tool(database, "T2")
@@ -302,7 +302,7 @@ def test_grace_conversion(env, kiosk, clock, alice, database):
     fresh_alarm = AlarmEvent.query.filter_by(tool_id=int(fresh["tool_id"])).one()
     fresh_alarm.started_at = datetime.utcnow() - timedelta(seconds=20)
     db.session.commit()
-    start_session(kiosk, clock, alice)
+    start_session(station, clock, alice)
     f = db.session.get(Tool, int(fresh["tool_id"]))
     o = db.session.get(Tool, int(old["tool_id"]))
     assert f.status == "borrowed" and o.status == "available"
@@ -312,7 +312,7 @@ def test_grace_conversion(env, kiosk, clock, alice, database):
     open_ = service.open_alarms()
     assert [a["tool_id"] for a in open_] == [old["tool_id"]]
     assert Transaction.query.one().student_id == int(alice["student_id"])
-    st = kiosk.state_dict()
+    st = station.state_dict()
     assert st["borrowed"][0]["late_identify"] is True and st["can_cancel"] is False
 
 
@@ -344,16 +344,16 @@ def test_overdue_from_due_at(database, alice):
 
 
 @pytest.fixture()
-def app_kiosk(app, clock, monkeypatch):
-    monkeypatch.setattr(app_module.kiosk, "_clock", clock)
-    app_module.kiosk._reset_all()
-    yield app_module.kiosk
-    app_module.kiosk._reset_all()
+def app_station(app, clock, monkeypatch):
+    monkeypatch.setattr(app_module.station, "_clock", clock)
+    app_module.station._reset_all()
+    yield app_module.station
+    app_module.station._reset_all()
 
 
-def test_state_shape(client, app_kiosk, database):
+def test_state_shape(client, app_station, database):
     make_tool(database, "T1")
-    data = client.get("/api/kiosk/state").get_json()
+    data = client.get("/api/station/state").get_json()
     assert data["success"] is True and data["state"] == "idle"
     assert set(data) >= {"board", "alarms", "student", "reason"}
     assert "unverified_returns" not in data
@@ -371,32 +371,32 @@ def test_state_shape(client, app_kiosk, database):
     assert data["board"][0]["type_name"]
 
 
-def test_debug_identify_end_cancel(client, app_kiosk, alice):
-    assert client.get("/debug/kiosk/identify?student_id=999").status_code == 404
-    res = client.get(f"/debug/kiosk/identify?student_id={alice['student_id']}")
+def test_debug_identify_end_cancel(client, app_station, alice):
+    assert client.get("/debug/station/identify?student_id=999").status_code == 404
+    res = client.get(f"/debug/station/identify?student_id={alice['student_id']}")
     assert res.get_json()["success"] is True
     assert (
         client.get(
-            f"/debug/kiosk/identify?student_id={alice['student_id']}"
+            f"/debug/station/identify?student_id={alice['student_id']}"
         ).status_code
         == 409
     )
-    data = client.get("/api/kiosk/state").get_json()
+    data = client.get("/api/station/state").get_json()
     assert data["state"] == "session" and data["student"]["name"] == "S1"
     assert "photo_data" not in data["student"]
-    assert client.post("/api/kiosk/end").status_code == 200
-    assert client.get("/api/kiosk/state").get_json()["state"] == "summary"
-    assert client.post("/api/kiosk/end").status_code == 409
-    client.get(f"/debug/kiosk/identify?student_id={alice['student_id']}")
-    assert client.post("/api/kiosk/cancel").status_code == 200
-    assert client.post("/api/kiosk/cancel").status_code == 409
+    assert client.post("/api/station/end").status_code == 200
+    assert client.get("/api/station/state").get_json()["state"] == "summary"
+    assert client.post("/api/station/end").status_code == 409
+    client.get(f"/debug/station/identify?student_id={alice['student_id']}")
+    assert client.post("/api/station/cancel").status_code == 200
+    assert client.post("/api/station/cancel").status_code == 409
 
 
-def test_cancel_conflict_after_tool_event(client, app_kiosk, alice, database):
-    app_kiosk.start_session(alice)
+def test_cancel_conflict_after_tool_event(client, app_station, alice, database):
+    app_station.start_session(alice)
     t = make_tool(database, "T1")
-    assert app_kiosk.on_tool_left({"id": int(t["tool_id"]), "status": "available"})
-    assert client.post("/api/kiosk/cancel").status_code == 409
+    assert app_station.on_tool_left({"id": int(t["tool_id"]), "status": "available"})
+    assert client.post("/api/station/cancel").status_code == 409
 
 
 def test_markers_are_admin_only_and_passive(client, database):
@@ -416,13 +416,13 @@ def test_markers_are_admin_only_and_passive(client, database):
     assert client.get(url).get_json()["markers"] == []
 
 
-def test_unit_history_merges_loans_and_markers(client, app_kiosk, alice, database):
+def test_unit_history_merges_loans_and_markers(client, app_station, alice, database):
     """Unit sheet on Alat: newest first, loans and "Diambil tanpa izin" together."""
     t = make_tool(database, "T1")
     database.create_alarm(int(t["tool_id"]))
     database.close_alarms_for_tool(int(t["tool_id"]), "returned")
-    app_kiosk.start_session(alice)
-    assert app_kiosk.on_tool_left({"id": int(t["tool_id"]), "status": "available"})
+    app_station.start_session(alice)
+    assert app_station.on_tool_left({"id": int(t["tool_id"]), "status": "available"})
     url = "/api/admin/tool_units/%s/history" % t["tool_id"]
     assert client.get(url, headers={"Accept": "application/json"}).status_code == 401
     assert client.post("/api/admin/login", json={"pin": TEST_PIN}).status_code == 200
@@ -434,23 +434,23 @@ def test_unit_history_merges_loans_and_markers(client, app_kiosk, alice, databas
     assert storage["used"] >= 0 and storage["limit"] > 0
 
 
-def test_exit_desktop_only_from_kiosk_screen(client, monkeypatch):
-    import routes.kiosk_routes as kr
+def test_exit_desktop_only_from_station_screen(client, monkeypatch):
+    import routes.station_routes as kr
 
     calls = []
     monkeypatch.setattr(kr.subprocess, "Popen", lambda args: calls.append(args))
     remote = client.post(
-        "/api/kiosk/exit-desktop", environ_base={"REMOTE_ADDR": "10.42.0.1"}
+        "/api/station/exit-desktop", environ_base={"REMOTE_ADDR": "10.42.0.1"}
     )
     assert remote.status_code == 403 and calls == []
-    assert client.post("/api/kiosk/exit-desktop").status_code == 200
+    assert client.post("/api/station/exit-desktop").status_code == 200
     assert calls == [["pkill", "-f", "chromium.*--kiosk"]]
 
 
 # ---- borrow bounce (tag read again while the borrower is still near) ----
 
 
-def test_session_borrow_refused_raises_no_alarm(env, kiosk, clock, alice, database):
+def test_session_borrow_refused_raises_no_alarm(env, station, clock, alice, database):
     service, reader = env
     t = make_tool(database, "T1")
     service.on_round(["T1"])
@@ -464,24 +464,24 @@ def test_session_borrow_refused_raises_no_alarm(env, kiosk, clock, alice, databa
         )
     )
     db.session.commit()  # stale open borrow: borrow_tool_atomic refuses
-    start_session(kiosk, clock, alice)
+    start_session(station, clock, alice)
     tool_left(service, clock)
     assert service.open_alarms() == [] and reader.beeps == 0
 
 
 def test_bounce_back_then_leave_after_session_keeps_borrow(
-    env, kiosk, clock, alice, database
+    env, station, clock, alice, database
 ):
     service, reader = env
     make_tool(database, "T1")
     service.on_round(["T1"])
-    start_session(kiosk, clock, alice)
+    start_session(station, clock, alice)
     tool_left(service, clock)  # borrowed
-    tool_back(service, clock, "T1")  # read again near the kiosk
+    tool_back(service, clock, "T1")  # read again near the station
     assert Transaction.query.one().status == "borrowed"
-    kiosk.end()
+    station.end()
     clock.t += 5
-    kiosk.tick()
+    station.tick()
     tool_left(service, clock)  # walks away after the session
     clock.t += 60
     service.on_round([])
@@ -490,16 +490,16 @@ def test_bounce_back_then_leave_after_session_keeps_borrow(
 
 
 def test_put_back_and_kept_present_is_returned_by_borrower(
-    env, kiosk, clock, alice, database
+    env, station, clock, alice, database
 ):
     service, reader = env
     t = make_tool(database, "T1")
     service.on_round(["T1"])
-    start_session(kiosk, clock, alice)
+    start_session(station, clock, alice)
     tool_left(service, clock)
-    kiosk.end()
+    station.end()
     clock.t += 5
-    kiosk.tick()
+    station.tick()
     tool_back(service, clock, "T1")
     clock.t += 31
     service.on_round(["T1"])

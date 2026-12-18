@@ -6,7 +6,7 @@ stays out of the reader field for `alarm_confirm_seconds` raises an AlarmEvent
 and a reader beep. Unknown tags in the field are kept in memory for tool
 registration.
 
-With `background=True` the reader thread only updates the monitor; DB, kiosk
+With `background=True` the reader thread only updates the monitor; DB, station
 and alarm work runs on one worker thread so slow handling never delays the next
 inventory round.
 """
@@ -56,7 +56,7 @@ class ToolPresenceService:
         monitor: PresenceMonitor,
         alarm_enabled: bool = True,
         clock: Callable[[], float] = time.monotonic,
-        kiosk=None,
+        station=None,
         alarm_observer=None,
         alarm_confirm_seconds: float = 0.0,
         background: bool = False,
@@ -78,7 +78,7 @@ class ToolPresenceService:
         self._compare: Dict[str, int] = {}
         self.alarm_enabled = alarm_enabled
         self._clock = clock
-        self.kiosk = kiosk  # optional Kiosk: gets first look at tool events
+        self.station = station  # optional Station: gets first look at tool events
         self.alarm_observer = alarm_observer
         # Optional ExperimentMode: while active, rounds are ignored entirely.
         self.experiment = experiment
@@ -426,8 +426,8 @@ class ToolPresenceService:
         info = self.database.get_tool_presence_info(epc)
         if info is None:
             return
-        # Borrowed tools are meant to leave; in a session the kiosk borrows it.
-        alarm = info["status"] == "available" and not self._kiosk_handled(
+        # Borrowed tools are meant to leave; in a session the station borrows it.
+        alarm = info["status"] == "available" and not self._station_handled(
             "on_tool_left", info
         )
         if alarm and self.alarm_confirm_seconds > 0:
@@ -450,7 +450,7 @@ class ToolPresenceService:
             if info["status"] != "available":
                 continue
             # A session may have started while we waited: it borrows the tool.
-            if self._kiosk_handled("on_tool_left", info):
+            if self._station_handled("on_tool_left", info):
                 continue
             self._raise_alarm(info, event)
 
@@ -490,13 +490,13 @@ class ToolPresenceService:
             except Exception:  # background callback boundary: alarm/beep are done
                 logger.exception("Alarm evidence capture failed")
 
-    def _kiosk_handled(self, method: str, info: Dict) -> bool:
-        if self.kiosk is None:
+    def _station_handled(self, method: str, info: Dict) -> bool:
+        if self.station is None:
             return False
         try:
-            return bool(getattr(self.kiosk, method)(info))
+            return bool(getattr(self.station, method)(info))
         except Exception:  # reader-thread boundary: fall back to the no-session path
-            logger.exception("Kiosk %s failed", method)
+            logger.exception("Station %s failed", method)
             return False
 
     def _touch_last_seen(self, epcs: List[str], now: float) -> None:

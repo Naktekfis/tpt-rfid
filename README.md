@@ -19,7 +19,7 @@ Orbit mencatat peminjaman alat tanpa petugas. Mahasiswa membuka sesi dengan mene
 
 | Layar rak (menunggu KTM) | Sesi peminjaman |
 |---|---|
-| ![Layar rak menunggu KTM](docs/images/kiosk-idle.jpg) | ![Sesi peminjaman](docs/images/kiosk-session.jpg) |
+| ![Layar rak menunggu KTM](docs/images/station-idle.jpg) | ![Sesi peminjaman](docs/images/station-session.jpg) |
 
 | Admin di PC | Admin di HP |
 |---|---|
@@ -54,7 +54,7 @@ flowchart LR
 
 | Halaman | Isi |
 |---|---|
-| `/kiosk` | Layar rak: papan alat di rak, siapa yang meminjam, mana yang terlambat atau hilang |
+| `/station` | Layar rak: papan alat di rak, siapa yang meminjam, mana yang terlambat atau hilang |
 | `/admin` | Ringkasan, Monitor Alat (alarm, verifikasi, kelola unit), Mahasiswa, Riwayat + ekspor CSV/Excel/email, Keamanan (foto alarm, kamera tertutup, wajah admin, log login), Perekaman UHF |
 | `/admin/register` | Daftar mahasiswa: NIM harus ada di Daftar NIM, lalu KTM dibaca lewat reader rak atau NFC HP (atau "Tidak punya KTM") |
 
@@ -77,13 +77,13 @@ Butuh Python 3.8 atau lebih baru.
 ```bash
 ./setup.sh                                     # .venv, dependensi, .env dari .env.example
 .venv/bin/python seed_database.py              # data contoh: mahasiswa + jenis alat
-.venv/bin/python app.py                        # http://localhost:5000/kiosk
+.venv/bin/python app.py                        # http://localhost:5000/station
 ```
 
 Opsional: `.venv/bin/pip install -r requirements-cv.txt` dan `.venv/bin/python scripts/fetch_face_models.py` untuk kamera dan login wajah.
 
 > [!TIP]
-> Tanpa reader dan kamera (bawaan `.env.example`), jalankan dengan `FLASK_ENV=development`, lalu `scripts/kiosk_demo.sh` memutar semua keadaan layar rak: tag di rak, sesi, pinjam, selesai, alarm. PIN admin bawaan `133133`.
+> Tanpa reader dan kamera (bawaan `.env.example`), jalankan dengan `FLASK_ENV=development`, lalu `scripts/station_demo.sh` memutar semua keadaan layar rak: tag di rak, sesi, pinjam, selesai, alarm. PIN admin bawaan `133133`.
 
 **Demo statis** tanpa backend: `.venv/bin/python scripts/build_demo.py` menulis `demo/dist/`. Push ke `main` yang menyentuh UI membangun dan men-deploy demo ini ke Vercel.
 
@@ -130,7 +130,7 @@ Semua di `.env`; daftar lengkap di [`.env.example`](.env.example). Yang paling s
 | `RFID_READER_PORTS` | – | Dua reader di satu rak, mis. `/dev/rfid-reader-1,/dev/rfid-reader-2` |
 | `RFID_ALARM_MAX_SECONDS` | `15` | Batas atas jeda sebelum alat dianggap keluar rak |
 | `RFID_PRESENCE_ENGINE` | `v2` | Mesin pemantauan rak yang membunyikan alarm (`legacy`, `shadow`, `v2`) |
-| `KIOSK_SESSION_SECONDS` | `60` | Lama sesi KTM |
+| `STATION_SESSION_SECONDS` | `60` | Lama sesi KTM |
 | `ALARM_GRACE_SECONDS` | `30` | Batas waktu KTM mengubah alarm jadi pinjaman |
 | `MAIL_USERNAME` / `MAIL_PASSWORD` | – | Gmail lab + App Password |
 | `LOAN_REMINDERS_ENABLED` | `false` | Email pengingat otomatis |
@@ -143,11 +143,11 @@ Flask 3 + SQLite (Flask-SQLAlchemy), template Jinja, CSS dan JavaScript tanpa fr
 | Path | Isi |
 |---|---|
 | `app.py` | Membangun app (config, reader, kamera, layanan) + route halaman dan API lama |
-| `routes/` | Blueprint: kiosk, admin, NFC, foto, login wajah, keamanan, PWA |
+| `routes/` | Blueprint: station, admin, NFC, foto, login wajah, keamanan, PWA |
 | `utils/models.py`, `utils/database_handler.py` | Tabel dan semua query |
 | `utils/vx6336.py`, `utils/rfid_reader.py` | Protokol dan reader UHF (tiruan/asli), buzzer |
 | `utils/presence_v2.py`, `utils/tool_presence.py` | Alat di rak atau keluar, alarm |
-| `utils/kiosk.py` | State machine sesi kiosk |
+| `utils/station.py` | State machine sesi station |
 | `utils/nfc_reader.py`, `utils/nfc_service.py` | Reader KTM (RC522 / PN532) |
 | `utils/camera.py`, `utils/security.py` | Kamera, foto dan klip alarm, deteksi kamera tertutup |
 | `utils/admin_face.py`, `utils/liveness.py` | Login wajah admin |

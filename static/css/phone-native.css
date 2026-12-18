@@ -1,7 +1,7 @@
 /*
  * Phone layout B for the admin pages: the default (<html data-variant="b">, see app_base.html);
  * ?variant=a leaves the attribute off and shows the old layout in pages.css. Everything here needs
- * data-variant AND a phone width, so PC, tablet and the kiosk render as before.
+ * data-variant AND a phone width, so PC, tablet and the station render as before.
  * Design D stays: square corners, hairlines, ITB blue, the dark bar.
  */
 
@@ -110,7 +110,7 @@
   html[data-variant] .page-head:has(#updated) { align-items: center; }
   html[data-variant] .admin-queues { display: contents; }
   html[data-variant] #security-condition { flex: 1 1 100%; font-size: 15px; font-weight: 400; color: var(--c-text-muted); }
-  /* An event with no action has a "—" placeholder that only makes sense as a table column. */
+  /* An event with no action has a "-" placeholder that only makes sense as a table column. */
   html[data-variant] #security-events td:last-child:not(:has(*)) { display: none; }
 
   /* ----- Tab bar ----- */
