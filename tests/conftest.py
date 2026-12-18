@@ -94,3 +94,27 @@ def reg_admin(client):
     add_roster("13387654", "13387655", "13311111", "13312345", "13323018")
     admin_session(client)
     return client
+
+
+def linked_phone(client, nim=None, name="Sintetis"):
+    """Phone token of a passkey linked during registration (the WebAuthn
+    ceremony itself is covered in test_phone_login.py). nim=None reserves
+    the next NM id, as for a non-student."""
+    import secrets
+
+    with client.session_transaction() as sess:
+        owner = sess.setdefault("nfc_owner", secrets.token_urlsafe(24))
+    phone = app_module.phone_login
+    nim = nim or app_module.database.next_non_student_id()
+    token, _ = phone.start_link(None, owner, nim, name)
+    phone.finish_link(
+        token,
+        dict(
+            credential_id=secrets.token_urlsafe(16),
+            public_key=b"key",
+            sign_count=0,
+            transports=None,
+            aaguid="",
+        ),
+    )
+    return token

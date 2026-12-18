@@ -1,5 +1,5 @@
 import app as app_module
-from tests.conftest import TEST_PIN, admin_session
+from tests.conftest import TEST_PIN, admin_session, linked_phone
 
 FORM = dict(
     name="Sintetis", nim="13387654", email="test@example.com", phone="08123456789"
@@ -18,14 +18,14 @@ def test_capture_routes_without_leaking_uid(client, reg_admin, database):
     assert state["ready"] and "uid" not in state
     assert app_module.kiosk.state_dict()["state"] == "idle"
     response = client.post(
-        "/api/register", data=dict(FORM, nfc_token=token, rfid_uid="FFFFFFFF")
+        "/api/register", data=dict(FORM, phone_token=linked_phone(client, FORM["nim"]), nfc_token=token, rfid_uid="FFFFFFFF")
     )
     assert response.status_code == 200
     assert database.get_student_by_nfc("01020304")
     assert not database.get_student_by_nfc("FFFFFFFF")
     assert (
         client.post(
-            "/api/register", data=dict(FORM, nim="13311111", nfc_token=token)
+            "/api/register", data=dict(FORM, phone_token=linked_phone(client, "13311111"), nim="13311111", nfc_token=token)
         ).status_code
         == 409
     )
@@ -41,7 +41,7 @@ def test_capture_owner_and_unknown_card(client, reg_admin, app):
     assert other.get("/api/nfc/registration").get_json()["ready"] is False
     assert other.post("/api/nfc/registration/start").status_code == 409
     assert (
-        other.post("/api/register", data=dict(FORM, nfc_token=token)).status_code == 409
+        other.post("/api/register", data=dict(FORM, phone_token=linked_phone(other, FORM["nim"]), nfc_token=token)).status_code == 409
     )
     other.post("/api/nfc/registration/cancel")
     assert client.get("/api/nfc/registration").get_json()["ready"] is True
@@ -60,7 +60,7 @@ def test_expired_capture_and_old_event(client, reg_admin, monkeypatch):
     assert not client.get("/api/nfc/registration").get_json()["ready"]
     now[0] += 121
     assert (
-        client.post("/api/register", data=dict(FORM, nfc_token=token)).status_code
+        client.post("/api/register", data=dict(FORM, phone_token=linked_phone(client, FORM["nim"]), nfc_token=token)).status_code
         == 409
     )
 
@@ -83,7 +83,7 @@ def test_duplicate_card_not_rebound(client, reg_admin, database):
     database.create_student(dict(FORM, nfc_uid="01020304"))
     token = capture(client)
     response = client.post(
-        "/api/register", data=dict(FORM, nim="13311111", nfc_token=token)
+        "/api/register", data=dict(FORM, phone_token=linked_phone(client, "13311111"), nim="13311111", nfc_token=token)
     )
     assert response.status_code == 409
     assert not database.get_student_by_nim("13311111")
@@ -112,6 +112,6 @@ def test_old_cancel_does_not_cancel_new_capture(client, reg_admin):
     client.post("/api/nfc/registration/cancel", json={"nfc_token": first})
     assert client.get("/api/nfc/registration").get_json()["ready"]
     assert (
-        client.post("/api/register", data=dict(FORM, nfc_token=second)).status_code
+        client.post("/api/register", data=dict(FORM, phone_token=linked_phone(client, FORM["nim"]), nfc_token=second)).status_code
         == 200
     )

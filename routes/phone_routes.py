@@ -35,8 +35,9 @@ from webauthn.helpers.structs import (
 )
 
 from routes.nfc_routes import capture_owner
-from utils.helpers import is_kiosk_request
-from utils.models import PhoneCredential, db
+from utils import roster
+from utils.helpers import is_kiosk_request, sanitize_input
+from utils.models import PhoneCredential, Student, db
 from utils.phone_login import qr_png
 
 logger = logging.getLogger(__name__)
@@ -130,7 +131,7 @@ def create_phone_blueprint(
             return _fail("unlinked", 404)
         try:
             handle = (body.get("response") or {}).get("userHandle")
-            if handle and base64url_to_bytes(handle) != str(cred.student_id).encode():
+            if handle and base64url_to_bytes(handle) not in _handles(cred.student_id):
                 return _fail("invalid", 400)
             verified = verify_authentication_response(
                 credential=body,
@@ -159,14 +160,22 @@ def create_phone_blueprint(
 
     # ---- linking a phone (QR from an admin) ----
 
+    def _link_person(link):
+        """{"nim", "name"} the link is for, None if expired or the account is gone.
+        A registration link (no account yet) carries them itself."""
+        if link is None:
+            return None
+        if link.student_id is None:
+            return {"nim": link.nim, "name": link.name}
+        return database.get_student_by_id(link.student_id)
+
     @bp.route("/t/<token>", methods=["GET"])
     def link_page(token):
-        link = phone.link(token)
-        student = database.get_student_by_id(link.student_id) if link else None
+        person = _link_person(phone.link(token))
         return render_template(
             "phone_link.html",
             token=token,
-            first_name=first_name(student) if student else "",
+            first_name=first_name(person) if person else "",
         )
 
     @bp.route("/t/<token>/options", methods=["POST"])
@@ -174,15 +183,17 @@ def create_phone_blueprint(
     @limit
     def link_options(token):
         link = phone.link(token)
-        student = database.get_student_by_id(link.student_id) if link else None
-        if student is None:
+        person = _link_person(link)
+        if person is None:
             return _fail("expired", 410)
+        # The NIM is the passkey's user handle, so a relink on the same phone
+        # replaces the old passkey there instead of adding a second one.
         options = generate_registration_options(
             rp_id=rp_id,
             rp_name=RP_NAME,
-            user_name=student.get("nim") or str(link.student_id),
-            user_id=str(link.student_id).encode(),
-            user_display_name=student.get("name") or "",
+            user_name=person["nim"],
+            user_id=person["nim"].encode(),
+            user_display_name=person.get("name") or "",
             authenticator_selection=AuthenticatorSelectionCriteria(
                 resident_key=ResidentKeyRequirement.REQUIRED,
                 user_verification=UserVerificationRequirement.REQUIRED,
@@ -197,8 +208,8 @@ def create_phone_blueprint(
     def link_register(token):
         link = phone.link(token)
         challenge = phone.take_challenge("t", token)
-        student = database.get_student_by_id(link.student_id) if link else None
-        if challenge is None or student is None:
+        person = _link_person(link)
+        if challenge is None or person is None:
             return _fail("expired", 410)
         body = request.get_json(silent=True)
         if not isinstance(body, dict):
@@ -214,39 +225,60 @@ def create_phone_blueprint(
         except (WebAuthnException, ValueError, TypeError, AttributeError) as exc:
             logger.info("Phone link refused: %s", exc)
             return _fail("invalid", 400)
+        transports = (body.get("response") or {}).get("transports")
+        credential = dict(
+            credential_id=bytes_to_base64url(verified.credential_id),
+            public_key=verified.credential_public_key,
+            sign_count=verified.sign_count,
+            transports=",".join(transports)[:100]
+            if isinstance(transports, list)
+            else None,
+            aaguid=verified.aaguid,
+        )
+        if link.student_id is None:  # registering: /api/register saves it
+            if not phone.finish_link(token, credential):
+                return _fail("expired", 410)
+            logger.info("Phone linked for a registration in progress")
+            return jsonify({"ok": True, "name": first_name(person)})
         if not phone.finish_link(token):
             return _fail("expired", 410)
-        transports = (body.get("response") or {}).get("transports")
-        revoke_phone(link.student_id)
-        db.session.add(
-            PhoneCredential(
-                student_id=link.student_id,
-                credential_id=bytes_to_base64url(verified.credential_id),
-                public_key=verified.credential_public_key,
-                sign_count=verified.sign_count,
-                transports=",".join(transports)[:100]
-                if isinstance(transports, list)
-                else None,
-                aaguid=verified.aaguid,
-            )
-        )
+        save_phone(link.student_id, credential)
         db.session.commit()
         logger.info("Phone linked: student %s", link.student_id)
-        return jsonify({"ok": True, "name": first_name(student)})
+        return jsonify({"ok": True, "name": first_name(person)})
 
     # ---- admin ----
 
     @bp.route("/api/admin/phone-link/start", methods=["POST"])
     @admin_required
     def admin_link_start():
-        sid = (request.get_json(silent=True) or {}).get("student_id")
-        try:
-            student = database.get_student_by_id(int(sid))
-        except (TypeError, ValueError):
-            student = None
-        if student is None:
-            return jsonify({"success": False, "error": "Peminjam tidak ditemukan"}), 404
-        token, left = phone.start_link(int(student["student_id"]), capture_owner())
+        """{student_id} links an existing account. While registering there is
+        no account yet: {nim} (a student from the Daftar NIM) or
+        {kind: "non", name} (the next NM id is reserved for it)."""
+        data = request.get_json(silent=True)
+        data = data if isinstance(data, dict) else {}
+        if data.get("student_id") is not None:
+            try:
+                student = database.get_student_by_id(int(data["student_id"]))
+            except (TypeError, ValueError):
+                student = None
+            if student is None:
+                return jsonify({"success": False, "error": "Peminjam tidak ditemukan"}), 404
+            token, left = phone.start_link(int(student["student_id"]), capture_owner())
+        elif data.get("kind") == "non":
+            name = sanitize_input(str(data.get("name") or "")).strip()
+            if not name or len(name) > 200:
+                return jsonify({"success": False, "error": "Isi nama lengkap dulu"}), 400
+            nim = database.next_non_student_id()
+            token, left = phone.start_link(None, capture_owner(), nim, name)
+        else:
+            nim = str(data.get("nim") or "")
+            name = roster.name_for(nim) if roster.valid_nim(nim) else None
+            if name is None:
+                return jsonify({"success": False, "error": "NIM belum ada di Daftar NIM"}), 400
+            if database.get_student_by_nim(nim):
+                return jsonify({"success": False, "error": "NIM sudah terdaftar"}), 400
+            token, left = phone.start_link(None, capture_owner(), nim, name)
         url = base_url + "/t/" + token
         return jsonify({"token": token, "url": url, "qr": _qr(url), "expires_in": left})
 
@@ -263,6 +295,19 @@ def create_phone_blueprint(
         return jsonify({"ok": True})
 
     return bp
+
+
+def _handles(student_id: int):
+    """User handles a passkey of this student may carry: the NIM, or the
+    account id (passkeys made before 2026-12-18 session B)."""
+    student = db.session.get(Student, int(student_id))
+    return {str(student_id).encode(), (student.nim if student else "").encode()}
+
+
+def save_phone(student_id: int, credential: dict) -> None:
+    """Replace the student's passkey with this one (caller commits)."""
+    revoke_phone(student_id)
+    db.session.add(PhoneCredential(student_id=int(student_id), **credential))
 
 
 def revoke_phone(student_id: int) -> None:

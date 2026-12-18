@@ -11,6 +11,7 @@
 {% block title %}{% if non_student %}Daftar non-mahasiswa{% else %}Daftar mahasiswa{% endif %} — Orbit Admin{% endblock %}
 {% block page %}
 {% set face_icon %}<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>{% endset %}
+{% set phone_icon %}<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2"></rect><path d="M10 18.5h4"></path></svg>{% endset %}
 {% set card_icon %}<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12"></rect><path d="M19 9a5 5 0 0 1 0 6M21.5 7a8.5 8.5 0 0 1 0 10"></path></svg>{% endset %}
 <section class="reg-step" id="step-form">
     <form class="form reg-form" id="reg-form" autocomplete="off" novalidate>
@@ -20,7 +21,7 @@
                 {% if enroll_student %}<p>{{ enroll_student.name }} ({{ enroll_student.nim }})</p>{% endif %}
             </div>
         </div>
-        {# Three equal steps (kiosk/PC) or stacked sections (phone); Daftar sits in the bar below. #}
+        {# Four equal steps, all required (station/PC) or stacked sections (phone); Daftar sits in the bar below. #}
         <div class="nm-steps{% if enroll_student %} nm-steps--one{% endif %}">
             {% if non_student %}
             <section class="nm-step">
@@ -40,7 +41,7 @@
                     <input class="input" id="nm-email" name="email" type="email" maxlength="200" placeholder="nama@itb.ac.id">
                 </div>
                 <div class="field">
-                    <label class="field__label" for="nm-unit">Unit atau instansi <span class="opt">(opsional)</span></label>
+                    <label class="field__label" for="nm-unit">Unit atau instansi</label>
                     <input class="input" id="nm-unit" name="unit" type="text" maxlength="200" placeholder="Contoh: KK Instrumentasi dan Kontrol">
                 </div>
             </section>
@@ -71,7 +72,7 @@
                     <span class="field__hint" id="nim-hint">8 digit, diawali 133.</span>
                 </div>
                 <div id="nim-match" role="status" aria-live="polite"></div>
-                <p class="field__hint">Nama dan email diambil dari Daftar NIM.</p>
+                <p class="field__hint">Nama dan email dari Daftar NIM.</p>
             </section>
             {% endif %}
             {% if not enroll_student %}
@@ -95,21 +96,35 @@
             </section>
             {% endif %}
             <section class="nm-step">
-                <h2 class="reg-step__title" id="step-card"><span class="reg-step__no"><span>{% if enroll_student %}1{% else %}3{% endif %}</span></span> <span id="card-title">Kartu NFC</span></h2>
+                <h2 class="reg-step__title" id="step-card"><span class="reg-step__no"><span>{% if enroll_student %}1{% else %}3{% endif %}</span></span> <span id="card-title">Kartu</span></h2>
                 <div class="pf-row">
                     <div class="nm-frame nm-frame--card" id="card-frame">
                         <span class="nm-frame__empty">{{ card_icon }}<span id="card-empty">Belum ada kartu</span></span>
                     </div>
                     <div>
-                        <p id="nfc-status" role="status" aria-live="polite">Tekan Baca kartu, lalu tempelkan kartu ke pembaca.</p>
+                        <p id="nfc-status" role="status" aria-live="polite"></p>
                         <div class="form__actions">
                             <button type="button" class="btn btn--secondary" id="nfc-phone" hidden>Baca dengan HP ini</button>
-                            <button type="button" class="btn btn--secondary" id="nfc-start">Baca kartu</button>
+                            {% if on_kiosk %}<button type="button" class="btn btn--secondary" id="nfc-start">Baca kartu</button>{% endif %}
                         </div>
-                        <p class="field__hint" id="nfc-phone-hint" hidden>Baca dengan HP butuh HP Android dengan NFC: aplikasi TPT RFID atau Chrome.</p>
+                        {% if not on_kiosk %}<p class="field__hint" id="nfc-phone-hint">Kartu dibaca di layar station, atau dengan HP Android admin (aplikasi Orbit atau Chrome, NFC menyala).</p>{% endif %}
                     </div>
                 </div>
             </section>
+            {% if not enroll_student %}
+            <section class="nm-step">
+                <h2 class="reg-step__title" id="step-phone"><span class="reg-step__no"><span>4</span></span> Hubungkan HP</h2>
+                <div class="pf-row">
+                    <div class="nm-frame nm-frame--hp" id="phone-frame">
+                        <span class="nm-frame__empty">{{ phone_icon }}<span id="phone-empty">Belum terhubung</span></span>
+                    </div>
+                    <div>
+                        <p id="phone-status" role="status" aria-live="polite"></p>
+                        <button type="button" class="btn btn--primary" id="phone-start">Hubungkan HP</button>
+                    </div>
+                </div>
+            </section>
+            {% endif %}
         </div>
         <div class="nm-foot reg-submit">
             <div>
@@ -137,5 +152,6 @@
 </script>
 {% if remote_photo %}<script src="{{ url_for('static', filename='js/device_camera.js') }}"></script>{% endif %}
 <script src="{{ url_for('static', filename='js/nfc-adapter.js') }}"></script>
+<script src="{{ url_for('static', filename='js/phone_link.js') }}"></script>
 <script src="{{ url_for('static', filename='js/register.js') }}"></script>
 {% endblock %}

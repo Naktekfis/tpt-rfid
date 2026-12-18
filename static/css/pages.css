@@ -1257,10 +1257,10 @@ input[type="date"].input {
 .reg-step__title.is-done .reg-step__no::before { content: "\2713"; }
 .nm-head { margin-bottom: var(--sp-4); }
 .nm-step .input { width: 100%; max-width: none; }
-.nm-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--sp-16, 64px); border-top: 1px solid var(--c-ink); }
+.nm-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--sp-10, 40px); border-top: 1px solid var(--c-ink); }
 .nm-steps--one { grid-template-columns: minmax(0, 32rem); }
 .nm-step { position: relative; display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; padding: var(--sp-4) 0 var(--sp-5); }
-.nm-step + .nm-step::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(var(--sp-16, 64px) / -2); border-left: var(--hairline); }
+.nm-step + .nm-step::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(var(--sp-10, 40px) / -2); border-left: var(--hairline); }
 .nm-step .field { gap: 4px; }
 .nm-step p { margin: 0; }
 .pf-row { display: flex; flex-direction: column; gap: var(--sp-3); }
@@ -1289,6 +1289,51 @@ input[type="date"].input {
 .opt { font-weight: 400; color: var(--c-text-muted); }
 .nm-tag { display: inline-block; margin-right: 8px; padding: 1px 8px; border: 1px solid var(--c-hairline); font-size: 12px; font-weight: 600; color: var(--c-ink); }
 @media (max-width: 1100px) { .nm-steps { column-gap: var(--sp-8); } .nm-step + .nm-step::before { left: calc(var(--sp-8) / -2); } }
+
+/* Step 4 Hubungkan HP and the card step: a cream frame until done, then an outlined "terhubung ✓" frame. */
+.nm-frame--hp { background: var(--c-fill); color: var(--c-text-muted); }
+.nm-frame.is-ready { background: var(--c-surface); border: 1px solid var(--c-ink); color: var(--c-ink); font-weight: 600; }
+.nm-frame.is-ready svg { stroke: var(--c-brand); }
+.nm-frame small { font-size: 12px; font-weight: 400; color: var(--c-text-muted); }
+.textbtn { padding: 0; border: 0; background: none; color: var(--c-brand); font: inherit; font-weight: 600; cursor: pointer; }
+.textbtn:hover { color: var(--c-brand-hover); text-decoration: underline; }
+.textbtn:disabled { color: var(--c-text-subtle); cursor: default; text-decoration: none; }
+.reg-ok { color: var(--c-brand); font-weight: 600; }
+
+/* Peminjam list: HP and Kartu state with a small icon. */
+.mark { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; white-space: nowrap; }
+.mark svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Hubungkan HP dialog (static/js/phone_link.js): QR on a teal stage left, the admin's steps right; stacked on phones. */
+.tq { width: min(960px, calc(100vw - 32px)); }
+.tq__body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.tq__stage { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-3); padding: var(--sp-6); background: var(--c-dark-2); color: var(--c-on-dark); text-align: center; }
+.tq__box { padding: 12px; background: #fff; line-height: 0; }
+.tq__box[hidden], .tq__ok[hidden] { display: none; }
+.tq__qr { width: 220px; height: 220px; image-rendering: pixelated; }
+.tq__ok { display: flex; align-items: center; justify-content: center; width: 96px; height: 96px; border-radius: 50%; background: var(--c-accent); color: var(--c-ink); font-size: 48px; font-weight: 700; }
+.tq__title { margin: 0; font-size: var(--fs-lg); font-weight: 700; }
+.tq__sub { margin: 0; max-width: 24rem; color: var(--c-on-dark-soft); font-size: var(--fs-sm); }
+.tq__side { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-5) var(--sp-6); }
+.tq__who { display: grid; grid-template-columns: 1fr auto; column-gap: var(--sp-3); padding-bottom: var(--sp-3); border-bottom: var(--hairline); }
+.tq__who .sub { grid-column: 1; }
+.tq__tag { grid-column: 2; grid-row: 1 / span 2; align-self: center; color: var(--c-warn); font-size: var(--fs-sm); font-weight: 600; }
+.tq.is-done .tq__tag { color: var(--c-brand); }
+.tq__steps h3 { margin: 0 0 var(--sp-2); font-size: var(--fs-md, 1rem); }
+.tq__steps ol { margin: 0; padding-left: 1.25rem; display: grid; gap: var(--sp-2); list-style: decimal; }
+.tq.is-done .tq__steps { display: none; }
+.tq__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); margin-top: auto; }
+.tq__wait { color: var(--c-text-muted); font-size: var(--fs-sm); }
+@media (max-width: 720px) {
+  .tq__body { grid-template-columns: 1fr; }
+  .tq__stage { padding: var(--sp-5) var(--sp-4); }
+  .tq__side { padding: var(--sp-4); }
+  .tq__foot .btn { flex: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tq__ok:not([hidden]) { animation: tq-pop 300ms ease-out; }
+  @keyframes tq-pop { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+}
 
 /* NIM: on the kiosk a number pad opens under the field while it is tapped. */
 .input--nim { max-width: 26rem; font-size: var(--fs-xl); letter-spacing: 0.12em; font-variant-numeric: tabular-nums; }

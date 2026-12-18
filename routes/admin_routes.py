@@ -50,7 +50,6 @@ def create_admin_blueprint(
     camera,
     admin_required,
     allowed_extensions,
-    card_policy=None,
 ) -> Blueprint:
     bp = Blueprint("admin_api", __name__)
 
@@ -214,7 +213,7 @@ def create_admin_blueprint(
     @admin_required
     def api_students():
         return jsonify(
-            {"success": True, "students": database.get_students_admin(card_policy)}
+            {"success": True, "students": database.get_students_admin()}
         )
 
     def _delete_result(result, what):

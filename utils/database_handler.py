@@ -25,11 +25,10 @@ from .models import (
     BorrowerProfile,
     DeletedStudent,
     FaceEmbedding,
-    NFCCardException,
     NFCCardProfile,
+    PhoneCredential,
 )
 from .helpers import utc_to_wib
-from .nfc_policy import KTM_PROFILES
 
 logger = logging.getLogger(__name__)
 
@@ -241,38 +240,14 @@ class DatabaseHandler:
         self.save_nfc_profile(card.uid)
         return True
 
-    def get_card_exception(self, uid_hmac):
-        row = NFCCardException.query.filter_by(uid_hmac=uid_hmac).first()
-        return {"kind": row.kind, "nim_hmac": row.nim_hmac} if row else None
-
-    def add_card_exception(self, uid_hmac, kind, nim_hmac=""):
-        from sqlalchemy.exc import IntegrityError
-
-        db.session.add(
-            NFCCardException(uid_hmac=uid_hmac, kind=kind, nim_hmac=nim_hmac)
-        )
-        try:
-            db.session.commit()
-        except IntegrityError:
-            db.session.rollback()
-            raise ValueError("Kartu ini sudah ada di daftar pengecualian") from None
-
-    def list_card_exceptions(self):
-        rows = NFCCardException.query.order_by(NFCCardException.id.desc()).all()
-        return [
-            {
-                "id": r.id,
-                "kind": r.kind,
-                "created_at": utc_to_wib(r.created_at).isoformat(),
-            }
-            for r in rows
-        ]
-
-    def delete_card_exception(self, exception_id):
-        row = db.session.get(NFCCardException, int(exception_id))
-        if row is None:
+    def release_student_nfc(self, student_id):
+        """Lepas kartu: drop the binding and the chip fingerprint; False if the
+        student has no card."""
+        card = StudentNFCCard.query.filter_by(student_id=int(student_id)).first()
+        if card is None:
             return False
-        db.session.delete(row)
+        NFCCardProfile.query.filter_by(uid=card.uid).delete()
+        db.session.delete(card)
         db.session.commit()
         return True
 
@@ -677,45 +652,21 @@ class DatabaseHandler:
             db.session.rollback()
             raise
 
-    def get_students_admin(self, policy=None) -> List[Dict]:
-        """Students for the admin list: contact data, NFC/legacy face data state,
-        card kind ("ktm" when the stored chip is a KTM profile, else "other";
-        a phone registration not yet tapped at the kiosk counts as its
-        "other" exception says, else "ktm"), open loans. Newest first."""
+    def get_students_admin(self) -> List[Dict]:
+        """Borrowers for the admin list: contact data, card (with the last two
+        UID bytes), linked phone, face data state, open loans. Newest first."""
         cards = dict(db.session.query(StudentNFCCard.student_id, StudentNFCCard.uid))
-        nfc_ids = set(cards)
-        other_digests = set()
-        if policy is not None and policy.can_hash:
-            other_digests = {
-                d
-                for (d,) in db.session.query(NFCCardException.uid_hmac).filter_by(
-                    kind="other"
-                )
-            }
-
-        chips = {
-            sid: (atqa, sak, ats)
-            for sid, atqa, sak, ats in db.session.query(
-                StudentNFCCard.student_id,
-                NFCCardProfile.atqa,
-                NFCCardProfile.sak,
-                NFCCardProfile.ats,
-            )
+        complete_ids = {
+            sid
+            for (sid,) in db.session.query(StudentNFCCard.student_id)
             .join(NFCCardProfile, NFCCardProfile.uid == StudentNFCCard.uid)
             .filter(NFCCardProfile.completed_at.isnot(None))
         }
-        complete_ids = set(chips)
-
-        def card_kind(sid):
-            if sid not in cards:
-                return None
-            if sid in chips:  # the chip read at a reader decides
-                atqa, sak, ats = chips[sid]
-                return "ktm" if (atqa, sak, ats) in KTM_PROFILES else "other"
-            if other_digests and policy.digest("uid", cards[sid]) in other_digests:
-                return "other"
-            return "ktm"
-
+        phones = dict(
+            db.session.query(PhoneCredential.student_id, PhoneCredential.created_at)
+            .filter(PhoneCredential.revoked_at.is_(None))
+            .all()
+        )
         face_ids = {
             sid for (sid,) in db.session.query(FaceEmbedding.student_id).distinct()
         }
@@ -740,9 +691,13 @@ class DatabaseHandler:
                 "phone": s.phone,
                 "photo_url": f"/api/student/{s.id}/photo" if s.photo_data else "",
                 "has_face": s.id in face_ids,
-                "has_nfc": s.id in nfc_ids,
-                "card_kind": card_kind(s.id),
+                "has_nfc": s.id in cards,
+                "card_tail": cards[s.id][-4:] if s.id in cards else "",
                 "nfc_profile_complete": s.id in complete_ids,
+                "phone_linked": s.id in phones,
+                "phone_linked_at": utc_to_wib(phones[s.id]).isoformat()
+                if s.id in phones
+                else None,
                 "open_loans": loans.get(s.id, 0),
                 "created_at": utc_to_wib(s.created_at).isoformat(),
                 # Non-students only; None marks a student.

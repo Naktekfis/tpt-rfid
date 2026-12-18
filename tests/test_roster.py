@@ -5,7 +5,7 @@ import io
 import openpyxl
 
 import app as app_module
-from tests.conftest import add_roster, admin_session
+from tests.conftest import add_roster, admin_session, linked_phone
 from utils import roster
 from utils.models import RosterStudent
 
@@ -144,7 +144,7 @@ def test_register_rules(client, database):
     add_roster("13300001", name="Ani Roster")
     token = client.post("/api/nfc/registration/start").get_json()["token"]
     app_module.nfc_reader.simulate_scan("01020304")
-    res = client.post("/api/register", data=dict(data, nfc_token=token, name="Spoof", email="x@y.z"))
+    res = client.post("/api/register", data=dict(data, phone_token=linked_phone(client, data["nim"]), nfc_token=token, name="Spoof", email="x@y.z"))
     assert res.status_code == 200
     s = database.get_student_by_nim("13300001")
     assert (s["name"], s["email"], s["phone"]) == ("Ani Roster", "13300001@mahasiswa.itb.ac.id", "")

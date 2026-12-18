@@ -6,8 +6,8 @@ from __future__ import annotations
 import pytest
 
 import app as app_module
-from tests.conftest import add_roster, admin_session
-from tests.test_nfc_policy import EMONEY, FORM, KTM, policy_with_db
+from tests.conftest import add_roster, admin_session, linked_phone
+from tests.test_nfc_policy import EMONEY, FORM, KTM, make_policy
 from utils.models import NFCCardProfile
 
 PHONE_UID = "04:c0:ff:ee"
@@ -16,7 +16,7 @@ UID = "04C0FFEE"
 
 @pytest.fixture()
 def policy(database, monkeypatch):
-    policy = policy_with_db(database)
+    policy = make_policy()
     monkeypatch.setattr(app_module.nfc_service, "policy", policy)
     monkeypatch.setattr(app_module, "card_policy", policy)
     return policy
@@ -40,7 +40,7 @@ def phone_register(client, uid=PHONE_UID, **form):
     res = client.post("/api/admin/nfc/phone-capture", json={"uid": uid})
     assert res.status_code == 200, res.get_json()
     return client.post(
-        "/api/register", data=dict(FORM, nfc_token=res.get_json()["token"], **form)
+        "/api/register", data=dict(FORM, phone_token=linked_phone(client, FORM["nim"]), nfc_token=res.get_json()["token"], **form)
     )
 
 
@@ -55,9 +55,7 @@ def test_phone_capture_admin_only_validated_and_pending(client, database, policy
     assert database.get_student_by_nfc(UID)
     assert row().source == "admin_phone" and row().completed_at is None
     again = client.post(url, json={"uid": PHONE_UID})
-    assert (
-        again.status_code == 409 and again.get_json()["error"] == "KTM sudah terdaftar"
-    )
+    assert again.status_code == 409 and again.get_json()["used"]
     # The phone token never occupies the kiosk reader.
     assert app_module.nfc_service.capture is None
 
@@ -77,7 +75,7 @@ def test_admin_reader_accepts_non_ktm_and_stores_complete_profile(client, reg_ad
     admin_session(client)
     token = client.post("/api/admin/cards/start").get_json()["token"]
     app_module.nfc_reader.simulate_scan(UID, EMONEY)
-    res = client.post("/api/register", data=dict(FORM, nfc_token=token))
+    res = client.post("/api/register", data=dict(FORM, phone_token=linked_phone(client, FORM["nim"]), nfc_token=token))
     assert res.status_code == 200
     assert row().source == "admin_reader" and row().completed_at is not None
     assert (row().atqa, row().sak, row().ats) == (
@@ -94,12 +92,12 @@ def test_kiosk_registration_still_refuses_non_ktm(client, reg_admin, database, p
     app_module.nfc_reader.simulate_scan(UID, EMONEY)
     assert not client.get("/api/nfc/registration").get_json()["ready"]
     assert (
-        client.post("/api/register", data=dict(FORM, nfc_token=token)).status_code
+        client.post("/api/register", data=dict(FORM, phone_token=linked_phone(client, FORM["nim"]), nfc_token=token)).status_code
         == 409
     )
     app_module.nfc_reader.simulate_scan(UID, KTM)
     assert (
-        client.post("/api/register", data=dict(FORM, nfc_token=token)).status_code
+        client.post("/api/register", data=dict(FORM, phone_token=linked_phone(client, FORM["nim"]), nfc_token=token)).status_code
         == 200
     )
     assert row().source == "kiosk" and row().completed_at is not None

@@ -2,7 +2,7 @@
 
 Only KTM chips are accepted, recognised by ATQA + SAK + ATS (all three: ATQA and
 SAK alone also match e-money and Flazz cards). One personal card is exempt, but
-only for one NIM. Both the card UID and the NIM are kept as HMAC digests keyed
+only for one NIM. A card an admin registers skips this check (any chip). Both the card UID and the NIM are kept as HMAC digests keyed
 with a secret from `.env`, so neither can be read from the repository, the
 config or a backup (an 8-digit NIM would fall to a plain hash in seconds).
 """
@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-from typing import Callable, Dict, Optional, Tuple
+from typing import Optional, Tuple
 
 # (ATQA hex, SAK, ATS hex) measured on KTMs, 2026-10-26. Batches differ in the
 # ATS, so a KTM refused at the kiosk usually just needs its profile added here.
@@ -32,7 +32,6 @@ class CardPolicy:
         special_nim_hmac: str = "",
         ktm_profiles: Tuple[Tuple[str, int, str], ...] = KTM_PROFILES,
         enforce: bool = True,
-        lookup: Optional[Callable[[str], Optional[Dict[str, str]]]] = None,
     ):
         self._pepper = pepper.encode()
         self._uid_hmac = special_uid_hmac.strip().lower()
@@ -41,8 +40,6 @@ class CardPolicy:
             (a.upper(), int(s), t.upper()) for a, s, t in ktm_profiles
         )
         self.enforce = enforce
-        # uid digest -> {"kind", "nim_hmac"} for cards an admin let through
-        self.lookup = lookup
 
     @property
     def can_hash(self) -> bool:
@@ -65,10 +62,7 @@ class CardPolicy:
         ("" = any NIM)."""
         if self.is_special(uid):
             return self._nim_hmac or "-"
-        if not self._pepper or self.lookup is None:
-            return None
-        row = self.lookup(self.digest("uid", uid))
-        return None if row is None else (row.get("nim_hmac") or "")
+        return None
 
     def is_exempt(self, uid: str) -> bool:
         return self._exemption(uid) is not None

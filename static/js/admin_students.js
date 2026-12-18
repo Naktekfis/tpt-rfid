@@ -1,6 +1,7 @@
-/* Student monitoring: loan details and a "Kelola" menu per student (bind an
- * NFC card, reset its chip fingerprint, confirmed reminder emails, delete
- * with history kept). */
+/* Peminjam list (canvas page 5): HP and Kartu state, loans, and a "Kelola"
+ * menu per borrower (hubungkan (ulang) HP, lepas HP, daftarkan / lepas kartu,
+ * reset sidik chip, confirmed reminder emails, delete with history kept).
+ * A borrower without a linked phone or a card is "Belum lengkap". */
 (function () {
     'use strict';
     const UI = window.UI;
@@ -89,14 +90,14 @@
     }
 
     async function resetProfile(student, button) {
-        const ok = await confirmation('Sidik chip kartu ' + student.name + ' dihapus. Tempelan berikutnya di kiosk menyimpannya lagi, ' +
+        const ok = await confirmation('Sidik chip kartu ' + student.name + ' dihapus. Tempelan berikutnya di station menyimpannya lagi, ' +
             'jadi pastikan yang menempel nanti adalah ' + student.name + ' dengan kartu aslinya.',
-            'Reset sidik kartu?', 'Reset sidik kartu', true);
+            'Reset sidik chip?', 'Reset sidik chip', true);
         if (!ok) return;
         button.disabled = true;
         try {
             const result = await UI.postJSON('/api/admin/students/' + encodeURIComponent(student.student_id) + '/nfc/reset', {});
-            UI.toast(result.success ? 'Sidik kartu direset; minta ' + student.name + ' menempel kartu di kiosk.' : result.error || 'Reset gagal.', result.success ? 'ok' : 'danger');
+            UI.toast(result.success ? 'Sidik chip direset; minta ' + student.name + ' menempel kartu di station.' : result.error || 'Reset gagal.', result.success ? 'ok' : 'danger');
             if (result.success) load();
         } catch (error) {
             UI.toast('Tidak dapat menghubungi server.', 'danger');
@@ -105,9 +106,49 @@
         }
     }
 
-    function cardCell(student) {
-        if (!student.has_nfc) return h('td', null, h('span', { class: 'status status--muted', text: 'Belum ada' }));
-        return h('td', null, h('span', { class: 'status', text: 'Terdaftar' }));
+    const PHONE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2"></rect><path d="M10 18.5h4"></path></svg>';
+    const CARD_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="1"></rect><path d="M7 11h5"></path></svg>';
+    function mark(ok, icon, yes, no) {
+        const el = h('span', { class: 'mark' + (ok ? '' : ' status--warn') });
+        el.innerHTML = icon;  // constant markup
+        el.appendChild(document.createTextNode(ok ? yes : no));
+        return h('td', null, el);
+    }
+    function incomplete(s) { return !s.phone_linked || !s.has_nfc; }
+    function tail(s) { return s.card_tail ? '•• •• ' + s.card_tail.slice(0, 2) + ' ' + s.card_tail.slice(2) : ''; }
+
+    async function simplePost(url, okText, button) {
+        button.disabled = true;
+        try {
+            const result = await UI.postJSON(url, {});
+            const ok = result.success || result.ok;
+            UI.toast(ok ? okText : result.error || 'Gagal.', ok ? 'ok' : 'danger');
+            if (ok) load();
+        } catch (error) {
+            UI.toast('Tidak dapat menghubungi server.', 'danger');
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    async function linkPhone(student) {
+        const token = await window.PhoneLink.open({ student_id: student.student_id }, student);
+        if (token) { UI.toast('HP ' + student.name + ' terhubung.', 'ok'); load(); }
+    }
+
+    async function unlinkPhone(student, button) {
+        const f = window.PhoneLink.firstName(student.name);
+        const ok = await confirmation('Passkey dicabut. ' + f + ' tidak bisa pinjam lewat HP sampai dihubungkan lagi.',
+            'Lepas HP ' + student.name + '?', 'Lepas HP', true);
+        if (ok) simplePost('/api/admin/students/' + encodeURIComponent(student.student_id) + '/phone/revoke', 'HP ' + student.name + ' dilepas.', button);
+    }
+
+    async function releaseCard(student, button) {
+        const f = window.PhoneLink.firstName(student.name);
+        const ok = await confirmation('Kartu ' + tail(student) + ' bisa didaftarkan lagi ke siapa saja. ' + f +
+            ' ditandai Belum lengkap sampai kartu baru didaftarkan. Riwayat peminjaman tetap tersimpan.',
+            'Lepas kartu ' + student.name + '?', 'Lepas kartu', true);
+        if (ok) simplePost('/api/admin/students/' + encodeURIComponent(student.student_id) + '/nfc/release', 'Kartu ' + student.name + ' dilepas.', button);
     }
 
     function render() {
@@ -119,13 +160,13 @@
             if (['Dosen', 'Tendik', 'Lain-lain'].indexOf(filter) >= 0 && student.category !== filter) return false;
             if (filter === 'borrowed' && !loans.length) return false;
             if (filter === 'overdue' && !loans.some(function (t) { return t.is_overdue; })) return false;
-            if (filter === 'no-card' && student.has_nfc) return false;
+            if (filter === 'incomplete' && !incomplete(student)) return false;
             return !query || [student.name, student.nim, student.email, student.phone, student.unit].some(function (value) {
                 return value && value.toLowerCase().indexOf(query) >= 0;
             });
         });
         $('students-count').textContent = mine.length + (NON ? ' orang' : ' mahasiswa') + ' · ' +
-            mine.filter(function (s) { return s.has_nfc; }).length + ' dengan kartu terdaftar';
+            mine.filter(incomplete).length + ' belum lengkap';
         const body = $('students-body');
         body.textContent = '';
         if (!rows.length) {
@@ -140,16 +181,29 @@
                     h('span', { class: 'sub' + (loan.is_overdue ? ' status--warn' : ''),
                         text: (loan.is_overdue ? 'Terlambat · ' : 'Batas: ') + UI.formatWibDate(loan.due_at, true) })));
             });
+            const f = window.PhoneLink.firstName(student.name);
             const items = [];
-            if (!student.has_nfc) items.push({ label: 'Daftarkan kartu', desc: 'Hubungkan kartu ke ' + student.name,
-                onSelect: function () {
-                    window.location.href = CFG.registerUrl + '?student_id=' + encodeURIComponent(student.student_id);
-                } });
-            if (student.has_nfc && student.nfc_profile_complete) items.push({ label: 'Reset sidik kartu',
-                desc: 'Kiosk menyimpan ulang chip kartu pada tempelan berikutnya',
+            if (student.phone_linked) {
+                items.push({ label: 'Hubungkan ulang HP', desc: f + ' membuat passkey baru di HP barunya. Passkey lama dicabut.',
+                    onSelect: function () { linkPhone(student); } });
+                items.push({ label: 'Lepas HP', desc: 'Passkey dicabut. ' + f + ' tidak bisa pinjam lewat HP sampai dihubungkan lagi',
+                    onSelect: function () { unlinkPhone(student, menu); } });
+            } else {
+                items.push({ label: 'Hubungkan HP', desc: 'Minta ' + f + ' men-scan QR dengan kamera HP-nya',
+                    onSelect: function () { linkPhone(student); } });
+            }
+            if (student.has_nfc) {
+                items.push({ label: 'Lepas kartu', desc: 'Kartu ' + tail(student) + ' bisa didaftarkan lagi ke siapa saja',
+                    onSelect: function () { releaseCard(student, menu); } });
+            } else {
+                items.push({ label: 'Daftarkan kartu', desc: 'Baca kartu ' + f + ' di station atau dengan HP admin',
+                    onSelect: function () {
+                        window.location.href = CFG.registerUrl + '?student_id=' + encodeURIComponent(student.student_id);
+                    } });
+            }
+            if (student.has_nfc && student.nfc_profile_complete) items.push({ label: 'Reset sidik chip',
+                desc: 'Station menyimpan ulang chip pada tempelan berikutnya',
                 onSelect: function () { resetProfile(student, menu); } });
-            items.push({ label: 'Hubungkan HP', desc: 'Passkey HP lama (jika ada) diganti',
-                onSelect: function () { linkPhone(student); } });
             if (student.email) loans.forEach(function (loan) {
                 items.push({ label: 'Kirim pengingat', desc: loan.name + ' · ke ' + student.email,
                     onSelect: function () { remind(student, loan, menu); } });
@@ -160,27 +214,10 @@
             const menu = UI.rowMenu('Kelola', items);
             const actions = h('td', { class: 'actions' }, menu);
             body.appendChild(h('tr', null, h('td', null, person(student)),
-                h('td', null, h('span', { class: 'num', text: student.email })),
-                cardCell(student),
+                mark(student.phone_linked, PHONE_ICON, 'Terhubung', 'Belum terhubung'),
+                mark(student.has_nfc, CARD_ICON, 'Terdaftar', 'Belum ada'),
                 details, actions));
         });
-    }
-
-    // shortcut: QR shown in the photo lightbox; session B replaces this with the R2StTautkanHP dialog.
-    async function linkPhone(student) {
-        const r = await UI.postJSON('/api/admin/phone-link/start', { student_id: student.student_id });
-        if (!r.qr) { UI.toast(r.error || 'Gagal membuat QR.', 'danger'); return; }
-        UI.lightbox(r.qr, 'Minta ' + student.name + ' men-scan QR ini dengan HP-nya');
-        const box = document.querySelector('dialog.lightbox');
-        const poll = setInterval(async function () {
-            if (!box.open) { clearInterval(poll); return; }
-            const st = await UI.fetchJSON('/api/admin/phone-link/' + encodeURIComponent(r.token) + '/status');
-            if (st.status === 'pending') return;
-            clearInterval(poll);
-            box.close();
-            UI.toast(st.status === 'done' ? 'HP ' + student.name + ' terhubung.' : 'QR kedaluwarsa, coba lagi.',
-                st.status === 'done' ? 'ok' : 'danger');
-        }, 2000);
     }
 
     async function load() {

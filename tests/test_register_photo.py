@@ -5,7 +5,7 @@ from collections import deque
 import pytest
 
 import app as app_module
-from tests.conftest import TEST_PIN, add_roster, admin_session
+from tests.conftest import TEST_PIN, add_roster, admin_session, linked_phone
 from tests.test_students import FORM
 from utils.face import Face
 from utils.photo_capture import PhotoCapture, PhotoSettings
@@ -95,7 +95,7 @@ def photo(monkeypatch):
 def register(client, **extra):
     token = client.post("/api/nfc/registration/start").get_json()["token"]
     app_module.nfc_reader.simulate_scan("01020304")
-    return client.post("/api/register", data=dict(FORM, nfc_token=token, **extra))
+    return client.post("/api/register", data=dict(FORM, phone_token=linked_phone(client, FORM["nim"]), nfc_token=token, **extra))
 
 
 def test_registration_needs_the_photo_and_stores_it(client, reg_admin, photo):
@@ -121,7 +121,7 @@ def test_another_browser_cannot_use_the_photo(app, client, reg_admin, photo):
     token = other.post("/api/nfc/registration/start").get_json()["token"]
     app_module.nfc_reader.simulate_scan("01020304")
     resp = other.post(
-        "/api/register", data=dict(FORM, nfc_token=token, photo_token=started["token"])
+        "/api/register", data=dict(FORM, phone_token=linked_phone(other, FORM["nim"]), nfc_token=token, photo_token=started["token"])
     )
     assert resp.status_code == 400
 
@@ -174,6 +174,14 @@ def upload(client, body, **kw):
     )
 
 
+def phone_card(client):
+    """Card read by the admin phone (Web NFC): the only card read off the station."""
+    res = client.post(
+        "/api/admin/nfc/phone-capture", json={"uid": "01:02:03:04"}, environ_base=REMOTE
+    )
+    return res.get_json()["token"]
+
+
 def test_remote_admin_uploads_the_photo_and_registers_with_it(admin_client):
     add_roster(FORM["nim"])
     client = remote_admin(admin_client)
@@ -181,11 +189,10 @@ def test_remote_admin_uploads_the_photo_and_registers_with_it(admin_client):
     resp = upload(client, jpeg)
     assert resp.status_code == 200 and resp.get_json()["state"] == "ready"
     token = resp.get_json()["token"]
-    nfc = client.post("/api/nfc/registration/start", environ_base=REMOTE)
-    app_module.nfc_reader.simulate_scan("01020304")
+    phone = linked_phone(client, FORM["nim"])
     resp = client.post(
         "/api/register",
-        data=dict(FORM, nfc_token=nfc.get_json()["token"], photo_token=token),
+        data=dict(FORM, nfc_token=phone_card(client), photo_token=token, phone_token=phone),
         environ_base=REMOTE,
     )
     assert resp.status_code == 200
@@ -193,19 +200,15 @@ def test_remote_admin_uploads_the_photo_and_registers_with_it(admin_client):
     assert client.get(f"/api/student/{sid}/photo").data == jpeg
 
 
-def test_remote_admin_may_register_without_a_photo_while_the_kiosk_camera_is_on(
-    admin_client, photo
-):
+def test_remote_admin_must_send_a_photo(admin_client):
     add_roster(FORM["nim"])
     client = remote_admin(admin_client)
-    nfc = client.post("/api/nfc/registration/start", environ_base=REMOTE)
-    app_module.nfc_reader.simulate_scan("01020304")
     resp = client.post(
         "/api/register",
-        data=dict(FORM, nfc_token=nfc.get_json()["token"]),
+        data=dict(FORM, nfc_token=phone_card(client), phone_token=linked_phone(client, FORM["nim"])),
         environ_base=REMOTE,
     )
-    assert resp.status_code == 200 and resp.get_json()["success"]
+    assert resp.status_code == 400 and resp.get_json()["photo_missing"]
 
 
 def test_upload_needs_an_admin_session(client):
