@@ -64,6 +64,12 @@ class VX6336Beeper:
                 ser = None
 
 
+# Mixer, IF gain, threshold. Factory 2,6,0x00B0 saturates on the strong tags
+# of this rack; 1,4 doubles reads of the weak ones and still hears all (probe
+# 2026-12-18). Less gain (0,x) loses tags below about -58 dBm.
+DEMOD_DEFAULT = (1, 4, 0x00B0)
+
+
 class RMT01Reader(_ScanState):
     mode = "rmt01"
     scan_mode = "stream"
@@ -80,6 +86,7 @@ class RMT01Reader(_ScanState):
         power_cdbm: int = 2600,
         hop: Sequence[int] = (8, 9, 10, 11),
         query: Sequence[int] = (4, 0, 0),
+        demod: Sequence[int] = DEMOD_DEFAULT,
         rssi_min: Optional[int] = None,
         beeper: Optional[VX6336Beeper] = None,
         serial_factory: Optional[Callable[[], object]] = None,
@@ -98,7 +105,10 @@ class RMT01Reader(_ScanState):
             rmt01.auto_hop_command(True),
             rmt01.set_power_command(power_cdbm),
             rmt01.set_query_command(*query),
+            rmt01.set_demod_command(*demod),
+            rmt01.select_mode_command(1),  # no Select; undoes a probe run
         ]
+        self.demod = tuple(demod)
         self._serial_factory = serial_factory or (lambda: _open(port, rmt01.BAUDRATE))
         self.debouncer = ScanDebouncer(absent_timeout)
         self._stop = threading.Event()
@@ -227,12 +237,13 @@ class RMT01Reader(_ScanState):
             self.hop,
             query["raw"],
         )
-        fingerprint = "rmt01:{}:{}:p{}:h{}:q{:04x}".format(
+        fingerprint = "rmt01:{}:{}:p{}:h{}:q{:04x}:d{}".format(
             info.hardware,
             info.software,
             power,
             "-".join(map(str, self.hop)),
             info.query,
+            "-".join(map(str, self.demod)),
         )
         if self._rf_fingerprint not in (None, fingerprint):
             logger.warning(

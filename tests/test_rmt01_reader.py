@@ -79,7 +79,7 @@ def test_configure_then_stream_rounds_with_rssi_floor():
     assert reader.reader_info.power_cdbm == 2600
     assert (
         reader.status()["rf_config_fingerprint"]
-        == "rmt01:M100 26dBm V1.0:M100 26dBm V1.0:p2600:h8-9-10-11:q1020"
+        == "rmt01:M100 26dBm V1.0:M100 26dBm V1.0:p2600:h8-9-10-11:q1020:d1-4-176"
     )
     assert rounds and all(r == [NEAR] for r in rounds)
     assert reader.diagnostics()["below_rssi_total"] > 0

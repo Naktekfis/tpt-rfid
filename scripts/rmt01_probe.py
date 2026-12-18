@@ -4,12 +4,15 @@ Stop the app first; only one program can hold the serial port.
 
   .venv/bin/python scripts/rmt01_probe.py [port] [--raw]
       [--power DBM] [--query Q,S,T] [--hop 8,9,10,11] [--demod MIX,IF,TH]
-      [--stats] [--duration S] [--json FILE]
+      [--select-reset] [--stats] [--duration S] [--json FILE]
 
 Without options it only reads: module info, region, channel, power, Query,
 demodulator. --power/--query/--hop/--demod first switch the reader to volatile
 settings (0x09 00; lost on power-off) and then apply them. --hop also sets
 region 01 and turns hopping on; channels 0..11 = 920.125..922.875 MHz.
+--select-reset sends a Select that puts every tag's S0 flag back to A before
+each operation (0x0C + mode 0x12 00).
+--target-toggle S flips the Query target A/B every S seconds during --stats.
 --stats runs multi-poll inventory (0x27) for --duration seconds and prints,
 per EPC: reads/s, share of 100 ms windows with a read, longest gap, RSSI.
 """
@@ -107,18 +110,25 @@ def apply_settings(ser, args) -> None:
         commands.append(rmt01.set_query_command(*ints(args.query)))
     if args.demod:
         commands.append(rmt01.set_demod_command(*ints(args.demod)))
+    if args.select_reset:
+        commands += [rmt01.select_all_command(), rmt01.select_mode_command(0)]
+    else:  # undo an earlier run's --select-reset (volatile settings persist)
+        commands.append(rmt01.select_mode_command(1))
     for command in commands:
         ok = checked(ser, command, args.raw, f"0x{command[2]:02X}")
         print(f"  set 0x{command[2]:02X}: {'ok' if ok else 'FAILED'}")
 
 
-def run_stats(ser, duration: float, raw: bool) -> Dict[str, dict]:
+def run_stats(
+    ser, duration: float, raw: bool, toggle: Optional[float] = None, query=None
+) -> Dict[str, dict]:
     reads: Dict[str, List[float]] = {}
     rssi: Dict[str, List[int]] = {}
     splitter = rmt01.FrameSplitter()
     ser.reset_input_buffer()
     ser.write(rmt01.multi_inventory_command())
-    start = last_frame = time.monotonic()
+    start = last_frame = last_toggle = time.monotonic()
+    target = 0
     end = start + duration
     while time.monotonic() < end:
         chunk = ser.read(ser.in_waiting or 1)
@@ -133,6 +143,13 @@ def run_stats(ser, duration: float, raw: bool) -> Dict[str, dict]:
                 print(
                     f"  <- type {frame.type:02x} cmd {frame.cmd:02x} {frame.params.hex(' ')}"
                 )
+        if toggle and now - last_toggle >= toggle:
+            # Dual target: inventory A->B, then B->A, so read tags answer again.
+            target ^= 1
+            ser.write(rmt01.read_command(rmt01.CMD_STOP_MULTI))
+            ser.write(rmt01.set_query_command(query[0], query[1], target))
+            ser.write(rmt01.multi_inventory_command())
+            last_toggle = last_frame = now
         # shortcut: re-arm after 1 s of silence; the docs do not say how a finished 0x27 ends
         if now - last_frame > 1.0:
             ser.write(rmt01.read_command(rmt01.CMD_STOP_MULTI))
@@ -166,17 +183,36 @@ def main() -> int:
     parser.add_argument("--query", help="Q,SESSION,TARGET e.g. 4,0,0 (volatile)")
     parser.add_argument("--hop", help="channels 0..11 e.g. 8,9,10,11 (volatile)")
     parser.add_argument("--demod", help="MIXER,IF,THRESHOLD e.g. 3,6,0x1B0 (volatile)")
+    parser.add_argument(
+        "--select-reset", action="store_true", help="Select all tags to S0=A each round"
+    )
+    parser.add_argument(
+        "--target-toggle", type=float, help="seconds between Query target A/B flips"
+    )
     parser.add_argument("--stats", action="store_true", help="measure reads")
     parser.add_argument("--duration", type=float, default=40.0)
     parser.add_argument("--json", help="write settings and stats to this file")
     args = parser.parse_args()
 
     with serial.Serial(args.port, rmt01.BAUDRATE, timeout=0.05) as ser:
-        if any(v is not None for v in (args.power, args.query, args.hop, args.demod)):
+        if (
+            any(v is not None for v in (args.power, args.query, args.hop, args.demod))
+            or args.select_reset
+        ):
             apply_settings(ser, args)
         settings = read_settings(ser, args.raw)
         print(json.dumps(settings, indent=2))
-        stats = run_stats(ser, args.duration, args.raw) if args.stats else {}
+        stats = (
+            run_stats(
+                ser,
+                args.duration,
+                args.raw,
+                args.target_toggle,
+                ints(args.query or "4,0,0"),
+            )
+            if args.stats
+            else {}
+        )
     for epc, s in stats.items():
         print(
             f"{epc}  {s['reads_per_s']:6.1f}/s  {s['window_pct']:5.1f}%  "

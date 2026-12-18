@@ -129,6 +129,7 @@ rfid_reader = create_rfid_reader(
         hop=app.config.get("RFID_RMT01_HOP", [8, 9, 10, 11]),
         query=app.config.get("RFID_RMT01_QUERY", [4, 0, 0]),
         rssi_min=app.config.get("RFID_RMT01_RSSI_MIN"),
+        demod=app.config.get("RFID_RMT01_DEMOD", [1, 4, 0xB0]),
     ),
 )
 # Admin experiment mode (Perekaman UHF): pauses presence handling and station.
