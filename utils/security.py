@@ -224,13 +224,13 @@ class EvidenceStore:
         # Use occurrence time, since acknowledgement changes the file mtime.
         return sorted(result, key=lambda event: event["started_at"], reverse=True)[:limit]
 
-    def _used_bytes(self):
+    def used_bytes(self):
         return sum(path.stat().st_size for path in self.directory.rglob("*.jpg"))
 
     def _make_room(self, size, keep=None):
         """Delete the oldest clips (never photos or records) until `size`
         bytes fit under the limit; False if they still do not fit."""
-        used = self._used_bytes()
+        used = self.used_bytes()
         if used + size <= self.max_storage_bytes:
             return True
         clips = self.directory / "clips"

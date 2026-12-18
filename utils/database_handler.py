@@ -821,6 +821,30 @@ class DatabaseHandler:
         )
         return [alarm.to_dict() for alarm in alarms]
 
+    def get_unit_history(self, tool_id: int, limit: int = 5) -> List[Dict]:
+        """Newest loans and "Diambil tanpa izin" markers of one unit, merged:
+        {at, kind ("loan"|"taken"), student_name, ended_at}, WIB strings."""
+        loans = (
+            Transaction.query.filter_by(tool_id=tool_id)
+            .order_by(Transaction.borrow_time.desc())
+            .limit(limit)
+            .all()
+        )
+        alarms = (
+            AlarmEvent.query.filter_by(tool_id=tool_id)
+            .order_by(AlarmEvent.started_at.desc())
+            .limit(limit)
+            .all()
+        )
+        rows = [(t.borrow_time, "loan", t.student_name, t.return_time) for t in loans]
+        rows += [(a.started_at, "taken", None, a.ended_at) for a in alarms]
+        rows.sort(key=lambda r: r[0], reverse=True)
+        return [
+            {"at": utc_to_wib(at).isoformat(), "kind": kind, "student_name": name,
+             "ended_at": utc_to_wib(ended).isoformat() if ended else None}
+            for at, kind, name, ended in rows[:limit]
+        ]
+
     def get_tools_presence(self) -> List[Dict]:
         return [
             t.to_dict()

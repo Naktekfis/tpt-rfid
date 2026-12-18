@@ -19,7 +19,9 @@ def create_security_blueprint(service, database, admin_required):
         history = service.store.events()
         response = jsonify(success=True, condition=service.condition,
                            events=history, alarms=alarms,
-                           evidence_storage_error=bool(service.storage_error))
+                           evidence_storage_error=bool(service.storage_error),
+                           storage={"used": service.store.used_bytes(),
+                                    "limit": service.store.max_storage_bytes})
         response.headers["Cache-Control"] = "no-store"
         return response
 

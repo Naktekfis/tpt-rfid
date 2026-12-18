@@ -416,6 +416,24 @@ def test_markers_are_admin_only_and_passive(client, database):
     assert client.get(url).get_json()["markers"] == []
 
 
+def test_unit_history_merges_loans_and_markers(client, app_kiosk, alice, database):
+    """Unit sheet on Alat: newest first, loans and "Diambil tanpa izin" together."""
+    t = make_tool(database, "T1")
+    database.create_alarm(int(t["tool_id"]))
+    database.close_alarms_for_tool(int(t["tool_id"]), "returned")
+    app_kiosk.start_session(alice)
+    assert app_kiosk.on_tool_left({"id": int(t["tool_id"]), "status": "available"})
+    url = "/api/admin/tool_units/%s/history" % t["tool_id"]
+    assert client.get(url, headers={"Accept": "application/json"}).status_code == 401
+    assert client.post("/api/admin/login", json={"pin": TEST_PIN}).status_code == 200
+    history = client.get(url).get_json()["history"]
+    assert [e["kind"] for e in history] == ["loan", "taken"]
+    assert history[0]["student_name"] and history[0]["ended_at"] is None
+    assert history[1]["ended_at"]
+    storage = client.get("/api/admin/security").get_json()["storage"]
+    assert storage["used"] >= 0 and storage["limit"] > 0
+
+
 def test_exit_desktop_only_from_kiosk_screen(client, monkeypatch):
     import routes.kiosk_routes as kr
 
