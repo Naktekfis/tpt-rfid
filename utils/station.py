@@ -34,7 +34,7 @@ class Station:
         session_seconds: float = 60.0,
         extend_seconds: float = 30.0,
         max_seconds: float = 120.0,
-        alarm_grace_seconds: float = 30.0,
+        alarm_grace_seconds: float = 60.0,
         experiment=None,
     ):
         self.app = app
