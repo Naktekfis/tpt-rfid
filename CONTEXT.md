@@ -4,7 +4,7 @@ Shared domain memory for Claude Code and Codex. Verify against the current code;
 session progress belongs in `.claude/handoff/`, and working rules in `AGENTS.md`.
 
 **Student**:
-A registered borrower with name, NIM, email, phone, optional photo, and optional legacy RFID UID. NFC cards support station identification; existing face embeddings are retained as legacy data.
+A registered borrower with name, NIM, email, phone, optional photo, and optional legacy RFID UID. NFC cards and a phone passkey (`PhoneCredential`) support station identification; existing face embeddings are retained as legacy data.
 _Avoid_: user, member
 
 **Tool**:
@@ -16,7 +16,7 @@ One borrow of one Tool by one Student, closed when the Tool is returned. Keeps c
 _Avoid_: loan record, history entry
 
 **RFID UID**:
-The tag identifier read by the USB UHF reader (EPC as uppercase hex). Students retain a legacy optional RFID UID; the station uses a separate NFC card binding (RC522 reader).
+The tag identifier read by the USB UHF reader (EPC as uppercase hex). Students retain a legacy optional RFID UID; the station uses a separate NFC card binding (reader model set by `NFC_READER_MODEL`, see AGENTS.md).
 _Avoid_: card number, tag ID
 
 **Admin**:
@@ -28,7 +28,9 @@ Lab staff signed in with the admin PIN; can see borrowers, add tools, export his
 - **Station session**: a short window attributing tool movements to an identified student; distinct from the loan period and the admin login session.
 - **Unverified return**: a tool has physically returned, but its return still needs NFC borrower verification or admin verification (`Transaction.return_verified`).
 - **Returned by**: the student recorded as returning a tool (`returned_by_id`), who may differ from the borrower.
-- **Alarm grace window**: time during which late identification can attribute an alarmed tool departure to a student.
+- **Diambil tanpa izin**: passive marker on an `AlarmEvent` for a tool that left the rack outside a station session; no acknowledge, cleared when the unit is read on the rack again.
+- **Grace window** (`ALARM_GRACE_SECONDS`, 30 s): a "Diambil tanpa izin" marker this young becomes a borrow by the student who logs in next.
+- **Phone passkey**: WebAuthn credential linked to a student (`utils/phone_login.py`); the station QR (30 s) opens `/p/<token>` to log in.
 
 Sources: `utils/models.py`, `utils/station.py`, `config.py` and the shared NFC handoffs dated 2026-10-23.
 
