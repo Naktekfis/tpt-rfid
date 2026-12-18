@@ -12,9 +12,17 @@
     const PIN_AFTER_FAILS = 3;
     let fails = 0;
 
-    function showPin() {
+    // afterFails: the station gave up on the face; the face button goes and a notice says why.
+    function showPin(afterFails) {
         $('login-form').hidden = false;
-        $('pin-label').hidden = false;
+        if (!afterFails) {
+            if (document.querySelector('.login--kiosk')) $('login-lead').textContent = 'Masuk dengan wajah belum tersedia. Masuk dengan PIN.';
+            return;
+        }
+        $('face-login').hidden = true;
+        $('face-fail').hidden = false;
+        $('login-lead').hidden = true;
+        document.querySelector('.page.login').classList.add('is-typing');
     }
 
     async function init() {
@@ -25,14 +33,14 @@
             // timeout or network error: fall through to the PIN
         }
         if (!status.success || !status.available || !status.local) {
-            showPin();  // no face login here (PC, phone, camera off): the PIN is the way in
+            showPin(false);  // no face login here (PC, phone, camera off): the PIN is the way in
             return;
         }
         $('face-login').hidden = false;
         const start = $('face-start');
         start.addEventListener('click', async function () {
             start.hidden = true;
-            // Kiosk CSS moves the camera into the dark hero and hides the PIN form meanwhile.
+            // Station CSS moves the camera into the dark hero meanwhile.
             const page = document.querySelector('.page.login');
             page.classList.add('is-face');
             const a = await window.FaceAttempt.run('/api/admin/face/login/start', {}, {
@@ -49,8 +57,8 @@
                 return;
             }
             start.hidden = false;
-            start.textContent = 'Coba lagi dengan wajah';
-            if (a && a.state === 'failed' && ++fails >= PIN_AFTER_FAILS) showPin();
+            $('face-start-label').textContent = 'Coba lagi dengan wajah';
+            if (a && a.state === 'failed' && ++fails >= PIN_AFTER_FAILS) showPin(true);
         });
     }
 

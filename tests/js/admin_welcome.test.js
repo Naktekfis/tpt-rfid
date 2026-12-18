@@ -1,4 +1,4 @@
-// Due-time wording on the Ringkasan loan list (static/js/admin_welcome.js, pure, no DOM).
+// Due-time wording on the Home loan list (static/js/admin_welcome.js, pure, no DOM).
 // Run: node --test tests/js/admin_welcome.test.js
 const assert = require('node:assert/strict');
 const { test } = require('node:test');

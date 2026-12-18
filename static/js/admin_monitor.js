@@ -116,9 +116,10 @@
         } finally { markersLoading = false; }
     }
 
+    // Under the red status: when it left the rack, and the camera clip. Clears by itself on a rack read.
     function markerLabel(m) {
         return h('span', { class: 'marker' },
-            h('span', { class: 'marker__text', text: 'Diambil tanpa izin · ' + m.since }),
+            h('span', { class: 'marker__text', text: 'Diambil ' + m.since }),
             m.clip_url ? h('a', { class: 'marker__clip', href: m.clip_url, text: 'Lihat klip' }) : null);
     }
 
@@ -126,6 +127,11 @@
 
     function toolStatus(t) {
         const kind = B.markOf(t);
+        if (markers[t.tool_id]) {
+            return h('span', { class: 'legend__item' },
+                h('span', { class: 'unit-mark unit-mark--missing', 'aria-hidden': 'true' }),
+                h('span', { class: 'status status--danger', text: 'Diambil tanpa izin' }));
+        }
         const label = {
             present: ['Di rak', ''],
             borrowed: ['Dipinjam', ''],
@@ -177,7 +183,9 @@
             }), types.map(function (t) { return [t.type_id, t.name]; })]);
         if (key === lastToolsKey) return;
         lastToolsKey = key;
-        const rows = tools.filter(function (t) {
+        const rows = tools.slice().sort(function (a, b) {
+            return !!markers[b.tool_id] - !!markers[a.tool_id];  // taken without permission first
+        }).filter(function (t) {
             if (status === 'borrowed' && t.status !== 'borrowed') return false;
             if (status === 'overdue' && !t.is_overdue) return false;
             if (range && !matchesDate(t, range)) return false;
@@ -188,8 +196,9 @@
         });
         const borrowed = tools.filter(function (t) { return t.status === 'borrowed'; }).length;
         const overdue = tools.filter(function (t) { return t.is_overdue; }).length;
+        const taken = tools.filter(function (t) { return markers[t.tool_id]; }).length;
         $('loans-count').textContent = borrowed + ' dipinjam' + (overdue ? ' · ' + overdue + ' terlambat' : '') +
-            ' · ' + tools.length + ' alat';
+            (taken ? ' · ' + taken + ' diambil tanpa izin' : '') + ' · ' + tools.length + ' alat';
         const body = $('loans-body');
         body.textContent = '';
         if (!rows.length) {
@@ -211,11 +220,12 @@
                 { label: 'Hapus unit', desc: borrowed ? 'Kembalikan dulu sebelum dihapus' : 'Riwayat peminjaman tetap tersimpan',
                     danger: true, separate: true, onSelect: function () { deleteTool(t, menu); } },
             ]);
-            body.appendChild(h('tr', null,
-                h('td', null, h('strong', { text: t.name }), h('span', { class: 'sub num', text: t.rfid_uid || '' })),
+            body.appendChild(h('tr', markers[t.tool_id] ? { class: 'row--taken' } : null,
+                h('td', null, h('strong', { text: t.name }), h('span', { class: 'sub num', text: t.rfid_uid || '' }),
+                    markers[t.tool_id] ? h('span', { class: 'taken-m' }, markerLabel(markers[t.tool_id])) : null),  // phone row 2
                 h('td', null, borrowed ? personCell(t.borrower_name, t.borrower_nim, t.borrower_photo_url) : h('span', { class: 'muted', text: '-' })),
-                h('td', { class: 'num', text: borrowed ? UI.formatWibDate(t.borrow_time_wib, true) : '' }),
-                h('td', { class: 'num' + (t.is_overdue ? ' status status--warn' : ''), text: borrowed ? UI.formatWibDate(t.due_at, true) : '' }),
+                h('td', { class: 'num' }, borrowed ? UI.wibDateEl(t.borrow_time_wib, true) : null),
+                h('td', { class: 'num' + (t.is_overdue ? ' status status--warn' : '') }, borrowed ? UI.wibDateEl(t.due_at, true) : null),
                 h('td', null, toolStatus(t), markers[t.tool_id] ? markerLabel(markers[t.tool_id]) : null,
                     readers && t.rfid_uid ? h('span', {
                     class: 'sub num', 'data-reader-epc': t.rfid_uid,
@@ -319,7 +329,9 @@
             readers = res.readers || null;
             renderTools();
             updateReaderRates();
-            $('updated').textContent = 'Diperbarui ' + CLOCK.format(new Date()).replace(':', '.');
+            const at = CLOCK.format(new Date()).replace(':', '.');
+            $('updated').textContent = 'Diperbarui ' + at;
+            $('ptop-sub').textContent = tools.length + ' unit · diperbarui ' + at;  // phone title bar subtitle
         } catch (e) {
             UI.loadNotice('tools-error', 'Daftar alat belum dapat diperbarui. Data terakhir tetap ditampilkan; mencoba kembali otomatis.', loadLists);
             if (!toolsLoaded) {

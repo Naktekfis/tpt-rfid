@@ -1,24 +1,20 @@
 {% extends "app_base.html" %}
 {% from "_brand.html" import orbit, credit %}
 {# No admin shell here: hero + form on PC, just the form with a small logo header on phones. #}
-{% block title %}Login Admin — Orbit{% endblock %}
+{% block title %}Orbit{% endblock %}
 
 {% block header %}{% endblock %}
 
 {% block content %}
+{# Canvas page 2: dark hero left (logo, photo, line, credit), form right; phone = photo banner, form, credit.
+   Station: face only; the PIN pad appears after 3 failed face tries (admin_login.js). #}
+{% set pin_cells %}{% for i in range(6) %}<span class="pin__cell" aria-hidden="true"></span>{% endfor %}{% endset %}
 <div class="page login{% if on_kiosk %} login--kiosk{% endif %}">
     <aside class="login__hero"{% if not on_kiosk %} aria-hidden="true"{% endif %}>
-        {% if on_kiosk %}
-        <div class="login__top">
-            <a class="kback" href="{{ url_for('kiosk_page') }}"><span aria-hidden="true">‹</span> Home</a>
-            <div class="brandbar__brand">{{ orbit() }}</div>
-        </div>
-        {% else %}
-        {# PC and phone (canvas HPLogin): lockup A. #}
         <div class="login__top">
             <div class="brandbar__brand">{{ orbit() }}</div>
+            {% if on_kiosk %}<span class="login__clock num" data-clock>--.--</span>{% endif %}
         </div>
-        {% endif %}
         <div class="login__photo"></div>
         {% if on_kiosk %}
         <div class="camera-panel camera-panel--mirror login__cam">
@@ -27,22 +23,22 @@
             <svg class="camera-panel__guide" viewBox="0 0 300 380" aria-hidden="true"><ellipse cx="150" cy="190" rx="130" ry="170"></ellipse></svg>
         </div>
         {% endif %}
-        <div class="login__hero-text">
-            <p class="eyebrow">Admin</p>
+        <div class="login__line">
             <p class="hero">Kelola peminjaman alat</p>
-            <p class="hero-sub">Pantau rak, mahasiswa, dan riwayat peminjaman Lab Fabrikasi.</p>
-            {{ credit(cls='login__credit') }}
+            <p class="hero-sub">Pantau rak, peminjam, dan riwayat peminjaman Lab Fabrikasi.</p>
         </div>
+        {{ credit(cls='login__credit') }}
     </aside>
     <div class="login__panel">
-        <div class="login__brand">{{ orbit(light=false) }}</div>
-        <div class="menu-hero">
+        {% if on_kiosk %}<a class="pback" href="{{ url_for('kiosk_page') }}"><span aria-hidden="true">‹</span> Kembali ke station</a>{% endif %}
+        <div class="login__head">
             <h1>Mode Admin</h1>
+            <p id="login-lead">{% if on_kiosk %}Lihat ke kamera di atas layar, lalu ketuk tombol di bawah.{% else %}Masukkan PIN 6 angka untuk mengelola alat dan peminjam.{% endif %}</p>
         </div>
 
         <section class="face-login" id="face-login" hidden aria-labelledby="face-title">
             <h2 class="visually-hidden" id="face-title">Masuk dengan wajah</h2>
-            <button type="button" class="btn btn--primary btn--lg" id="face-start">Masuk dengan wajah</button>
+            <button type="button" class="btn btn--primary btn--lg face-btn" id="face-start"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 12V4h8M28 4h8v8M36 28v8h-8M12 36H4v-8"/><circle cx="20" cy="18" r="6"/><path d="M11 31c2-4 5.5-6 9-6s7 2 9 6"/></svg><span id="face-start-label">Masuk dengan wajah</span></button>
             <div class="face-login__live" id="face-live" hidden>
                 {% if not on_kiosk %}
                 <div class="camera-panel camera-panel--mirror face-login__camera">
@@ -57,40 +53,44 @@
                 </div>
             </div>
             <p class="form-error" id="face-error" role="alert"></p>
-            <p class="menu-label" id="pin-label"{% if on_kiosk %} hidden{% endif %}>Atau masukkan PIN</p>
         </section>
+        <p class="face-fail" id="face-fail" role="alert" hidden><strong>Wajah tidak dikenali 3 kali.</strong>Masuk dengan PIN.</p>
 
-        {# Kiosk: hidden until 3 failed face attempts, or shown at once when face login is unavailable (admin_login.js). #}
-        <form class="form login-form" id="login-form" autocomplete="off" novalidate{% if on_kiosk %} hidden{% endif %}>
-            <div class="field">
-                <label class="field__label" for="pin">PIN</label>
-                {% if on_kiosk %}
-                {# Kiosk touchscreen: no system keyboard; a PIN pad opens while the field is tapped. #}
-                <div class="keypad-anchor">
-                    <input class="input input--pin" id="pin" name="pin" type="password" inputmode="none" maxlength="12"
-                        autocomplete="off" readonly required aria-describedby="pin-hint pin-error" aria-haspopup="true" aria-expanded="false">
-                    <div class="keypad-pop" id="pin-pad" role="group" aria-label="Papan angka PIN" hidden>
-                        <div class="keypad">
-                            {% for k in ['1', '2', '3', '4', '5', '6', '7', '8', '9'] %}<button type="button" class="btn btn--secondary" data-key="{{ k }}">{{ k }}</button>{% endfor %}
-                            <button type="button" class="btn btn--secondary btn--fn" data-key="B" aria-label="Hapus satu angka">⌫</button>
-                            <button type="button" class="btn btn--secondary" data-key="0">0</button>
-                            <button type="submit" class="btn btn--primary btn--ok">Masuk</button>
-                        </div>
+        {# Station: hidden until 3 failed face attempts, or shown at once when face login is unavailable (admin_login.js). #}
+        <form class="login-form" id="login-form" autocomplete="off" novalidate{% if on_kiosk %} hidden{% endif %}>
+            <label class="field__label" for="pin">PIN admin</label>
+            {% if on_kiosk %}
+            {# Station touchscreen: no system keyboard; the number pad sits under the cells. #}
+            <div class="keypad-anchor">
+                <div class="pin" id="pin-cells">
+                    <input class="pin__input" id="pin" name="pin" type="password" inputmode="none" maxlength="6"
+                        autocomplete="off" readonly required aria-describedby="pin-hint pin-error">
+                    {{ pin_cells }}
+                </div>
+                <div class="keypad-pop" id="pin-pad" role="group" aria-label="Papan angka PIN">
+                    <div class="keypad">
+                        {% for k in ['1', '2', '3', '4', '5', '6', '7', '8', '9'] %}<button type="button" class="btn btn--secondary" data-key="{{ k }}">{{ k }}</button>{% endfor %}
+                        <button type="button" class="btn btn--secondary btn--fn" data-key="B" aria-label="Hapus satu angka">Hapus</button>
+                        <button type="button" class="btn btn--secondary" data-key="0">0</button>
+                        <button type="submit" class="btn btn--primary btn--ok" id="login-btn">Masuk</button>
                     </div>
                 </div>
-                <span class="field__hint" id="pin-hint">Ketuk kotak untuk mengetik PIN.</span>
-                {% else %}
-                <input class="input input--pin" id="pin" name="pin" type="password" inputmode="numeric" maxlength="12"
-                    autocomplete="off" autofocus required aria-describedby="pin-hint pin-error">
-                <span class="field__hint" id="pin-hint">Masuk dengan wajah hanya ada di layar kiosk.</span>
-                {% endif %}
             </div>
             <p class="form-error" id="pin-error" role="alert"></p>
-            <div class="form__actions">
-                <button type="submit" class="btn btn--primary" id="login-btn">Masuk</button>
+            <span class="field__hint" id="pin-hint">PIN terkirim otomatis setelah angka ke-6.</span>
+            {% else %}
+            {# shortcut: six cells show the usual 6-digit PIN; a longer PIN (set_admin_pin allows it) still types, only the cells stop at 6. #}
+            <div class="pin" id="pin-cells">
+                <input class="pin__input" id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12"
+                    autocomplete="current-password" autofocus required aria-describedby="pin-error">
+                {{ pin_cells }}
             </div>
+            <p class="form-error" id="pin-error" role="alert"></p>
+            <button type="submit" class="btn btn--primary btn--lg" id="login-btn">Masuk</button>
+            {% endif %}
         </form>
     </div>
+    <div class="login__foot">{{ credit(dark=false) }}</div>
 </div>
 {% endblock %}
 
@@ -102,31 +102,33 @@
         const pin = document.getElementById('pin');
         const err = document.getElementById('pin-error');
         const btn = document.getElementById('login-btn');
-        pin.addEventListener('input', function () {
-            err.textContent = '';
-            pin.removeAttribute('aria-invalid');
-        });
-        // Kiosk: PIN pad opens on tap, closes on Masuk or a tap elsewhere.
-        const pad = document.getElementById('pin-pad');
-        const openPad = function (open) {
-            if (!pad) return;
-            pad.hidden = !open;
-            pin.classList.toggle('is-typing', open);
-            pin.setAttribute('aria-expanded', open ? 'true' : 'false');
-        };
-        if (pad) {
-            pin.addEventListener('click', function () { openPad(true); });
-            document.addEventListener('click', function (e) {
-                if (!pad.hidden && !pad.contains(e.target) && e.target !== pin) openPad(false);
+        const cellsBox = document.getElementById('pin-cells');
+        const cells = cellsBox.querySelectorAll('.pin__cell');
+        // The input is the real control; the six cells only mirror how many digits are in.
+        function paint() {
+            const n = pin.value.length;
+            cells.forEach(function (c, i) {
+                c.classList.toggle('is-on', i < n);
+                c.classList.toggle('is-next', i === Math.min(n, cells.length - 1) && n < cells.length);
             });
-            // Keys react on touch-down (no wait for the finger to lift); click stays for keyboard users.
+        }
+        pin.addEventListener('input', function () {
+            pin.value = pin.value.replace(/\D/g, '');
+            err.textContent = '';
+            cellsBox.removeAttribute('aria-invalid');
+            paint();
+        });
+        paint();
+        // Station: number pad under the cells. Keys react on touch-down; click stays for keyboard users.
+        const pad = document.getElementById('pin-pad');
+        if (pad) {
             const press = function (e) {
                 const key = e.target.closest('[data-key]');
                 if (!key || btn.disabled) return;
                 if (e.type === 'pointerdown') e.preventDefault();
                 else if (e.detail !== 0) return;  // pointer click already handled on pointerdown
                 const k = key.dataset.key;
-                pin.value = k === 'B' ? pin.value.slice(0, -1) : (pin.value + k).slice(0, 12);
+                pin.value = k === 'B' ? pin.value.slice(0, -1) : (pin.value + k).slice(0, 6);
                 pin.dispatchEvent(new Event('input'));
                 // The admin PIN is 6 digits: send it as soon as the 6th is in.
                 if (k !== 'B' && pin.value.length === 6) form.dispatchEvent(new Event('submit', { cancelable: true }));
@@ -136,9 +138,8 @@
         }
         form.addEventListener('submit', async function (ev) {
             ev.preventDefault();
-            openPad(false);
             if (!pin.value) {
-                if (pad) openPad(true); else pin.focus();
+                if (!pad) pin.focus();
                 return;
             }
             btn.disabled = true;
@@ -152,9 +153,10 @@
             } catch (e) {
                 err.textContent = 'Tidak dapat menghubungi server.';
             }
-            pin.setAttribute('aria-invalid', 'true');
+            cellsBox.setAttribute('aria-invalid', 'true');
             pin.value = '';
-            pin.focus();
+            paint();
+            if (!pad) pin.focus();
             btn.disabled = false;
         });
     })();

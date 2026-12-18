@@ -178,8 +178,8 @@
             if (!loans.length) details.appendChild(h('span', { class: 'muted', text: 'Tidak ada pinjaman aktif' }));
             loans.forEach(function (loan) {
                 details.appendChild(h('div', null, h('strong', { text: loan.name }),
-                    h('span', { class: 'sub' + (loan.is_overdue ? ' status--warn' : ''),
-                        text: (loan.is_overdue ? 'Terlambat · ' : 'Batas: ') + UI.formatWibDate(loan.due_at, true) })));
+                    h('span', { class: 'sub' + (loan.is_overdue ? ' status--warn' : '') },
+                        loan.is_overdue ? 'Terlambat · ' : 'Batas: ', UI.wibDateEl(loan.due_at, true))));
             });
             const f = window.PhoneLink.firstName(student.name);
             const items = [];
