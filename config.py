@@ -65,6 +65,23 @@ class Config:
         p.strip() for p in os.getenv("RFID_READER_PORTS", "").split(",") if p.strip()
     ]
     RFID_BEEP_READER = int(os.getenv("RFID_BEEP_READER", "0"))
+    # RFID_READER_MODEL=rmt01 (Electron EL-UHF-RMT01): volatile settings sent on
+    # every connect. Hop channels 0..11 = 920.125..922.875 MHz; power in dBm;
+    # QUERY = Q,SESSION,TARGET; reads below RSSI_MIN dBm are ignored (empty = keep all).
+    # It has no buzzer: alarms beep on the VX6336 at RFID_BEEPER_PORT (never inventories).
+    RFID_RMT01_POWER = float(os.getenv("RFID_RMT01_POWER", "26"))
+    RFID_RMT01_HOP = [
+        int(c) for c in os.getenv("RFID_RMT01_HOP", "8,9,10,11").split(",")
+    ]
+    RFID_RMT01_QUERY = [
+        int(c) for c in os.getenv("RFID_RMT01_QUERY", "4,0,0").split(",")
+    ]
+    RFID_RMT01_RSSI_MIN = (
+        int(os.environ["RFID_RMT01_RSSI_MIN"])
+        if os.getenv("RFID_RMT01_RSSI_MIN")
+        else None
+    )
+    RFID_BEEPER_PORT = os.getenv("RFID_BEEPER_PORT", "")
     # A configured reader port that does not exist (udev name lost after the
     # USB cables moved) falls back to any free CH340 reader bridge.
     RFID_PORT_FALLBACK = os.getenv("RFID_PORT_FALLBACK", "true").lower() == "true"

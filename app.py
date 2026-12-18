@@ -123,6 +123,13 @@ rfid_reader = create_rfid_reader(
     addr=app.config.get("RFID_READER_ADDR", 0),
     absent_timeout=app.config.get("RFID_ABSENT_TIMEOUT", 2.5),
     port_fallback=app.config.get("RFID_PORT_FALLBACK", True),
+    beeper_port=app.config.get("RFID_BEEPER_PORT") or None,
+    rmt01=dict(
+        power_cdbm=round(app.config.get("RFID_RMT01_POWER", 26) * 100),
+        hop=app.config.get("RFID_RMT01_HOP", [8, 9, 10, 11]),
+        query=app.config.get("RFID_RMT01_QUERY", [4, 0, 0]),
+        rssi_min=app.config.get("RFID_RMT01_RSSI_MIN"),
+    ),
 )
 # Admin experiment mode (Perekaman UHF): pauses presence handling and station.
 experiment_mode = ExperimentMode()

@@ -1042,10 +1042,29 @@ def create_rfid_reader(
     Select a model explicitly; disabled hardware always uses the app mock.
     Two or more `ports` give a MultiReader of the same model.
     """
-    if model not in ("vx6336", "vx6436"):
+    if model not in ("vx6336", "vx6436", "rmt01"):
         raise ValueError("Unknown RFID reader model: {!r}".format(model))
+    rmt01_options = kwargs.pop("rmt01", None) or {}
+    beeper_port = kwargs.pop("beeper_port", None)
     if not enabled:
         return RFIDReaderMock(scan_duration=kwargs.get("scan_duration", 30.0))
+    if model == "rmt01":
+        from .rmt01_reader import RMT01Reader, VX6336Beeper
+
+        # One VX6336 beeps for every reader; MultiReader beeps the primary only.
+        beeper = (
+            VX6336Beeper(beeper_port, kwargs.get("addr", 0)) if beeper_port else None
+        )
+        options = dict(
+            absent_timeout=kwargs.get("absent_timeout", 2.5),
+            beeper=beeper,
+            **rmt01_options,
+        )
+        readers = [
+            RMT01Reader(port=p, **options)
+            for p in ports or [kwargs.get("port", "/dev/ttyUSB0")]
+        ]
+        return MultiReader(readers, primary=primary) if len(readers) > 1 else readers[0]
     if model == "vx6436":
         from .vx6436_reader import VX6436Reader as reader_class
 
