@@ -12,7 +12,6 @@ from flask import current_app
 
 from utils.helpers import WIB_OFFSET
 from utils.models import (
-    AlarmEvent,
     DeletedStudent,
     RosterStudent,
     Student,
@@ -25,7 +24,8 @@ from utils.models import (
 OPEN_HOUR, CLOSE_HOUR = 7, 18  # lab open hours, WIB, Monday to Friday
 WARN_USAGE = 70  # % of open hours out of the rack
 WARN_EMPTY = 5  # times no unit of a type was left
-WARN_ALARMS = 3  # alarms of one unit
+WARN_LATE = 2  # late loans of one type, when also at least 20% of its loans
+NEVER_NOTES = 3  # never-borrowed units named one by one in "Perlu perhatian"
 TOP_N = 5
 TREND_WEEKS = 8
 
@@ -62,21 +62,31 @@ def open_seconds(a: datetime, b: datetime) -> float:
     return total
 
 
-def empty_count(loans, units: int, s: datetime, e: datetime, now: datetime) -> int:
-    """How many times, starting in [s, e), every one of `units` units was out."""
+def empty_stats(loans, units: int, s: datetime, e: datetime, now: datetime):
+    """(times every one of `units` units was out, starting in [s, e);
+    open-hour seconds inside [s, min(e, now)) during which every unit was out)."""
     if units <= 0:
-        return 0
+        return 0, 0
     events = []
     for t in loans:
         events.append((t.borrow_time, 1))
         events.append((t.return_time or now, -1))
     events.sort()  # at equal times a return (-1) comes before a borrow
+    stop = min(e, now)
     out = count = 0
+    seconds = 0.0
+    since = None
     for at, step in events:
         out += step
-        if step == 1 and out == units and s <= at < e:
-            count += 1
-    return count
+        if step == 1 and out == units:
+            since = at
+            count += s <= at < e
+        elif step == -1 and out == units - 1 and since is not None:
+            seconds += open_seconds(max(since, s), min(at, stop))
+            since = None
+    if since is not None:
+        seconds += open_seconds(max(since, s), stop)
+    return count, round(seconds)
 
 
 def _late(t, now) -> bool:
@@ -124,12 +134,12 @@ def report(start, end: date, now: datetime | None = None) -> dict:
             "compare": not since_first,
             "open_hours": [OPEN_HOUR, CLOSE_HOUR],
         },
-        "alat": _tools_tab(loans, cur, prev, s, e, ps, now, since_first),
+        "alat": _tools_tab(loans, cur, prev, s, e, now),
         "peminjam": _borrowers_tab(loans, cur, prev, now, s, e),
     }
 
 
-def _tools_tab(loans, cur, prev, s, e, ps, now, since_first):
+def _tools_tab(loans, cur, prev, s, e, now):
     tools = db.session.query(Tool.id, Tool.name, Tool.type_id, Tool.status).all()
     active = [t for t in tools if t.status != "deleted"]
     type_of = {t.id: t.type_id for t in tools}
@@ -144,6 +154,7 @@ def _tools_tab(loans, cur, prev, s, e, ps, now, since_first):
     for type_id, name in db.session.query(ToolType.id, ToolType.name):
         n, mine = units[type_id], by_type[type_id]
         kept = [t for t in mine if s <= t.borrow_time < e]
+        empty, empty_secs = empty_stats(mine, n, s, e, now)
         used = sum(
             open_seconds(max(t.borrow_time, s), min(t.return_time or now, stop))
             for t in mine
@@ -156,7 +167,8 @@ def _tools_tab(loans, cur, prev, s, e, ps, now, since_first):
                 "usage": min(100, round(100 * used / (n * open_total)))
                 if n and open_total
                 else 0,
-                "empty": empty_count(mine, n, s, e, now),
+                "empty": empty,
+                "empty_seconds": empty_secs,
                 "avg_seconds": _avg_seconds(kept),
                 "late": sum(1 for t in kept if _late(t, now)),
             }
@@ -194,60 +206,51 @@ def _tools_tab(loans, cur, prev, s, e, ps, now, since_first):
         key=lambda u: (u["loans"], u["last"] or "", u["name"]),
     )[:3]
 
-    alarm_rows = (
-        db.session.query(AlarmEvent, Tool.name)
-        .join(Tool, Tool.id == AlarmEvent.tool_id)
-        .filter(
-            AlarmEvent.started_at >= ps
-            if prev is not None
-            else AlarmEvent.started_at >= s,
-            AlarmEvent.started_at < e,
-        )
-        .all()
-    )
-    alarms_now = [(a, name) for a, name in alarm_rows if a.started_at >= s]
-    per_unit = {}
-    for a, name in alarms_now:
-        u = per_unit.setdefault(
-            a.tool_id,
-            {
-                "name": name,
-                "alarms": 0,
-                "returned": 0,
-                "late_identify": 0,
-                "admin": 0,
-                "open": 0,
-                "last": None,
-            },
-        )
-        u["alarms"] += 1
-        if a.ended_at is None:
-            u["open"] += 1
-        elif a.ended_by in u:
-            u[a.ended_by] += 1
-        u["last"] = max(u["last"] or "", _iso(a.started_at))
-    alarm_units = sorted(per_unit.values(), key=lambda u: (-u["alarms"], u["name"]))
+    peak = None
+    for d, row in enumerate(heat):
+        for i, v in enumerate(row):
+            if v and (peak is None or v > peak[0]):
+                peak = (v, d, OPEN_HOUR + i)
+
+    never = [u for u in ranked if not u["loans"]]
+    best = {}  # type id -> most borrowed unit of that type in the period
+    for t in active:
+        b = best.get(t.type_id)
+        if b is None or count[t.id] > count[b.id]:
+            best[t.type_id] = t
 
     notes = []
     for r in types:
+        if r["units"] and (r["usage"] >= WARN_USAGE or r["empty"] >= WARN_EMPTY):
+            notes.append(_note(
+                "Sering habis", r["name"],
+                "semua unit sedang dipinjam %d kali dalam periode ini, total %d jam (%d%% dari jam buka lab). "
+                "Pertimbangkan menambah unit."
+                % (r["empty"], round(r["empty_seconds"] / 3600),
+                   round(100 * r["empty_seconds"] / open_total) if open_total else 0)))
+    for r in types:
+        if r["late"] >= WARN_LATE and 5 * r["late"] >= r["loans"]:
+            notes.append(_note(
+                "Sering terlambat", r["name"],
+                "%d dari %d peminjaman dikembalikan lewat dari batas %d hari."
+                % (r["late"], r["loans"], current_app.config.get("LOAN_DAYS", 1))))
+    if len(never) > NEVER_NOTES:
+        notes.append(_note(
+            "Tidak pernah dipinjam", "%d unit" % len(never),
+            "tidak dipinjam sama sekali dalam periode ini: %s."
+            % ", ".join(u["name"] for u in sorted(never, key=lambda u: u["name"]))))
+    else:
+        for u in never:
+            other = best.get(type_of[u["id"]])
+            text = "tidak dipinjam sama sekali dalam periode ini"
+            if other is not None and count[other.id]:
+                text += ", sementara %s dipinjam %d kali" % (other.name, count[other.id])
+            notes.append(_note("Tidak pernah dipinjam", u["name"], text + "."))
+    for r in types:
         if r["units"] == 0:
-            notes.append({"name": r["name"], "text": "belum punya unit terdaftar."})
-        elif r["usage"] >= WARN_USAGE or r["empty"] >= WARN_EMPTY:
-            notes.append(
-                {
-                    "name": r["name"],
-                    "text": "habis di rak %d kali (pemakaian %d%%). Pertimbangkan menambah unit."
-                    % (r["empty"], r["usage"]),
-                }
-            )
-    for u in alarm_units:
-        if u["alarms"] >= WARN_ALARMS:
-            notes.append(
-                {
-                    "name": u["name"],
-                    "text": "memicu %d alarm dalam periode ini." % u["alarms"],
-                }
-            )
+            notes.append(_note(
+                "Belum ada unit", r["name"],
+                "jenis ini sudah terdaftar tetapi belum punya unit, jadi belum bisa dipinjam."))
 
     active_ids = {t.id for t in active}
     worst = max(types, key=lambda r: r["empty"], default=None)
@@ -263,8 +266,7 @@ def _tools_tab(loans, cur, prev, s, e, ps, now, since_first):
             "empty_worst": {"name": worst["name"], "empty": worst["empty"]}
             if worst and worst["empty"]
             else None,
-            "alarms": len(alarms_now),
-            "alarms_open": sum(1 for a, _ in alarms_now if a.ended_at is None),
+            "peak": {"day": peak[1], "hour": peak[2]} if peak else None,
         },
         "notes": notes,
         "types": types,
@@ -272,8 +274,12 @@ def _tools_tab(loans, cur, prev, s, e, ps, now, since_first):
         "trend": [{"week": w.isoformat(), "loans": per_week[w]} for w in weeks],
         "top_units": top,
         "rare_units": rare,
-        "alarm_units": alarm_units,
+        "never_units": [u["name"] for u in never],
     }
+
+
+def _note(tag, name, text):
+    return {"tag": tag, "name": name, "text": text}
 
 
 def _borrowers_tab(loans, cur, prev, now, s, e):

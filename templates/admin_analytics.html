@@ -10,7 +10,10 @@
     <div>
         <h1>Analitik</h1>
         <p>Pola pemakaian alat dan kebiasaan peminjam. Semua waktu WIB.</p>
-        <p class="an-print-h num">Periode: <span data-range-text></span></p>
+    </div>
+    <div class="anhead-actions" data-pdf-wrap>
+        <a class="btn btn--primary" href="/api/admin/analytics.pdf" data-pdf download><svg class="btn__ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>Unduh laporan PDF</a>
+        <span class="section-head__meta">Alat dan Peminjam dalam satu file</span>
     </div>
 </div>
 
@@ -51,27 +54,18 @@
 <div class="load-notice" id="an-error" role="status" hidden></div>
 
 <div id="panel-alat" role="tabpanel" aria-labelledby="tab-alat">
-    <h2 class="an-print-h">Alat</h2>
     <div class="an-d" id="d-alat"><p class="empty">Memuat…</p></div>
     <div class="an-m" id="m-alat"></div>
 </div>
 <div id="panel-peminjam" role="tabpanel" aria-labelledby="tab-peminjam" hidden>
-    <h2 class="an-print-h">Peminjam</h2>
     <div class="an-d" id="d-peminjam"></div>
     <div class="an-m" id="m-peminjam"></div>
 </div>
 
-<section class="areport an-d" aria-labelledby="an-report">
-    <div>
-        <h2 id="an-report">Laporan</h2>
-        <p>PDF berisi tab Alat dan tab Peminjam untuk <span data-range-text></span>. Pilih “Simpan sebagai PDF” di jendela cetak.</p>
-    </div>
-    <button type="button" class="btn btn--primary" data-print>Unduh laporan PDF</button>
-</section>
-<section class="m-sec m-report an-m" aria-labelledby="m-report">
+<section class="m-sec m-report an-m" aria-labelledby="m-report" data-pdf-wrap>
     <h2 id="m-report" class="visually-hidden">Laporan</h2>
-    <button type="button" class="btn btn--primary m-report__btn" data-print>Unduh laporan PDF</button>
-    <p class="m-foot">Tab Alat dan tab Peminjam untuk periode ini.</p>
+    <a class="btn btn--primary m-report__btn" href="/api/admin/analytics.pdf" data-pdf download>Unduh laporan PDF</a>
+    <p class="m-foot">Alat dan Peminjam untuk periode ini dalam satu file.</p>
 </section>
 {% endblock %}
 
