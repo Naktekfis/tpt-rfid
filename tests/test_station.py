@@ -185,7 +185,6 @@ def test_rack_read_closes_any_loan_in_a_session(
     database.borrow_tool_atomic(bob["student_id"], theirs["tool_id"])
     clock.t += 6
     service.on_round([])  # both leave: borrowed, no alarm
-    clock.t += 200  # past RETURN_HOLD_WINDOW: an ordinary return
     start_session(station, clock, alice)
     tool_back(service, clock, "T1")
     tool_back(service, clock, "T2")
@@ -277,7 +276,6 @@ def test_no_session_back_of_borrowed_closes_the_loan(env, clock, alice, database
     database.borrow_tool_atomic(alice["student_id"], t["tool_id"])
     clock.t += 6
     service.on_round([])
-    clock.t += 200  # past RETURN_HOLD_WINDOW
     tool_back(service, clock, "T1")
     txn = Transaction.query.one()
     assert txn.status == "returned" and txn.return_verified is True
@@ -447,7 +445,7 @@ def test_exit_desktop_only_from_station_screen(client, monkeypatch):
     assert calls == [["pkill", "-f", "chromium.*--kiosk"]]
 
 
-# ---- borrow bounce (tag read again while the borrower is still near) ----
+# ---- returns in and after a session ----
 
 
 def test_session_borrow_refused_raises_no_alarm(env, station, clock, alice, database):
@@ -469,27 +467,25 @@ def test_session_borrow_refused_raises_no_alarm(env, station, clock, alice, data
     assert service.open_alarms() == [] and reader.beeps == 0
 
 
-def test_bounce_back_then_leave_after_session_keeps_borrow(
-    env, station, clock, alice, database
-):
+def test_put_back_while_choosing_returns_at_once(env, station, clock, alice, database):
     service, reader = env
-    make_tool(database, "T1")
+    t = make_tool(database, "T1")
     service.on_round(["T1"])
     start_session(station, clock, alice)
     tool_left(service, clock)  # borrowed
-    tool_back(service, clock, "T1")  # read again near the station
-    assert Transaction.query.one().status == "borrowed"
-    station.end()
-    clock.t += 5
-    station.tick()
-    tool_left(service, clock)  # walks away after the session
-    clock.t += 60
-    service.on_round([])
-    assert Transaction.query.one().status == "borrowed"
+    assert len(station.state_dict()["borrowed"]) == 1
+    tool_back(service, clock, "T1")  # put back while choosing: returned at once
+    txn = Transaction.query.one()
+    assert txn.status == "returned" and txn.returned_by_id == int(alice["student_id"])
+    assert db.session.get(Tool, int(t["tool_id"])).status == "available"
+    assert station.state_dict()["borrowed"] == []
+    tool_left(service, clock)  # taken again in the session: a new borrow
+    assert Transaction.query.filter_by(status="borrowed").count() == 1
+    assert len(station.state_dict()["borrowed"]) == 1
     assert service.open_alarms() == [] and reader.beeps == 0
 
 
-def test_put_back_and_kept_present_is_returned_by_borrower(
+def test_put_back_after_session_is_returned_by_borrower(
     env, station, clock, alice, database
 ):
     service, reader = env
@@ -500,9 +496,7 @@ def test_put_back_and_kept_present_is_returned_by_borrower(
     station.end()
     clock.t += 5
     station.tick()
-    tool_back(service, clock, "T1")
-    clock.t += 31
-    service.on_round(["T1"])
+    tool_back(service, clock, "T1")  # no 30 s wait any more
     txn = Transaction.query.one()
     assert txn.status == "returned" and txn.return_verified is True
     assert txn.returned_by_id == int(alice["student_id"])

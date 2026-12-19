@@ -256,6 +256,20 @@ class Station:
             self._extend_locked(self._clock())
             return True
 
+    def on_tool_returned(self, info: Dict[str, Any]) -> bool:
+        """A borrowed tool is back on the rack (loan already closed). In a
+        session it drops off the list: the borrower put it back while choosing."""
+        with self._lock:
+            self._tick_locked()
+            if self._state != "session":
+                return False
+            kept = [b for b in self._borrowed if str(b["tool_id"]) != str(info["id"])]
+            if len(kept) == len(self._borrowed):
+                return False
+            self._borrowed = kept
+            self._extend_locked(self._clock())
+            return True
+
     # ---- state for the API ----
 
     def state_dict(self) -> Dict[str, Any]:
