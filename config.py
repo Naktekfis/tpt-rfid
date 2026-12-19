@@ -85,7 +85,8 @@ class Config:
         if os.getenv("RFID_RMT01_RSSI_MIN")
         else None
     )
-    RFID_BEEPER_PORT = os.getenv("RFID_BEEPER_PORT", "")
+    # rmt01-only branch: RMT01 readers only, the VX6336 beeper is ignored even if .env sets it.
+    RFID_BEEPER_PORT = ""
     # A configured reader port that does not exist (udev name lost after the
     # USB cables moved) falls back to any free CH340 reader bridge.
     RFID_PORT_FALLBACK = os.getenv("RFID_PORT_FALLBACK", "true").lower() == "true"
