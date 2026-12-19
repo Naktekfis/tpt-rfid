@@ -12,7 +12,7 @@
 # .env, instance/, uploads/, models/ and .venv/ are git-ignored and never touched.
 set -Eeuo pipefail
 # An ssh drop must not kill a half-done deploy (the ERR trap still rolls back).
-trap '' HUP
+trap '' HUP PIPE
 
 TAG="${1:-}"
 APP_DIR="${APP_DIR:-$HOME/tpt-rfid}"
@@ -49,7 +49,8 @@ git diff --quiet "$PREV" "$NEW" -- 'requirements*.txt' || REQS_CHANGED=1
 
 RUN="$DEPLOY_ROOT/$(date +%Y%m%d-%H%M%S)-$TAG"
 mkdir -p "$RUN"
-exec > >(tee "$RUN/update.log") 2>&1
+# tee -p keeps writing the log after the ssh side of stdout is gone (a dropped deploy finishes).
+exec > >(tee -p "$RUN/update.log") 2>&1
 echo "prev $PREV, new $NEW, run dir $RUN"
 
 say "tests in staging worktree"
