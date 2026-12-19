@@ -391,8 +391,13 @@ a:hover {
   background: var(--c-danger);
   border-color: var(--c-danger);
 }
+.unit-mark--absent {
+  border: 2px solid var(--c-ink);
+}
 .unit-mark--unknown {
+  background: var(--c-text-subtle);
   border: 1px solid var(--c-text-subtle);
+  opacity: 0.45;
 }
 
 .legend {

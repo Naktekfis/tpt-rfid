@@ -733,6 +733,15 @@ class DatabaseHandler:
             db.session.rollback()
             raise
 
+    def unseen_available_tags(self) -> List[str]:
+        """Tags of available units whose presence is still "unknown"."""
+        rows = db.session.query(Tool.rfid_uid).filter(
+            Tool.status == "available",
+            Tool.presence == "unknown",
+            Tool.rfid_uid.isnot(None),
+        )
+        return [row.rfid_uid for row in rows]
+
     def reset_tool_presence(
         self, from_state: Optional[str] = None, to_state: str = "unknown"
     ) -> int:

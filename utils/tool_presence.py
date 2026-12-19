@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import queue
 import threading
@@ -66,6 +67,8 @@ class ToolPresenceService:
         shadow=None,
         shadow_acts: bool = False,
         gate=None,
+        boot_grace: float = 15.0,
+        fade_max: float = 1800.0,
     ):
         self.app = app
         self.database = database
@@ -107,8 +110,10 @@ class ToolPresenceService:
         self._ingest_lock = threading.Lock()
         self._children = list(getattr(reader, "readers", None) or [reader])
         # Presence in the DB is from the previous run: start every unit as
-        # "unknown"; once the reader has run for `missing_after`, units still
+        # "unknown"; once every reader has run for `boot_grace`, units still
         # not seen become "missing" (no alarm: nobody knows when they left).
+        self.boot_grace = boot_grace
+        self.fade_max = fade_max  # a faded hold shows "missing" after this (s)
         with app.app_context():
             database.reset_tool_presence()
         self._boot_first: Dict[int, float] = {}  # reader -> first round since start
@@ -277,7 +282,9 @@ class ToolPresenceService:
             due = min(
                 [at for at, _ in list(self._pending.values())]
                 + list(self._pending_return.values())
-                + [r["due"] for _, r in list(self._held.values())],
+                + [
+                    r["due"] for _, r in list(self._held.values()) if not r.get("faded")
+                ],
                 default=None,
             )
             timeout = WORKER_IDLE_CHECK
@@ -373,17 +380,21 @@ class ToolPresenceService:
         self.database.reset_tool_presence()
 
     def _boot_sweep(self, now: float, source: int = 0) -> None:
-        """Units unseen once every reader has inventoried for `missing_after`
+        """Units unseen once every reader has inventoried for `boot_grace`
         become missing (no alarm). One silent reader keeps them unknown: the
-        rack has not been fully checked."""
+        rack has not been fully checked. If the camera saw nobody at the rack
+        meanwhile, unseen available units return on one read."""
         if self._boot_sweep_done:
             return
         self._boot_first.setdefault(source, now)
         if len(self._boot_first) < len(self._children) or any(
-            now - at <= self.monitor.missing_after for at in self._boot_first.values()
+            now - at <= self.boot_grace for at in self._boot_first.values()
         ):
             return
         self._boot_sweep_done = True
+        if self._camera_quiet(min(self._boot_first.values()), now):
+            for epc in self.database.unseen_available_tags():
+                self._set_quiet(epc, True)
         count = self.database.reset_tool_presence("unknown", "missing")
         if count:
             logger.info(
@@ -410,6 +421,7 @@ class ToolPresenceService:
                 self._diagnostics.increment("alarms_cancelled_total")
             held = self._held.pop(epc, None)
             if held is not None:
+                self._set_quiet(epc, False)
                 self.gate.finish(held[1], "back", now)
             info = self.database.get_tool_presence_info(epc)
             if info is None:
@@ -501,22 +513,43 @@ class ToolPresenceService:
         if verdict != "quiet":
             return False
         self._held[epc] = (event, record)
+        if self.gate.enforce:
+            self._set_quiet(epc, True)  # one read brings it back
         return self.gate.enforce
 
     def _check_holds(self, now: float) -> None:
-        """Resolve held "left"s: activity/unknown or the deadline raise the
-        alarm (enforce), a session borrows the tool; "back" is in _handle."""
+        """Resolve held "left"s ("back" is in _handle). Enforce: activity, or
+        camera "unknown" that lasts, raises the alarm; a session borrows the
+        tool; past the deadline a quiet hold greys the unit (presence
+        "unknown", no alarm) and goes on. Shadow: logged as before."""
         for epc, (event, record) in list(self._held.items()):
-            verdict = "quiet" if now >= record["due"] else self.gate.check(record, now)
-            if verdict == "quiet" and now < record["due"]:
-                if record["mode"] != "enforce" or not self._in_session():
-                    continue
-            del self._held[epc]
             if record["mode"] != "enforce":  # shadow: the alarm already went off
+                verdict = (
+                    "quiet" if now >= record["due"] else self.gate.check(record, now)
+                )
+                if verdict == "quiet" and now < record["due"]:
+                    continue
+                del self._held[epc]
                 self.gate.finish(
                     record, "timeout" if verdict == "quiet" else verdict, now
                 )
                 continue
+            started = self._session_started()
+            if started is not None and record["last_seen"] < started - WINDOW_BEFORE:
+                continue  # faded before this session: never the student's borrow
+            if record.get("faded") and now - record["last_seen"] > self.fade_max:
+                if not record.get("fade_expired"):  # long gone: shown missing, no alarm
+                    record["fade_expired"] = True
+                    info = self.database.get_tool_presence_info(epc)
+                    if info is not None:
+                        self.database.set_tool_presence(info["id"], "missing")
+            verdict = self.gate.check_since(record, now)
+            if verdict == "quiet" and started is None:
+                if now >= record["due"] and not record.get("faded"):
+                    self._fade(epc, record, now)
+                continue
+            del self._held[epc]
+            self._set_quiet(epc, False)
             info = self.database.get_tool_presence_info(epc)
             if info is None:
                 continue
@@ -531,11 +564,47 @@ class ToolPresenceService:
                 )
                 self._raise_alarm(info, event)
 
+    def _fade(self, epc: str, record: Dict, now: float) -> None:
+        """Quiet past the hold: most likely an RF fade with the unit on the
+        rack. Shown as "unknown" (belum terbaca), no alarm; still held."""
+        info = self.database.get_tool_presence_info(epc)
+        if info is not None and info["status"] != "available":
+            del self._held[epc]
+            self._set_quiet(epc, False)
+            self.gate.finish(record, "not_available", now)
+            return
+        record["faded"] = True
+        if info is not None:
+            self.database.set_tool_presence(info["id"], "unknown")
+        self.gate.finish(record, "faded", now)
+
     def _drop_holds(self, now: float, epcs: Optional[Iterable[str]] = None) -> None:
         for epc in list(self._held) if epcs is None else epcs:
             held = self._held.pop(epc, None)
             if held is not None:
+                self._set_quiet(epc, False)
                 self.gate.finish(held[1], "cleared", now)
+
+    def _set_quiet(self, epc: str, on: bool) -> None:
+        if self.shadow is not None:
+            self.shadow.set_quiet(epc, on)
+
+    def _camera_quiet(self, start: float, now: float) -> bool:
+        """Enforce gate saw nobody at the rack over [start - WINDOW_BEFORE, now]."""
+        if self.gate is None or not self.gate.enforce:
+            return False
+        try:
+            verdict = self.gate.activity.verdict(start - WINDOW_BEFORE, now)[0]
+        except Exception:  # the gate must never change presence on failure
+            logger.exception("Rack gate verdict failed at the boot sweep")
+            return False
+        return verdict == "quiet"
+
+    def _session_started(self) -> Optional[float]:
+        started_at = getattr(self.station, "session_started_at", None)
+        if started_at is not None:
+            return started_at()
+        return -math.inf if self._in_session() else None
 
     def _in_session(self) -> bool:
         in_session = getattr(self.station, "in_session", None)

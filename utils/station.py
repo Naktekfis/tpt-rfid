@@ -56,6 +56,7 @@ class Station:
         self._student: Optional[Dict[str, Any]] = None
         self._until = 0.0  # unknown_card / summary end
         self._expires = 0.0  # session end
+        self._started = 0.0  # session start (clock)
         self._tool_events = 0
         self._borrowed: List[Dict[str, Any]] = []
         self._via = "ktm"  # how the session started: ktm | passkey
@@ -177,6 +178,12 @@ class Station:
             self._tick_locked()
             return self._state == "session"
 
+    def session_started_at(self) -> Optional[float]:
+        """Clock time the running session started, or None outside one."""
+        with self._lock:
+            self._tick_locked()
+            return self._started if self._state == "session" else None
+
     def _experiment_active(self) -> bool:
         return self.experiment is not None and self.experiment.is_active()
 
@@ -186,6 +193,7 @@ class Station:
         self._state = "session"
         self._student = student
         self._expires = now + self.session_seconds
+        self._started = now
         sid = int(student["student_id"])
         try:
             with self.app.app_context():

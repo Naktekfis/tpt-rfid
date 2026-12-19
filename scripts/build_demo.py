@@ -157,6 +157,9 @@ def main() -> None:
             siti["student_id"], str(tool("Solder Station #2").id)
         )
         set_presence("Solder Station #2", "missing")
+        # Not borrowed, not alarmed: one grey "belum terbaca" and one "tidak ada".
+        set_presence("Tang Potong #1", "unknown")
+        set_presence("Tang Potong #2", "missing")
 
         # Walk through the station states the demo panel switches between.
         states = {}

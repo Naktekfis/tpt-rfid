@@ -185,6 +185,8 @@ presence_service = ToolPresenceService(
     if _engine in ("shadow", "v2")
     else None,
     shadow_acts=_engine == "v2",
+    boot_grace=app.config.get("RFID_BOOT_GRACE_SECONDS", 15.0),
+    fade_max=app.config.get("RFID_FADE_MAX_SECONDS", 1800.0),
 )
 if (
     _scheduler == "adaptive"
@@ -235,6 +237,7 @@ rack_activity = (
         app.config.get("RACK_GATE_ZONES")
         or os.path.join(app.instance_path, "rack_zones.json"),
         condition=lambda: security_service.condition,
+        dark_quiet=app.config.get("RFID_RACK_GATE_DARK_QUIET", False),
     )
     if _gate_mode != "off" and not camera.status().get("mock")
     else NullActivity()
@@ -248,6 +251,7 @@ presence_service.gate = RackGate(
     on_hold=security_service.record_gate_hold
     if app.config.get("RACK_GATE_AUDIT_CLIPS")
     else None,
+    unknown_seconds=app.config.get("RFID_ALARM_MAX_SECONDS", 15.0),
 )
 # `python app.py` with debug runs a reloader parent that only watches files
 # and a child (WERKZEUG_RUN_MAIN) that serves; only the child may own the

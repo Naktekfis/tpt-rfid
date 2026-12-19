@@ -99,6 +99,11 @@ class Config:
     # Tags with long read gaps get a longer per-tag deadline (learned), but
     # the alarm never comes later than this (s) after the last read.
     RFID_ALARM_MAX_SECONDS = float(os.getenv("RFID_ALARM_MAX_SECONDS", "15"))
+    # After a start or a reader stall, units unseen for this long (s) once every
+    # reader runs become "missing" (no alarm); weak tags need more than one deadline.
+    RFID_BOOT_GRACE_SECONDS = float(os.getenv("RFID_BOOT_GRACE_SECONDS", "15"))
+    # A unit greyed by the rack gate (faded, no alarm) shows "missing" after this long (s).
+    RFID_FADE_MAX_SECONDS = float(os.getenv("RFID_FADE_MAX_SECONDS", "1800"))
     # JSON file of the learned per-tag read gaps; unset = instance/, "" = off.
     RFID_PRESENCE_PROFILES = os.getenv("RFID_PRESENCE_PROFILES")
     # "v2" (default): the adaptive engine (utils/presence_v2.py) raises the
@@ -150,6 +155,11 @@ class Config:
     RACK_GATE_MODE = os.getenv("RACK_GATE_MODE", "off").lower()
     RACK_GATE_HOLD_SECONDS = float(os.getenv("RACK_GATE_HOLD_SECONDS", "60"))
     RACK_GATE_ZONES = os.getenv("RACK_GATE_ZONES")  # unset: instance/rack_zones.json
+    # Stable dark frames (frames arriving, no global jump, no foreground) count
+    # as quiet instead of "unknown". Off: a covered lens also looks dark.
+    RFID_RACK_GATE_DARK_QUIET = (
+        os.getenv("RFID_RACK_GATE_DARK_QUIET", "false").lower() == "true"
+    )
     # Keep a clip of every enforced hold (tuning).
     RACK_GATE_AUDIT_CLIPS = (
         os.getenv("RACK_GATE_AUDIT_CLIPS", "false").lower() == "true"

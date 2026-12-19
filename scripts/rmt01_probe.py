@@ -5,6 +5,7 @@ Stop the app first; only one program can hold the serial port.
   .venv/bin/python scripts/rmt01_probe.py [port] [--raw]
       [--power DBM] [--query Q,S,T] [--hop 8,9,10,11] [--demod MIX,IF,TH]
       [--select-reset] [--stats] [--confirm EPC] [--duration S] [--json FILE]
+      [--expect FILE] [--matrix] [--worst N]
 
 Without options it only reads: module info, region, channel, power, Query,
 demodulator. --power/--query/--hop/--demod first switch the reader to volatile
@@ -19,11 +20,19 @@ per EPC: reads/s, share of 100 ms windows with a read, longest gap, RSSI.
 --duration seconds: Select that EPC (0x0C, S0 flag only, nothing written),
 mode 0x12 00, single polls 0x22 for up to 2 s, then mode 0x12 01 again; prints
 P(hit within 0.25/0.5/1/2 s) and how many other tags answered (leak).
+--expect FILE (one EPC per line, or a CSV with an epc column) adds every expected
+EPC with zero reads to the --stats table (0 %, gap = duration) and lists them.
+--matrix runs the WP C settings matrix (power 26 unless --power; baseline Q4 S0 A,
+hop 8-11, demod 3,6,0x1B0; one change per row: Q5, Q6, S1/S2 dual target toggling
+every 1 s or 2 s, hop 0-11, demod 1,4,0xB0), --duration s each, and ranks the rows
+by min window_pct, then longest gap, over the --worst N weakest units (default 6).
+--json FILE gets the full result; FILE with .csv instead of .json gets the ranking.
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import statistics
 import sys
@@ -179,6 +188,140 @@ def run_stats(
     return result
 
 
+def load_expected(path: str) -> List[str]:
+    """EPCs from a text file (one per line) or a CSV with an epc column."""
+    lines = [x.strip() for x in Path(path).read_text().splitlines() if x.strip()]
+    if lines and "epc" in [c.strip().lower() for c in lines[0].split(",")]:
+        rows = csv.DictReader(lines)
+        return [
+            r[next(k for k in r if k.strip().lower() == "epc")].strip().upper()
+            for r in rows
+        ]
+    return [x.split(",")[0].strip().upper() for x in lines if not x.startswith("#")]
+
+
+def with_expected(stats: Dict[str, dict], expected: List[str], duration: float):
+    """Add zero-read rows for expected EPCs; return (stats, missing EPCs)."""
+    out = {k.upper(): v for k, v in stats.items()}
+    missing = [e for e in expected if e not in out]
+    for e in missing:
+        out[e] = {
+            "reads_per_s": 0.0,
+            "window_pct": 0.0,
+            "longest_gap_s": round(duration, 2),
+            "rssi_min": None,
+            "rssi_median": None,
+            "rssi_max": None,
+        }
+    return out, missing
+
+
+MATRIX = (  # name, Q, session, target, toggle seconds, hop, demod
+    ("base", 4, 0, 0, None, "8,9,10,11", "3,6,0x1B0"),
+    ("q5", 5, 0, 0, None, "8,9,10,11", "3,6,0x1B0"),
+    ("q6", 6, 0, 0, None, "8,9,10,11", "3,6,0x1B0"),
+    ("s1-dual-1s", 4, 1, 0, 1.0, "8,9,10,11", "3,6,0x1B0"),
+    ("s1-dual-2s", 4, 1, 0, 2.0, "8,9,10,11", "3,6,0x1B0"),
+    ("s2-dual-1s", 4, 2, 0, 1.0, "8,9,10,11", "3,6,0x1B0"),
+    ("s2-dual-2s", 4, 2, 0, 2.0, "8,9,10,11", "3,6,0x1B0"),
+    ("hop0-11", 4, 0, 0, None, "0,1,2,3,4,5,6,7,8,9,10,11", "3,6,0x1B0"),
+    ("demod-1-4-B0", 4, 0, 0, None, "8,9,10,11", "1,4,0xB0"),
+)
+
+
+def summarize(stats: Dict[str, dict], worst: int) -> Dict[str, object]:
+    rows = sorted(stats.values(), key=lambda s: (s["window_pct"], -s["longest_gap_s"]))[
+        :worst
+    ]
+    return {
+        "min_window_pct": rows[0]["window_pct"] if rows else 0.0,
+        "worst_mean_window_pct": round(
+            statistics.mean(r["window_pct"] for r in rows), 1
+        )
+        if rows
+        else 0.0,
+        "worst_max_gap_s": max((r["longest_gap_s"] for r in rows), default=0.0),
+    }
+
+
+def rank_matrix(results: List[dict]) -> List[dict]:
+    """Best first: highest min window_pct, then smallest worst gap, then mean."""
+    return sorted(
+        results,
+        key=lambda r: (
+            -r["summary"]["min_window_pct"],
+            r["summary"]["worst_max_gap_s"],
+            -r["summary"]["worst_mean_window_pct"],
+        ),
+    )
+
+
+def run_matrix(ser, args, expected: List[str]) -> List[dict]:
+    results = []
+    for name, q, session, target, toggle, hop, demod in MATRIX:
+        print(f"== {name}")
+        ns = argparse.Namespace(
+            raw=args.raw,
+            hop=hop,
+            demod=demod,
+            power=26.0 if args.power is None else args.power,
+            query=f"{q},{session},{target}",
+            select_reset=False,
+        )
+        apply_settings(ser, ns)
+        stats = run_stats(ser, args.duration, args.raw, toggle, [q, session])
+        stats, missing = with_expected(stats, expected, args.duration)
+        results.append(
+            {
+                "name": name,
+                "query": ns.query,
+                "toggle_s": toggle,
+                "hop": hop,
+                "demod": demod,
+                "missing": missing,
+                "summary": summarize(stats, args.worst),
+                "stats": stats,
+            }
+        )
+        print(f"  {results[-1]['summary']} missing {len(missing)}")
+    return rank_matrix(results)
+
+
+def write_matrix_csv(path: str, ranked: List[dict]) -> None:
+    with open(path, "w", newline="") as handle:
+        out = csv.writer(handle)
+        out.writerow(
+            [
+                "rank",
+                "name",
+                "query",
+                "toggle_s",
+                "hop",
+                "demod",
+                "missing",
+                "min_window_pct",
+                "worst_mean_window_pct",
+                "worst_max_gap_s",
+            ]
+        )
+        for i, r in enumerate(ranked, 1):
+            s = r["summary"]
+            out.writerow(
+                [
+                    i,
+                    r["name"],
+                    r["query"],
+                    r["toggle_s"],
+                    r["hop"],
+                    r["demod"],
+                    len(r["missing"]),
+                    s["min_window_pct"],
+                    s["worst_mean_window_pct"],
+                    s["worst_max_gap_s"],
+                ]
+            )
+
+
 CONFIRM_STEPS = (0.25, 0.5, 1.0, 2.0)
 
 
@@ -251,10 +394,25 @@ def main() -> int:
     parser.add_argument("--confirm", metavar="EPC", help="Select re-query trials")
     parser.add_argument("--duration", type=float, default=40.0)
     parser.add_argument("--json", help="write settings and stats to this file")
+    parser.add_argument("--expect", help="EPC list (text or CSV with epc column)")
+    parser.add_argument("--matrix", action="store_true", help="run the WP C matrix")
+    parser.add_argument("--worst", type=int, default=6, help="units ranked by --matrix")
     args = parser.parse_args()
 
     if args.confirm:
         rmt01.select_epc_command(args.confirm)  # bad EPC: fail before the port
+    expected = load_expected(args.expect) if args.expect else []
+    if args.matrix:
+        with serial.Serial(args.port, rmt01.BAUDRATE, timeout=0.05) as ser:
+            ranked = run_matrix(ser, args, expected)
+        for i, r in enumerate(ranked, 1):
+            print(f"{i}. {r['name']:14} {r['summary']} missing {len(r['missing'])}")
+        if args.json:
+            if args.json.endswith(".csv"):
+                write_matrix_csv(args.json, ranked)
+            else:
+                Path(args.json).write_text(json.dumps({"ranked": ranked}, indent=2))
+        return 0
     with serial.Serial(args.port, rmt01.BAUDRATE, timeout=0.05) as ser:
         if (
             any(v is not None for v in (args.power, args.query, args.hop, args.demod))
@@ -279,6 +437,9 @@ def main() -> int:
             if args.confirm
             else None
         )
+    missing: List[str] = []
+    if args.stats and expected:
+        stats, missing = with_expected(stats, expected, args.duration)
     if confirm is not None:
         print(json.dumps({"confirm": confirm}, indent=2))
     for epc, s in stats.items():
@@ -286,12 +447,20 @@ def main() -> int:
             f"{epc}  {s['reads_per_s']:6.1f}/s  {s['window_pct']:5.1f}%  "
             f"gap {s['longest_gap_s']:5.2f}s  rssi {s['rssi_min']}/{s['rssi_median']}/{s['rssi_max']}"
         )
+    if missing:
+        print(f"{len(missing)} expected EPC(s) with zero reads: {', '.join(missing)}")
     if args.stats and not stats:
         print("no tags read")
     if args.json:
         Path(args.json).write_text(
             json.dumps(
-                {"settings": settings, "stats": stats, "confirm": confirm}, indent=2
+                {
+                    "settings": settings,
+                    "stats": stats,
+                    "missing": missing,
+                    "confirm": confirm,
+                },
+                indent=2,
             )
         )
     return 0
