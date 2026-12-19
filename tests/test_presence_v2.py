@@ -432,3 +432,17 @@ def test_prune_drops_stale_unregistered_absent_tags():
     e.update([])
     e.prune({"B"}, 24 * 3600.0)
     assert set(e._tags) == {"B"}
+
+
+def test_wall_clock_jump_does_not_expire_a_fresh_gap():
+    wall = [1e9]
+    clock = Clock()
+    e = AdaptivePresence(1.5, 4.5, clock=clock, utc=lambda: wall[0])
+    run(e, clock, 5, ["T1"])
+    run(e, clock, 5.6, [])
+    run(e, clock, 8, ["T1"])
+    before = e.limit_for("T1")
+    assert e.profiles()["T1"]["gaps"]
+    wall[0] += 86400 * 30  # NTP sync after boot
+    assert e.limit_for("T1") == before
+    assert e.profiles()["T1"]["gaps"][0][1] >= 1e9 + 86400 * 30 - 10

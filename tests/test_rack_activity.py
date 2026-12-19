@@ -378,3 +378,15 @@ def test_check_since_window_floor_survives_frame_lag_and_still_sees_a_grab(tmp_p
     assert set(kinds) == {"quiet"}
     rig.run(3, blob(rig.base, 240, 180), stale=0.2)  # a grab inside the window
     assert gate.check_since(record, rig.clock.t) == "activity"
+
+
+def test_save_zones_writes_through_tmp_and_replace(tmp_path, monkeypatch):
+    import os
+
+    replaced = []
+    real = os.replace
+    monkeypatch.setattr(os, "replace", lambda a, b: (replaced.append((a, b)), real(a, b))[1])
+    Rig(tmp_path)
+    ref = str(tmp_path / "zones_ref.png")
+    assert replaced == [(ref + ".tmp.png", ref), (str(tmp_path / "zones.json") + ".tmp", str(tmp_path / "zones.json"))]
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["zones.json", "zones_ref.png"]

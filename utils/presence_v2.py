@@ -55,11 +55,11 @@ FACTOR = 1.5
 QUANTILE = 0.95
 GAP_HISTORY = 128
 GAP_MIN_SAMPLES = 30
-GAP_TTL = 7 * 86400.0  # s (UTC)
+GAP_TTL = 7 * 86400.0  # s (monotonic)
 # Short absences that ended in a return may be long miss bursts (censored:
 # the deadline cut them) or brief handling. Two or more within the window
 # raise the deadline at once; it falls back as they age out (asymmetric).
-UNCERTAIN_WINDOW = 3600.0  # s (UTC)
+UNCERTAIN_WINDOW = 3600.0  # s (monotonic)
 UNCERTAIN_MIN = 2
 SUSPECT_FRACTION = 0.5  # suspect after this share of the deadline
 P_TAU = 3600.0  # s, decay of the per-reader hit estimate
@@ -195,14 +195,14 @@ class _Tag:
         self.state = CANDIDATE
         self.last_seen = 0.0
         self.links: Dict[int, _Link] = {}
-        self.gaps: deque = deque(maxlen=GAP_HISTORY)  # (seconds, utc)
+        self.gaps: deque = deque(maxlen=GAP_HISTORY)  # (seconds, monotonic stamp)
         self.frozen = 0.0
         self.evidence = 0.0
         self.blocks: Dict[int, int] = {}  # reader -> last block counted
         self.hits: List[float] = []
         self.first = True
         self.left_at: Optional[float] = None
-        self.uncertain: deque = deque(maxlen=16)  # (silence s, utc)
+        self.uncertain: deque = deque(maxlen=16)  # (silence s, monotonic stamp)
         self.last_link: Optional[int] = None  # reader of the last RSSI read
         self.handled_at: Optional[float] = None
         # RSSI hold of the current absence: "held" (enforce) / "would" (shadow)
@@ -263,7 +263,7 @@ class AdaptivePresence:
     # ---- learning ----
 
     def _limit(self, tag: _Tag) -> float:
-        cutoff = self._utc() - GAP_TTL
+        cutoff = self._clock() - GAP_TTL
         while tag.gaps and tag.gaps[0][1] < cutoff:
             tag.gaps.popleft()
         gaps = [g for g, _ in tag.gaps]
@@ -271,7 +271,7 @@ class AdaptivePresence:
             value = FACTOR * _quantile(gaps, QUANTILE)
         else:  # cold: the legacy rule
             value = FACTOR * max(gaps) if gaps else 0.0
-        recent = [g for g, at in tag.uncertain if at >= self._utc() - UNCERTAIN_WINDOW]
+        recent = [g for g, at in tag.uncertain if at >= self._clock() - UNCERTAIN_WINDOW]
         if len(recent) >= UNCERTAIN_MIN:
             value = max(value, FACTOR * _quantile(recent, 0.5))
         return min(self.max_missing_after, max(self.missing_after, value))
@@ -420,7 +420,7 @@ class AdaptivePresence:
             gap = now - tag.last_seen
             # trusted: the tag never went missing; longer = reader paused, not a fade
             if BURST_MIN <= gap <= self.max_missing_after:
-                tag.gaps.append((gap, self._utc()))
+                tag.gaps.append((gap, self._clock()))
             if link.observe(now):
                 self._counts["drift_resets_total"] += 1
                 for other in tag.links.values():
@@ -452,7 +452,7 @@ class AdaptivePresence:
                 # Maybe a long miss burst, maybe a short removal: kept apart
                 # from the trusted gaps, used only when it repeats.
                 self._counts["uncertain_returns_total"] += 1
-                tag.uncertain.append((tag.hits[0] - tag.last_seen, self._utc()))
+                tag.uncertain.append((tag.hits[0] - tag.last_seen, self._clock()))
         tag.state, tag.last_seen, tag.hits, tag.first = PRESENT, now, [], False
         self._counts[kind + "_total"] += 1
         events.append(PresenceEvent(kind, epc, now))
@@ -658,7 +658,7 @@ class AdaptivePresence:
                 self._counts["confirm_cancelled_total"] += 1
                 gap = t1 - tag.last_seen
                 if BURST_MIN <= gap <= self.max_missing_after:
-                    tag.gaps.append((gap, self._utc()))
+                    tag.gaps.append((gap, self._clock()))
                 # link hit stats untouched: a Select read is not a round
                 tag.state, tag.last_seen, tag.evidence = PRESENT, t1, 0.0
                 tag.rssi_hold = None
@@ -692,12 +692,15 @@ class AdaptivePresence:
                 tag.uncertain.clear()
                 tag.links = {r: _Link() for r in tag.links}
 
+    def _wall(self, at: float) -> float:
+        return self._utc() - (self._clock() - at)
+
     def profiles(self) -> dict:
         with self._lock:
             return {
                 epc: {
-                    "gaps": [[round(g, 3), round(at)] for g, at in tag.gaps],
-                    "uncertain": [[round(g, 3), round(at)] for g, at in tag.uncertain],
+                    "gaps": [[round(g, 3), round(self._wall(at))] for g, at in tag.gaps],
+                    "uncertain": [[round(g, 3), round(self._wall(at))] for g, at in tag.uncertain],
                     "links": {
                         str(r): [round(link.hs, 3), round(link.ns, 3)]
                         for r, link in tag.links.items()
@@ -719,7 +722,9 @@ class AdaptivePresence:
                 for key in ("gaps", "uncertain"):
                     for pair in item.get(key) or []:
                         if _numbers(pair, 2) and BURST_MIN <= pair[0] <= 3600:
-                            getattr(tag, key).append((float(pair[0]), float(pair[1])))
+                            # Saved stamps are wall clock: age them, then go monotonic.
+                            age = max(0.0, self._utc() - float(pair[1]))
+                            getattr(tag, key).append((float(pair[0]), self._clock() - age))
                 links = item.get("links")
                 for reader, pair in (links if isinstance(links, dict) else {}).items():
                     if (

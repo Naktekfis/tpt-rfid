@@ -239,8 +239,19 @@ class EvidenceStore:
     def used_bytes(self):
         with self._lock:
             if self._used is None:
-                self._used = sum(path.stat().st_size for path in self.directory.rglob("*.jpg"))
+                self._used = self._scan_used()
             return self._used
+
+    def _scan_used(self):
+        """Bytes of stored .jpg; hidden `.<id>` temp clip dirs are not counted
+        and the ones older than an hour (a crashed write) are removed."""
+        clips = self.directory / "clips"
+        if clips.is_dir():
+            for temporary in clips.glob(".*"):
+                if time.time() - temporary.stat().st_mtime > 3600:
+                    shutil.rmtree(str(temporary), ignore_errors=True)
+        return sum(path.stat().st_size for path in self.directory.rglob("*.jpg")
+                   if not path.parent.name.startswith("."))
 
     def _make_room(self, size, keep=None):
         """Delete the oldest clips (never photos or records) until `size`
@@ -269,31 +280,45 @@ class EvidenceStore:
         return False
 
     def add_clip(self, event_id, frames):
-        """Store `frames` [(offset_s, jpeg)] as the event's clip."""
+        """Store `frames` [(offset_s, jpeg)] as the event's clip. The slow JPEG
+        writes run outside the store lock; the lock only covers bookkeeping."""
         with self._lock:
             self._prepare()
-            event = self.get(event_id)
-            if event is None:
+            if self.get(event_id) is None:
                 return
-            clip = {"status": "captured", "fps": CLIP_FPS,
-                    "offsets": [offset for offset, _ in frames]}
+            status = "captured"
             if not frames:
-                clip = {"status": "camera_unavailable"}
+                status = "camera_unavailable"
             elif not self._make_room(sum(len(jpeg) for _, jpeg in frames), keep=event_id):
-                clip = {"status": "storage_full"}
-            else:
-                folder = self.directory / "clips" / event_id
-                temporary = self.directory / "clips" / ("." + event_id)
+                status = "storage_full"
+        folder = self.directory / "clips" / event_id
+        temporary = self.directory / "clips" / ("." + event_id)
+        if status == "captured":
+            try:
                 shutil.rmtree(str(temporary), ignore_errors=True)
                 temporary.mkdir(mode=0o700, parents=True)
                 for index, (_, jpeg) in enumerate(frames):
                     path = temporary / "{:04d}.jpg".format(index)
                     path.write_bytes(jpeg)
                     os.chmod(str(path), 0o600)
+            except OSError:
+                logger.exception("Security clip %s not written", event_id)
+                shutil.rmtree(str(temporary), ignore_errors=True)
+                status = "storage_full"
+        with self._lock:
+            event = self.get(event_id)
+            if event is None:
+                shutil.rmtree(str(temporary), ignore_errors=True)
+                return
+            if status == "captured":
+                clip = {"status": status, "fps": CLIP_FPS,
+                        "offsets": [offset for offset, _ in frames]}
                 replaced = sum(path.stat().st_size for path in folder.glob("*.jpg"))
                 shutil.rmtree(str(folder), ignore_errors=True)
                 os.replace(str(temporary), str(folder))
                 self._used = self.used_bytes() - replaced + sum(len(j) for _, j in frames)
+            else:
+                clip = {"status": status}
             event["clip"] = clip
             self._write_event(event)
 
@@ -362,6 +387,8 @@ class SecurityService:
         self.clips = ClipRecorder(camera)
         self.activity = None  # optional RackActivity, sampled with the clips
         self._clip_thread = None
+        self._write_queue = queue.Queue()
+        self._writer = None
 
     def start(self):
         if self._thread and self._thread.is_alive():
@@ -373,6 +400,9 @@ class SecurityService:
             self._clip_thread = threading.Thread(
                 target=self._run_clips, name="security-clips", daemon=True)
             self._clip_thread.start()
+            self._writer = threading.Thread(
+                target=self._run_writer, name="security-clip-writer", daemon=True)
+            self._writer.start()
 
     def stop(self):
         self._stop.set()
@@ -380,12 +410,27 @@ class SecurityService:
             self._thread.join(timeout=3)
         if self._clip_thread:
             self._clip_thread.join(timeout=3)
+            self._write_queue.put(None)  # writer drains the queue, then exits
+            if self._writer:
+                self._writer.join(timeout=10)
             self._store_clips(self.clips.flush())
 
     def _begin_clip(self, event):
         if self.enabled:
             event["clip"] = {"status": "recording"}
             self.clips.begin(event["event_id"])
+
+    def _run_writer(self):
+        while True:
+            item = self._write_queue.get()
+            if item is None:
+                return
+            self._store_clips([item])
+
+    def _hand_over(self, done):
+        """Queue finished clips for the writer so buffering never waits on disk."""
+        for item in done:
+            self._write_queue.put(item)
 
     def _store_clips(self, done):
         for event_id, frames in done:
@@ -397,7 +442,7 @@ class SecurityService:
     def _run_clips(self):
         while not self._stop.wait(1.0 / CLIP_FPS):
             try:
-                self._store_clips(self.clips.tick())
+                self._hand_over(self.clips.tick())
             except Exception:  # thread boundary: keep buffering after a bad frame
                 logger.exception("Security clip buffer failed")
             if self.activity is not None:

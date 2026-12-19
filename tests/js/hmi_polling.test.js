@@ -14,7 +14,7 @@ function sharedUI(fetch) {
     const timers = new Map();
     let nextTimer = 0;
     const context = {
-        window: {}, fetch, AbortController, Intl, Date,
+        window: { addEventListener() {}, removeEventListener() {} }, fetch, AbortController, Intl, Date,
         document: { addEventListener() {} },
         setTimeout(fn, ms) { timers.set(++nextTimer, { fn, ms }); return nextTimer; },
         clearTimeout(id) { timers.delete(id); },
@@ -107,7 +107,7 @@ function adminHarness() {
     let finishTypes;
     const types = new Promise(resolve => { finishTypes = resolve; });
     const intervals = new Map();
-    const UI = { h, parseWib() {}, formatWibDate() { return ''; }, loadNotice() {},
+    const UI = { h, parseWib() {}, rowMenu: () => new Element(), wibDateEl: () => new Element(), formatWibDate() { return ''; }, loadNotice() {},
         fetchJSON: async url => {
             if (url.endsWith('/tool_types')) return types;
             if (url.endsWith('/tools_status')) return { success: true, tools: [{ ...tool }] };

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
@@ -349,3 +350,39 @@ def test_tool_alarm_starts_a_clip(service):
     event_id = service.clips._pending[0][0]
     event, _ = service._queue.get_nowait()
     assert event["event_id"] == event_id and event["clip"] == {"status": "recording"}
+
+
+def test_clip_write_failure_leaves_no_temp_dir(tmp_path, monkeypatch):
+    store = EvidenceStore(tmp_path / "security")
+    event_id = "d" * 32
+    store.save({"event_id": event_id, "kind": "tool_alarm", "started_at": "2026-01-01T00:00:00Z",
+                "clip": {"status": "recording"}})
+
+    def full_disk(self, data):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(Path, "write_bytes", full_disk)
+    store.add_clip(event_id, [(0.0, b"x" * 10)])
+    assert store.get(event_id)["clip"]["status"] == "storage_full"
+    assert list((tmp_path / "security" / "clips").iterdir()) == []
+
+
+def test_buffering_thread_does_not_wait_for_slow_writer(service):
+    import threading
+    import time
+    release, stored = threading.Event(), []
+
+    def slow(event_id, frames):
+        release.wait(5)
+        stored.append(event_id)
+
+    service.store.add_clip = slow
+    service._writer = threading.Thread(target=service._run_writer, daemon=True)
+    service._writer.start()
+    started = time.monotonic()
+    service._hand_over([("e" * 32, [(0.0, b"x")])])
+    assert time.monotonic() - started < 0.5 and not stored
+    release.set()
+    service._write_queue.put(None)
+    service._writer.join(timeout=5)
+    assert stored == ["e" * 32]

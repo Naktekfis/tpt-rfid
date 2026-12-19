@@ -98,37 +98,43 @@ class NFCService:
                 self.capture = None
 
     def on_card(self, event):
-        with self.lock, self.app.app_context():
+        with self.lock:
             self._expire()
-            if self.capture:
-                if event["sequence"] <= self.capture["after"]:
-                    return
-                if self.capture["uid"] is None:
-                    error = (
-                        None
-                        if self.capture["any_card"]
-                        else self.policy.check_tap(event)
-                    )
-                    self.capture["error"] = error
-                    self._log_refusal(event, error)
-                    if error is None:
-                        self.capture["uid"] = event["uid"]
-                        self.capture["card"] = event.get("card")
+            capturing = bool(self.capture)
+            if capturing:
+                self._capture_tap(event)
+        # Station and DB work stays outside the lock so polls never wait on it.
+        if not capturing:
+            with self.app.app_context():
+                self._station_tap(event)
+
+    def _capture_tap(self, event):
+        with self.app.app_context():
+            if event["sequence"] <= self.capture["after"]:
                 return
-            refusal = self._refusal(event)
-            if refusal:
-                self.station.reject_card(refusal if refusal == "card_mismatch" else None)
-            elif self.station.on_card(event["uid"]) == "unknown_card":
-                # Compare with a phone registration: UID shape and chip only.
-                card = event.get("card") or {}
-                logger.info(
-                    "Unregistered card: %d bytes, first byte %s, ATQA=%s SAK=%s ATS=%s",
-                    len(event["uid"]) // 2,
-                    event["uid"][:2],
-                    card.get("atqa"),
-                    card.get("sak"),
-                    card.get("ats"),
-                )
+            if self.capture["uid"] is None:
+                error = None if self.capture["any_card"] else self.policy.check_tap(event)
+                self.capture["error"] = error
+                self._log_refusal(event, error)
+                if error is None:
+                    self.capture["uid"] = event["uid"]
+                    self.capture["card"] = event.get("card")
+
+    def _station_tap(self, event):
+        refusal = self._refusal(event)
+        if refusal:
+            self.station.reject_card(refusal if refusal == "card_mismatch" else None)
+        elif self.station.on_card(event["uid"]) == "unknown_card":
+            # Compare with a phone registration: UID shape and chip only.
+            card = event.get("card") or {}
+            logger.info(
+                "Unregistered card: %d bytes, first byte %s, ATQA=%s SAK=%s ATS=%s",
+                len(event["uid"]) // 2,
+                event["uid"][:2],
+                card.get("atqa"),
+                card.get("sak"),
+                card.get("ats"),
+            )
 
     def _log_refusal(self, event, error):
         card = event.get("card")
