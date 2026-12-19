@@ -167,6 +167,11 @@ class EvidenceStore:
         self.directory = Path(directory)
         self.max_storage_bytes = max_storage_bytes
         self._lock = threading.RLock()
+        # Thousands of records and clip frames on the SD card took seconds to
+        # rescan per request (Home timed out); scan once, then track writes.
+        # shortcut: files changed outside this store are not seen until restart.
+        self._events = None  # event_id -> record
+        self._used = None  # bytes of stored .jpg
 
     def _prepare(self):
         self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -195,8 +200,13 @@ class EvidenceStore:
             clip = (previous or {}).get("clip")
             if clip and clip.get("status") != "recording":
                 event["clip"] = clip
-            self._atomic(self.directory / (event["event_id"] + ".json"),
-                         json.dumps(event, ensure_ascii=False).encode("utf-8"))
+            self._write_event(event)
+
+    def _write_event(self, event):
+        self._atomic(self.directory / (event["event_id"] + ".json"),
+                     json.dumps(event, ensure_ascii=False).encode("utf-8"))
+        if self._events is not None:
+            self._events[event["event_id"]] = dict(event)
 
     def get(self, event_id):
         if not EVENT_ID.fullmatch(event_id):
@@ -208,24 +218,29 @@ class EvidenceStore:
             return None
 
     def events(self, limit=100):
-        if not self.directory.exists():
-            return []
-        paths = sorted(self.directory.glob("*.json"),
-                       key=lambda path: path.stat().st_mtime, reverse=True)
-        result = []
-        for path in paths:
-            try:
-                event = self.get(path.stem)
-            except (OSError, ValueError):
-                logger.warning("Invalid security event %s", path.name)
-                continue
-            if event:
-                result.append(event)
+        with self._lock:
+            if self._events is None:
+                if not self.directory.exists():
+                    return []
+                loaded = {}
+                for path in self.directory.glob("*.json"):
+                    try:
+                        event = self.get(path.stem)
+                    except (OSError, ValueError):
+                        logger.warning("Invalid security event %s", path.name)
+                        continue
+                    if event:
+                        loaded[path.stem] = event
+                self._events = loaded
+            result = [dict(event) for event in self._events.values()]
         # Use occurrence time, since acknowledgement changes the file mtime.
         return sorted(result, key=lambda event: event["started_at"], reverse=True)[:limit]
 
     def used_bytes(self):
-        return sum(path.stat().st_size for path in self.directory.rglob("*.jpg"))
+        with self._lock:
+            if self._used is None:
+                self._used = sum(path.stat().st_size for path in self.directory.rglob("*.jpg"))
+            return self._used
 
     def _make_room(self, size, keep=None):
         """Delete the oldest clips (never photos or records) until `size`
@@ -236,16 +251,18 @@ class EvidenceStore:
         clips = self.directory / "clips"
         owners = sorted(
             (event for event in self.events(limit=None)
-             if event["event_id"] != keep and (clips / event["event_id"]).is_dir()),
+             if event["event_id"] != keep
+             and (event.get("clip") or {}).get("status") == "captured"
+             and (clips / event["event_id"]).is_dir()),
             key=lambda event: event["started_at"],
         )
         for event in owners:
             folder = clips / event["event_id"]
             used -= sum(path.stat().st_size for path in folder.glob("*.jpg"))
             shutil.rmtree(str(folder))
+            self._used = used
             event["clip"] = dict(event.get("clip") or {}, status="deleted_for_space")
-            self._atomic(self.directory / (event["event_id"] + ".json"),
-                         json.dumps(event, ensure_ascii=False).encode("utf-8"))
+            self._write_event(event)
             logger.info("Security: oldest clip %s deleted for space", event["event_id"])
             if used + size <= self.max_storage_bytes:
                 return True
@@ -273,11 +290,12 @@ class EvidenceStore:
                     path = temporary / "{:04d}.jpg".format(index)
                     path.write_bytes(jpeg)
                     os.chmod(str(path), 0o600)
+                replaced = sum(path.stat().st_size for path in folder.glob("*.jpg"))
                 shutil.rmtree(str(folder), ignore_errors=True)
                 os.replace(str(temporary), str(folder))
+                self._used = self.used_bytes() - replaced + sum(len(j) for _, j in frames)
             event["clip"] = clip
-            self._atomic(self.directory / (event_id + ".json"),
-                         json.dumps(event, ensure_ascii=False).encode("utf-8"))
+            self._write_event(event)
 
     def clip_frame_path(self, event_id, index):
         event = self.get(event_id)
@@ -291,7 +309,10 @@ class EvidenceStore:
             if not self._make_room(len(jpeg)):
                 event["photo_status"] = "storage_full"
             else:
-                self._atomic(self.directory / (event["event_id"] + ".jpg"), jpeg)
+                photo = self.directory / (event["event_id"] + ".jpg")
+                replaced = photo.stat().st_size if photo.exists() else 0
+                self._atomic(photo, jpeg)
+                self._used = self.used_bytes() - replaced + len(jpeg)
                 event["photo_status"] = "captured"
                 event["captured_at"] = utc_now()
             self.save(event)
