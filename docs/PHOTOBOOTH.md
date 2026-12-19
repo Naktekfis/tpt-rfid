@@ -12,6 +12,7 @@ Menu: **Lainnya ▸ Photobooth** (`/admin/photobooth`).
 4. Setelah N foto, server menyusun **strip 1080×1920** (JPEG) dan menyimpan **foto polos** tiap shot.
 5. Layar menampilkan hasil dan **QR** ke `https://foto.labfabrikasi-itb.my.id/pb/<token>`. Ada tombol **Ulangi** (hapus hasil, foto lagi) dan **Selesai**. Layar kembali ke awal setelah 60 detik tanpa aktivitas.
 6. **HP pengunjung** membuka `/pb/<token>`: strip dengan tombol **Unduh foto**, plus bagian **Foto polos** berisi setiap shot dengan tombol unduhnya masing-masing.
+   **Akses cepat dari station** (tanpa login admin): ketuk tab "Pembaca kartu" di kanan tengah layar idle 5× dalam 2,5 detik. Station membuka `/photobooth` dengan layout terakhir yang dipilih admin (`localStorage`), atau layout pertama. Route ini hanya untuk browser station sendiri (`is_station_request`); dari jaringan lain 404. Tombol Keluar di mode ini kembali ke `/`.
 7. **Keluar dari mode booth**: tahan tombol **Keluar** (pojok kanan atas) selama 3 detik.
 
 ## Berkas
@@ -41,7 +42,7 @@ Diregistrasi di `app.py` setelah blueprint analytics: `photobooth = build_photob
 ## Komposisi
 
 - `compose(frames, overlay_rgba, boxes)`: setiap frame di-*cover-crop* (potong tengah) ke rasio slot, **di-mirror** (seperti cermin, sama dengan preview), di-resize ke ukuran slot, lalu overlay di-alpha-blend di atasnya. Hasilnya JPEG kualitas 90.
-- `plain_jpeg(frame)`: foto polos berupa **frame kamera utuh tanpa crop dan tanpa mirror**, sehingga tulisan di latar terbaca normal. JPEG kualitas 92.
+- `plain_jpeg(frame)`: foto polos berupa **frame kamera utuh tanpa crop dan tanpa mirror**, sehingga tulisan di latar terbaca normal. Sisi terpanjang dibatasi 2560 px (tidak pernah di-upscale), JPEG kualitas 85. Untuk halaman unduh, `thumb_jpeg` membuat thumbnail sisi terpanjang 480 px (kualitas 80).
 
 ## Resolusi kamera
 
@@ -73,9 +74,9 @@ start(layout, shoot) ─▶ [waiting] ─shoot()─▶ [countdown 3-2-1] ─▶ 
 ## Penyimpanan (`PhotoboothStore`)
 
 - Folder `PHOTOBOOTH_DIR` (default `instance/photobooth/`, tidak ikut git dan tidak dilayani `/static`).
-- Satu **set** per token: `<token>.jpg` (strip) dan `<token>.1.jpg` … `<token>.N.jpg` (polos). Token berasal dari `secrets.token_urlsafe(16)` (128 bit, karakter `[A-Za-z0-9_-]`, tanpa titik). Strip ditulis terakhir sebagai penanda set lengkap. Setiap file ditulis lewat `.tmp` lalu `os.replace`.
+- Satu **set** per token: `<token>.jpg` (strip) dan `<token>.1.jpg` … `<token>.N.jpg` (polos) dan thumbnail `<token>.51.jpg` … (indeks 50 + n). Token berasal dari `secrets.token_urlsafe(16)` (128 bit, karakter `[A-Za-z0-9_-]`, tanpa titik). Strip ditulis terakhir sebagai penanda set lengkap. Setiap file ditulis lewat `.tmp` lalu `os.replace`.
 - `get(token, index)` memvalidasi token dengan `TOKEN_RE` dan index 0–99, lalu memeriksa umur strip ≤ `PHOTOBOOTH_TTL_DAYS`.
-- `purge()` dipanggil setiap kali menyimpan: set yang lebih tua dari TTL dihapus, lalu set terlama dibuang sampai total ≤ `PHOTOBOOTH_MAX_STORAGE_BYTES`. Penghapusan selalu per set, tidak per file.
+- `purge()` dipanggil setiap kali menyimpan: set yang lebih tua dari TTL dihapus, lalu set terlama dibuang sampai total ≤ `PHOTOBOOTH_MAX_STORAGE_BYTES` (dicatat sebagai warning di log). Rute `/pb/*` dibatasi 300 per menit per IP. Penghapusan selalu per set, tidak per file.
 - **Ulangi** memanggil `delete(token)`, yang menghapus seluruh set.
 
 ## Rute
@@ -97,6 +98,7 @@ start(layout, shoot) ─▶ [waiting] ─shoot()─▶ [countdown 3-2-1] ─▶ 
 | `GET /pb/<token>` | **publik** | Halaman unduh |
 | `GET /pb/<token>/foto.jpg[?dl=1]` | **publik** | Strip (`dl=1` → attachment) |
 | `GET /pb/<token>/foto-<n>.jpg[?dl=1]` | **publik** | Foto polos ke-n |
+| `GET /pb/<token>/thumb-<n>.jpg` | **publik** | Thumbnail foto polos ke-n (set lama: file penuh) |
 
 - Semua POST memakai CSRF (`X-CSRFToken`, lewat `UI.postJSON`).
 - Rate limit: start 20/menit, shoot 60/menit, rute publik 30/menit per IP (`client_ip`, yang membaca `CF-Connecting-IP` dari cloudflared).

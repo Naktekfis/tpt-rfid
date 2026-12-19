@@ -21,7 +21,9 @@ from utils.photobooth import (  # noqa: E402
     PhotoboothStore,
     compose,
     list_layouts,
+    plain_jpeg,
     slot_boxes,
+    thumb_jpeg,
 )
 
 OVERLAYS = os.path.join(os.path.dirname(__file__), "..", "static", "photobooth", "overlays")
@@ -143,6 +145,42 @@ def test_store_drops_oldest_when_full(tmp_path):
     second = store.save(b"123456")
     assert store.get(first) is None
     assert store.get(second)
+
+
+def _size(jpeg):
+    img = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
+    return img.shape[1], img.shape[0]
+
+
+def test_plain_downscales_to_long_side_and_never_upscales():
+    big = np.zeros((2160, 3840, 3), dtype=np.uint8)
+    assert _size(plain_jpeg(big)) == (2560, 1440)
+    assert _size(plain_jpeg(frame())) == (640, 480)
+    assert _size(thumb_jpeg(big)) == (480, 270)
+
+
+def test_purge_warns_when_storage_forces_sets_out(tmp_path, caplog):
+    store = PhotoboothStore(str(tmp_path), max_bytes=10)
+    first = store.save(b"123456")
+    os.utime(store.get(first), (1, time.time() - 60))
+    with caplog.at_level("WARNING", logger="utils.photobooth"):
+        store.save(b"123456")
+    assert "removed 1 set" in caplog.text
+
+
+def test_thumbs_stay_with_their_set(tmp_path):
+    store = PhotoboothStore(str(tmp_path), max_bytes=40)
+    old = store.save(b"strip", [b"p1", b"p2"], [b"t1", b"t2"])
+    assert store.plain_count(old) == 2  # thumbs are not counted as plains
+    assert open(store.get(old, 51), "rb").read() == b"t1"
+    for n in (0, 1, 2, 51, 52):
+        os.utime(store.get(old, n), (1, time.time() - 60))
+    store.save(b"x" * 30, [b"y"], [b"z"])  # over budget: the whole old set goes
+    assert [n for n in os.listdir(str(tmp_path)) if n.startswith(old)] == []
+    roomy = PhotoboothStore(str(tmp_path))
+    keep = roomy.save(b"strip", [b"p1"], [b"t1"])
+    assert roomy.delete(keep)
+    assert not [n for n in os.listdir(str(tmp_path)) if n.startswith(keep)]
 
 
 # ---------- capture loop ----------
@@ -341,10 +379,17 @@ def test_booth_flow_and_public_download(client, booth):
     assert refs and all(r.startswith("/pb/") or r.startswith("data:") for r in refs), refs
     # strip plus both plain shots, each downloadable
     for n in (1, 2):
-        assert "/pb/{}/foto-{}.jpg".format(token, n) in refs
+        assert "/pb/{}/foto-{}.jpg?dl=1".format(token, n) in refs
         plain = phone.get("/pb/{}/foto-{}.jpg?dl=1".format(token, n))
         assert plain.status_code == 200 and "polos-{}".format(n) in plain.headers["Content-Disposition"]
     assert phone.get("/pb/{}/foto-3.jpg".format(token)).status_code == 404
+    for n in (1, 2):
+        assert "/pb/{}/thumb-{}.jpg".format(token, n) in refs
+        assert phone.get("/pb/{}/thumb-{}.jpg".format(token, n)).status_code == 200
+    assert phone.get("/pb/{}/thumb-3.jpg".format(token)).status_code == 404
+    # a set saved without thumbnails serves the full plain
+    old = booth.store.save(b"strip", [b"plain"])
+    assert phone.get("/pb/{}/thumb-1.jpg".format(old)).data == b"plain"
     img = phone.get("/pb/{}/foto.jpg?dl=1".format(token))
     assert img.status_code == 200 and img.mimetype == "image/jpeg"
     assert "attachment" in img.headers["Content-Disposition"]
@@ -463,3 +508,20 @@ def test_stream_jpeg_is_scaled_down_for_big_frames():
     cam._frame_time = time.monotonic()
     img = cv2.imdecode(np.frombuffer(cam.jpeg(), np.uint8), cv2.IMREAD_COLOR)
     assert img.shape[1] == STREAM_MAX_WIDTH
+
+
+def test_station_quick_entry_only_from_the_station(client, booth):
+    # the station's own browser (loopback, no proxy header): straight into the booth
+    page = client.get("/photobooth?layout=orbit-teal_3-photos_band-top")
+    assert page.status_code == 200
+    body = page.get_data(as_text=True)
+    assert 'data-layout="orbit-teal_3-photos_band-top"' in body and 'data-exit="/"' in body
+    assert client.get("/api/photobooth/slots/orbit-teal_3-photos_band-top").status_code == 200
+    # unknown or missing layout falls back to the first one
+    assert client.get("/photobooth?layout=../x").status_code == 200
+    # a remote client (proxied) gets nothing and no booth pass
+    remote = app_module.app.test_client()
+    assert remote.get("/photobooth", headers={"X-Forwarded-For": "1.2.3.4"}).status_code == 404
+    assert remote.get("/api/photobooth/slots/orbit-teal_3-photos_band-top").status_code == 401
+    remote2 = app_module.app.test_client()
+    assert remote2.get("/photobooth", environ_base={"REMOTE_ADDR": "10.0.0.5"}).status_code == 404

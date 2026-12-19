@@ -20,7 +20,8 @@ from urllib.parse import urlsplit
 
 from flask import Blueprint, jsonify, redirect, render_template, request, send_file, session, url_for
 
-from utils.photobooth import PhotoboothError
+from utils.helpers import is_station_request
+from utils.photobooth import THUMB_OFFSET, PhotoboothError
 
 BOOTH_KEY = "photobooth_until"
 
@@ -39,7 +40,7 @@ def create_photobooth_blueprint(booth, admin_required, limiter, config, qr_png, 
     public_host = public_hostname(config.get("PHOTOBOOTH_BASE_URL"), config.get("PHONE_BASE_URL"))
     pass_seconds = float(config.get("PHOTOBOOTH_SESSION_HOURS", 12)) * 3600
     ttl_days = float(config.get("PHOTOBOOTH_TTL_DAYS", 7))
-    public_limit = limiter.limit("30 per minute", key_func=ip_key) if ip_key else limiter.limit("30 per minute")
+    public_limit = limiter.limit("300 per minute", key_func=ip_key) if ip_key else limiter.limit("300 per minute")
 
     def booth_required(f):
         @functools.wraps(f)
@@ -83,7 +84,29 @@ def create_photobooth_blueprint(booth, admin_required, limiter, config, qr_png, 
             return redirect(url_for("photobooth.page"))
         session[BOOTH_KEY] = time.time() + pass_seconds
         return render_template(
-            "photobooth_booth.html", layout=booth.layouts[layout_id].to_dict(), ttl_days=int(ttl_days)
+            "photobooth_booth.html",
+            layout=booth.layouts[layout_id].to_dict(),
+            ttl_days=int(ttl_days),
+            exit_url=url_for("photobooth.page"),
+        )
+
+    @bp.route("/photobooth")
+    def station_booth():
+        # Hidden quick entry: 5 taps on the station's reader tab (station.js).
+        # No admin login, so only the station's own browser may open it.
+        if not is_station_request(request):
+            return "Not Found", 404, {"Content-Type": "text/plain; charset=utf-8"}
+        if not booth.available or not booth.layouts:
+            return redirect("/")
+        layout_id = request.args.get("layout", "")
+        if layout_id not in booth.layouts:
+            layout_id = _layouts()[0]["id"]
+        session[BOOTH_KEY] = time.time() + pass_seconds
+        return render_template(
+            "photobooth_booth.html",
+            layout=booth.layouts[layout_id].to_dict(),
+            ttl_days=int(ttl_days),
+            exit_url="/",
         )
 
     @bp.route("/api/admin/photobooth/layouts")
@@ -186,6 +209,20 @@ def create_photobooth_blueprint(booth, admin_required, limiter, config, qr_png, 
             plains=range(1, booth.store.plain_count(token) + 1),
             ttl_days=int(ttl_days),
         )
+
+    @bp.route("/pb/<token>/thumb-<int:index>.jpg")
+    @public_limit
+    def thumb_file(token, index):
+        # small copy of plain shot `index` (1..49); sets saved before thumbnails fall back to the full file
+        path = None
+        if 1 <= index < THUMB_OFFSET:
+            path = booth.store.get(token, THUMB_OFFSET + index) or booth.store.get(token, index)
+        if path is None:
+            return "Foto tidak ditemukan", 404, {"Content-Type": "text/plain; charset=utf-8"}
+        resp = send_file(path, mimetype="image/jpeg", max_age=0)
+        resp.headers["Cache-Control"] = "private, max-age=3600"
+        resp.headers["X-Robots-Tag"] = "noindex"
+        return resp
 
     @bp.route("/pb/<token>/foto.jpg", defaults={"index": 0})
     @bp.route("/pb/<token>/foto-<int:index>.jpg")

@@ -29,9 +29,15 @@ CLIP_POST_SECONDS = 10.0
 CLIP_JPEG_QUALITY = 70
 
 
-def encode_jpeg(frame, quality=80):
+EVIDENCE_MAX_WIDTH = 640  # a photobooth countdown puts the camera at 4K
+
+
+def encode_jpeg(frame, quality=80, max_width=None):
     import cv2
 
+    if max_width and frame.shape[1] > max_width:
+        h, w = frame.shape[:2]
+        frame = cv2.resize(frame, (max_width, int(h * max_width / w)), interpolation=cv2.INTER_AREA)
     ok, encoded = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, quality])
     if not ok:
         raise ValueError("JPEG encoding failed")
@@ -60,7 +66,7 @@ class ClipRecorder:
     def tick(self):
         now = self._clock()
         frame = self.camera.read()
-        jpeg = encode_jpeg(frame, CLIP_JPEG_QUALITY) if frame is not None else None
+        jpeg = encode_jpeg(frame, CLIP_JPEG_QUALITY, EVIDENCE_MAX_WIDTH) if frame is not None else None
         with self._lock:
             if jpeg is not None:
                 self._frames.append((now, jpeg))
@@ -495,7 +501,7 @@ class SecurityService:
             self.store.save(event)
             return
         try:
-            self.store.add_photo(event, encode_jpeg(frame))
+            self.store.add_photo(event, encode_jpeg(frame, max_width=EVIDENCE_MAX_WIDTH))
         except Exception:  # worker boundary: an image failure must not stop monitoring
             logger.exception("Security image capture failed")
             event["photo_status"] = "capture_failed"

@@ -702,6 +702,27 @@
         }
     }
 
+    // ---------- Hidden photobooth entry: 5 quick taps on the reader tab ----------
+
+    const BOOTH_TAPS = 5;
+    const BOOTH_TAP_MS = 2500;   // all taps within this window
+
+    function initBoothTaps() {
+        const cue = $('reader-cue');
+        if (!cue) return;
+        let taps = [];
+        cue.addEventListener('pointerdown', function () {
+            const now = Date.now();
+            taps = taps.filter(function (t) { return now - t < BOOTH_TAP_MS; });
+            taps.push(now);
+            if (taps.length < BOOTH_TAPS) return;
+            taps = [];
+            let layout = '';
+            try { layout = localStorage.getItem('photobooth-layout') || ''; } catch (e) { /* private mode */ }
+            window.location.href = '/photobooth' + (layout ? '?layout=' + encodeURIComponent(layout) : '');
+        });
+    }
+
     // ---------- Init ----------
 
     document.addEventListener('DOMContentLoaded', function () {
@@ -719,6 +740,7 @@
             const r = $('kdetail').getBoundingClientRect();
             if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeDetail();
         });
+        initBoothTaps();
         initQr();
         poll();
         pollDevices();

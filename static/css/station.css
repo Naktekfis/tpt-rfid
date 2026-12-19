@@ -489,7 +489,7 @@
 /* Reader cue: the PN532 sits beside the screen at middle-right, so a quiet teal tab hugs that edge,
    vertically centred, in the rack's widened right padding (never over a tile). */
 .screen--idle .rack { position: relative; padding-right: calc(var(--sp-8) + 1.5rem); }
-.reader-cue { position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); width: 2.25rem; padding: var(--sp-4) 0 var(--sp-3); background: var(--c-dark); color: var(--c-on-dark-soft); pointer-events: none; }
+.reader-cue { position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); width: 2.25rem; padding: var(--sp-4) 0 var(--sp-3); background: var(--c-dark); color: var(--c-on-dark-soft); touch-action: manipulation; user-select: none; -webkit-user-select: none; }  /* tappable: 5 taps open the photobooth (station.js) */
 .reader-cue__label { writing-mode: vertical-rl; transform: rotate(180deg); font-size: var(--fs-sm); font-weight: 600; letter-spacing: 0.02em; white-space: nowrap; }
 .reader-cue svg { width: 1rem; height: 1rem; fill: none; stroke: var(--c-accent); stroke-width: 2.5; stroke-linecap: square; }
 /* The notice sits above the foot so help and QR login stay reachable while it shows. */

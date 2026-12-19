@@ -163,13 +163,28 @@ def compose(frames: List[Any], overlay_rgba, boxes: List[Box], mirror: bool = Tr
     return buf.tobytes()
 
 
-def plain_jpeg(frame, mirror: bool = False, quality: int = 92) -> bytes:
-    """One shot as taken, without the overlay: the whole camera frame, not
-    mirrored, so text in the background reads the right way round."""
+PLAIN_MAX_SIDE = 2560
+THUMB_MAX_SIDE = 480
+THUMB_OFFSET = 50  # thumbnail of plain i is stored at index THUMB_OFFSET + i
+
+
+def thumb_jpeg(frame) -> bytes:
+    """Small copy of a plain shot for the download page."""
+    return plain_jpeg(frame, quality=80, max_side=THUMB_MAX_SIDE)
+
+
+def plain_jpeg(frame, mirror: bool = False, quality: int = 85, max_side: int = PLAIN_MAX_SIDE) -> bytes:
+    """One shot as taken, without the overlay: the whole camera frame (long
+    side capped at max_side, never upscaled), not mirrored, so text in the
+    background reads the right way round."""
     import cv2
 
     if mirror:
         frame = cv2.flip(frame, 1)
+    h, w = frame.shape[:2]
+    if max(h, w) > max_side:
+        k = max_side / float(max(h, w))
+        frame = cv2.resize(frame, (int(round(w * k)), int(round(h * k))), interpolation=cv2.INTER_AREA)
     ok, buf = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), quality])
     if not ok:
         raise RuntimeError("JPEG encode failed")
@@ -181,7 +196,8 @@ def plain_jpeg(frame, mirror: bool = False, quality: int = 92) -> bytes:
 
 class PhotoboothStore:
     """One set per token: the strip <token>.jpg and the plain shots
-    <token>.1.jpg … <token>.N.jpg (tokens never hold a dot). A set is kept
+    <token>.1.jpg … <token>.N.jpg (tokens never hold a dot), N ≤ 49, and their
+    thumbnails at <token>.51.jpg … (index 50 + n). A set is kept
     ttl_days; the oldest sets go first when the folder passes max_bytes."""
 
     def __init__(self, directory: str, ttl_days: float = 7.0, max_bytes: int = 1024**3, clock: Callable[[], float] = time.time):
@@ -204,9 +220,11 @@ class PhotoboothStore:
             f.write(data)
         os.replace(tmp, path)
 
-    def save(self, strip: bytes, plains: Optional[List[bytes]] = None) -> str:
+    def save(self, strip: bytes, plains: Optional[List[bytes]] = None, thumbs: Optional[List[bytes]] = None) -> str:
         token = secrets.token_urlsafe(16)
         os.makedirs(self.directory, exist_ok=True)
+        for i, data in enumerate(thumbs or [], start=1):
+            self._write(self._path(token, THUMB_OFFSET + i), data)
         for i, data in enumerate(plains or [], start=1):  # the strip last: it marks the set complete
             self._write(self._path(token, i), data)
         self._write(self._path(token), strip)
@@ -230,7 +248,7 @@ class PhotoboothStore:
 
     def plain_count(self, token: str) -> int:
         n = 0
-        while self.get(token, n + 1):
+        while n < THUMB_OFFSET - 1 and self.get(token, n + 1):
             n += 1
         return n
 
@@ -243,8 +261,7 @@ class PhotoboothStore:
                 os.remove(self._path(token, index))
                 removed = True
             except FileNotFoundError:
-                if index > 0:
-                    break
+                pass
         return removed
 
     def purge(self) -> None:
@@ -279,12 +296,16 @@ class PhotoboothStore:
                 else:
                     alive.append((newest, sum(s for _, s, _ in files), files))
             total = sum(size for _, size, _ in alive)
+            dropped = 0
             for _, size, files in sorted(alive, key=lambda a: a[0]):
                 if total <= self.max_bytes:
                     break
                 for _, _, path in files:
                     self._remove(path)
                 total -= size
+                dropped += 1
+            if dropped:
+                logger.warning("Photobooth: storage over %d bytes, removed %d set(s) before their TTL", self.max_bytes, dropped)
 
     @staticmethod
     def _remove(path: str) -> None:
@@ -355,6 +376,7 @@ class Photobooth:
         overlays: Optional[OverlayCache] = None,
         compose_fn: Callable[..., bytes] = compose,
         plain_fn: Callable[[Any], bytes] = plain_jpeg,
+        thumb_fn: Callable[[Any], bytes] = thumb_jpeg,
         beep: Optional[Callable[..., None]] = None,
         settings: Optional[BoothSettings] = None,
         unavailable: Optional[str] = None,
@@ -370,6 +392,7 @@ class Photobooth:
         self.unavailable = unavailable
         self._compose = compose_fn
         self._plain = plain_fn
+        self._thumb = thumb_fn
         self._beep = beep
         self._clock = clock
         self._sleep = sleep
@@ -450,7 +473,8 @@ class Photobooth:
                         return
                 c.countdown = None
                 frame = self._grab()
-                self._camera_size(None)
+                if self._running is c:  # a newer capture owns the camera size
+                    self._camera_size(None)
                 if frame is None:
                     self._finish(c, "failed", "Kamera tidak mengirim gambar.")
                     return
@@ -462,9 +486,10 @@ class Photobooth:
             rgba, boxes = self.overlays.get(c.layout.path)
             strip = self._compose(c.frames, rgba, boxes)
             plains = [self._plain(f) for f in c.frames]
+            thumbs = [self._thumb(f) for f in c.frames]
             if c.state != "running":
                 return
-            c.photo_token = self.store.save(strip, plains)
+            c.photo_token = self.store.save(strip, plains, thumbs)
             c.frames = []
             self._finish(c, "ready", None)
             logger.info("Photobooth strip ready (%s)", c.layout.id)

@@ -33,7 +33,7 @@
         <div class="plains">
             {% for i in plains %}
             <div class="plain">
-                <img src="{{ url_for('photobooth.download_file', token=token, index=i) }}" alt="Foto polos {{ i }}" width="640" height="480" loading="lazy">
+                <img src="{{ url_for('photobooth.thumb_file', token=token, index=i) }}" alt="Foto polos {{ i }}" width="480" height="270" loading="lazy">
                 <a class="btn btn--sm" href="{{ url_for('photobooth.download_file', token=token, index=i, dl=1) }}" download="photobooth-teknik-fisika-itb-polos-{{ i }}.jpg">Unduh foto {{ i }}</a>
             </div>
             {% endfor %}

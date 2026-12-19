@@ -228,7 +228,7 @@
             timer = setTimeout(async function () {
                 if (capture) UI.postJSON('/api/photobooth/cancel/' + encodeURIComponent(capture), {}).catch(function () {});
                 await UI.postJSON('/api/photobooth/exit', {}).catch(function () {});
-                window.location.href = '/admin/photobooth';
+                window.location.href = root.dataset.exit || '/admin/photobooth';
             }, EXIT_HOLD_MS);
         });
         ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { btn.addEventListener(ev, cancel); });

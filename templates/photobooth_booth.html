@@ -4,7 +4,7 @@
 {% block app_class %} pb-app{% endblock %}
 {% block header %}{% endblock %}
 {% block content %}
-<div class="booth" id="booth" data-layout="{{ layout.id }}" data-count="{{ layout.count }}" data-ttl="{{ ttl_days }}">
+<div class="booth" id="booth" data-layout="{{ layout.id }}" data-count="{{ layout.count }}" data-ttl="{{ ttl_days }}" data-exit="{{ exit_url }}">
     <div class="booth__stage" id="stage">
         <div class="booth__slots" id="slots"></div>
         <img class="booth__overlay" id="overlay" src="{{ layout.url }}" alt="">

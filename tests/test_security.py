@@ -386,3 +386,13 @@ def test_buffering_thread_does_not_wait_for_slow_writer(service):
     service._write_queue.put(None)
     service._writer.join(timeout=5)
     assert stored == ["e" * 32]
+
+
+def test_evidence_jpeg_is_downscaled_to_640_wide():
+    np = pytest.importorskip("numpy")
+    import cv2
+
+    from utils.security import encode_jpeg
+
+    out = cv2.imdecode(np.frombuffer(encode_jpeg(np.zeros((2160, 3840, 3), np.uint8), max_width=640), np.uint8), 1)
+    assert out.shape[:2] == (360, 640)
