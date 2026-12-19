@@ -339,6 +339,9 @@ def test_full_storage_deletes_oldest_clip_only(tmp_path):
     assert store.get(new)["clip"]["status"] == "captured"
     store.add_clip(old, [(0.0, b"w" * 300)])  # bigger than the limit
     assert store.get(old)["clip"]["status"] == "storage_full"
+    fresh = EvidenceStore(tmp_path / "security", max_storage_bytes=250)
+    assert store.used_bytes() == fresh.used_bytes() == 50 + 120  # cache matches disk
+    assert store.events(limit=None) == fresh.events(limit=None)
 
 
 def test_tool_alarm_starts_a_clip(service):
