@@ -108,10 +108,22 @@ def parse_zones(data) -> dict:
     if not isinstance(exclude, list):
         raise ValueError("exclude must be a list of polygons")
     approach = data.get("approach")
+
+    def number(key, default, low, high):
+        value = data.get(key, default)
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError(key + " must be a number")
+        if not low <= value <= high:
+            raise ValueError("{} must be within {}..{}".format(key, low, high))
+        return value
+
     return {
         "reach": polygon(data.get("reach"), "reach"),
         "exclude": [polygon(p, "exclude") for p in exclude],
         "approach": polygon(approach, "approach") if approach else None,
+        # A camera on the rack facing the room: "at the rack" = a big blob.
+        "min_reach": float(number("min_reach", REACH_MIN, 0.001, 1.0)),
+        "min_blob": int(number("min_blob", BLOB_MIN, 1, 100000)),
     }
 
 
@@ -309,8 +321,10 @@ class RackActivity:
                 logger.exception("Rack gate listener failed")
 
     def _sample(self) -> Optional[dict]:
-        if self.zones is None:
+        zones = self.zones
+        if zones is None:
             return None
+        min_reach, min_blob = zones["min_reach"], zones["min_blob"]
         import cv2
         import numpy as np
 
@@ -358,7 +372,7 @@ class RackActivity:
         zone = (fg > 0) & geo["reach"]
         reach = float(zone.sum()) / max(1, int(geo["reach"].sum()))
         blob = 0
-        if reach >= REACH_MIN:
+        if reach >= min_reach:
             count, _, stats, _ = cv2.connectedComponentsWithStats(
                 zone.astype(np.uint8), connectivity=8
             )
@@ -377,7 +391,7 @@ class RackActivity:
             "t": round(stamp, 3),
             "reach": round(reach, 4),
             "approach": round(approach, 4),
-            "active": reach >= REACH_MIN and blob >= BLOB_MIN and not flags,
+            "active": reach >= min_reach and blob >= min_blob and not flags,
             "flags": flags,
         }
 

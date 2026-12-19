@@ -176,6 +176,8 @@ def test_zones_are_validated_and_stored_with_a_reference(tmp_path):
         {"reach": [[0, 0], [1, 1], [True, 0]]},
         {"reach": ZONES["reach"], "exclude": [[[0, 0]]]},
         {"reach": [[1, 0], [1, 0.5], [1, 1]]},  # zero width: empty crop
+        {"reach": ZONES["reach"], "min_reach": 0},
+        {"reach": ZONES["reach"], "min_blob": "big"},
     ):
         with pytest.raises(ValueError):
             parse_zones(bad)
@@ -292,3 +294,13 @@ def test_app_gate_is_off_by_default(admin_client):
     assert admin_client.get(root).json["mode"] == "off"
     assert admin_client.post(root + "/zones", json=ZONES).status_code == 409
     assert admin_client.get(root + "/view.jpg").status_code == 404
+
+
+def test_min_reach_ignores_a_small_far_blob(tmp_path):
+    # Camera on the rack facing the room: only a big (near) blob counts.
+    rig = Rig(tmp_path, zones=dict(ZONES, min_reach=0.5))
+    rig.run(40)
+    rig.run(3, blob(rig.base, 300, 220))
+    rig.run(5)
+    kind, _, stats = rig.verdict()
+    assert kind == "quiet" and stats["max_reach"] > 0
