@@ -30,13 +30,13 @@ def unescape_db(path: str, apply: bool = False) -> dict:
         found = {}
         for table, col in COLUMNS:
             rows = con.execute(
-                f"SELECT id, {col} FROM {table} WHERE {col} LIKE '%&%;%'"
+                f"SELECT rowid, {col} FROM {table} WHERE {col} LIKE '%&%;%'"
             ).fetchall()
             changes = [(i, v, html.unescape(v)) for i, v in rows if html.unescape(v) != v]
             found[f"{table}.{col}"] = changes
             if apply:
                 con.executemany(
-                    f"UPDATE {table} SET {col} = ? WHERE id = ?",
+                    f"UPDATE {table} SET {col} = ? WHERE rowid = ?",
                     [(new, i) for i, _, new in changes],
                 )
         con.commit()  # one transaction: sqlite3 opens it on the first UPDATE
