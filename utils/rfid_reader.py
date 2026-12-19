@@ -326,7 +326,7 @@ class VX6336Reader(_ScanState):
         if device is None:
             raise OSError("{} not present and no free reader found".format(self.port))
         try:
-            ser = serial.Serial(device, vx6336.BAUDRATE, timeout=0.05)
+            ser = serial.Serial(device, vx6336.BAUDRATE, timeout=0.05, exclusive=True)
         except Exception:
             release_reader_port(device)
             raise

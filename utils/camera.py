@@ -11,6 +11,8 @@ import threading
 import time
 from typing import Any, Dict, List, Optional
 
+from .device_lock import DeviceLock
+
 logger = logging.getLogger(__name__)
 
 RECONNECT_INTERVAL = 3.0  # s between attempts to reopen a failed camera
@@ -75,6 +77,7 @@ class OpenCVCamera:
         self._opened = False
         self._thread: Optional[threading.Thread] = None
         self._stop = threading.Event()
+        self._device_lock = DeviceLock("camera{}".format(index))
 
     def start(self) -> None:
         if self._thread and self._thread.is_alive():
@@ -130,9 +133,14 @@ class OpenCVCamera:
     def _open(self):
         import cv2
 
+        try:
+            self._device_lock.acquire()
+        except OSError:  # the other gunicorn worker still owns the camera
+            return None
         cap = cv2.VideoCapture(self.index)
         if not cap.isOpened():
             cap.release()
+            self._device_lock.release()
             return None
         cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
         cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.height)
@@ -156,6 +164,7 @@ class OpenCVCamera:
             if not ok or frame is None:
                 logger.warning("Camera %s read failed, reconnecting", self.index)
                 cap.release()
+                self._device_lock.release()
                 cap = None
                 self._opened = False
                 with self._lock:
@@ -167,6 +176,7 @@ class OpenCVCamera:
                 self._frame_time = time.monotonic()
         if cap is not None:
             cap.release()
+            self._device_lock.release()
         self._opened = False
 
 

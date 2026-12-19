@@ -5,7 +5,7 @@
 #
 # Checks that the tag exists locally, is pushed to origin with the same commit and
 # is on origin/main, then runs that tag's own deploy/jetson/update.sh on the device
-# (staging tests, backup, checkout, HUP, health check, rollback on failure).
+# (staging tests, backup, checkout, worker swap, health check, rollback on failure).
 # Tagging and pushing are separate steps on purpose: this script never pushes.
 set -euo pipefail
 

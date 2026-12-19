@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 def _open(port: str, baudrate: int):
     import serial  # pyserial; imported lazily so the mock needs nothing
 
-    return serial.Serial(port, baudrate, timeout=0.05)
+    return serial.Serial(port, baudrate, timeout=0.05, exclusive=True)
 
 
 class VX6336Beeper:
