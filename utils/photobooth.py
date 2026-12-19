@@ -3,7 +3,8 @@ Photobooth for visitors (Lainnya ▸ Photobooth): the admin opens booth mode on
 the station screen; for each of N shots the visitor presses the button, a
 3-2-1 countdown runs and the station camera takes the shot. The shots are
 composed into a 1080×1920 strip under one of the PNG overlays in
-static/photobooth/overlays and also kept plain (no overlay). The set is kept
+static/photobooth/overlays and also kept plain (no overlay, not mirrored,
+at the camera's largest size: it switches up for each countdown only). The set is kept
 on disk under an unguessable token; the visitor scans a QR to /pb/<token>
 and downloads the strip and the plain shots. No name, email or other personal data.
 
@@ -162,9 +163,9 @@ def compose(frames: List[Any], overlay_rgba, boxes: List[Box], mirror: bool = Tr
     return buf.tobytes()
 
 
-def plain_jpeg(frame, mirror: bool = True, quality: int = 92) -> bytes:
-    """One shot as taken, without the overlay (whole camera frame, mirrored
-    like the preview and the strip)."""
+def plain_jpeg(frame, mirror: bool = False, quality: int = 92) -> bytes:
+    """One shot as taken, without the overlay: the whole camera frame, not
+    mirrored, so text in the background reads the right way round."""
     import cv2
 
     if mirror:
@@ -291,6 +292,10 @@ class PhotoboothStore:
 @dataclass
 class BoothSettings:
     countdown: int = 3  # 3-2-1 after each press, one second each
+    # Asked of the camera during each countdown; the driver gives its nearest
+    # (for most webcams: largest) size. None = shoot at the normal size.
+    still_size: Optional[Tuple[int, int]] = (3840, 2160)
+    size_wait: float = 4.0  # longest wait for the camera to switch size
     shot_timeout: float = 120.0  # no press for the next shot this long: give up
     frame_wait: float = 3.0  # give up when the camera sends nothing this long
     expires: float = 600.0  # a finished capture is forgotten after this
@@ -429,6 +434,7 @@ class Photobooth:
                 if not self._wait_press(c):
                     return
                 c.phase = "countdown"
+                self._camera_size(s.still_size)  # switches while the count runs
                 for n in range(s.countdown, 0, -1):
                     c.countdown = n
                     self._buzz(active=2, silent=1, times=1)
@@ -436,6 +442,7 @@ class Photobooth:
                         return
                 c.countdown = None
                 frame = self._grab()
+                self._camera_size(None)
                 if frame is None:
                     self._finish(c, "failed", "Kamera tidak mengirim gambar.")
                     return
@@ -456,6 +463,13 @@ class Photobooth:
         except Exception:  # thread boundary: OpenCV and disk can raise anything
             logger.exception("Photobooth capture failed")
             self._finish(c, "failed", "Terjadi kesalahan. Ulangi.")
+        finally:
+            self._camera_size(None)
+
+    def _camera_size(self, size) -> None:
+        request = getattr(self.camera, "request_size", None)  # MockCamera has none
+        if request is not None and (size is not None or self.settings.still_size is not None):
+            request(size)
 
     def _wait_press(self, c: BoothCapture) -> bool:
         """Wait for shoot(); False when cancelled or nobody pressed in time."""
@@ -474,9 +488,23 @@ class Photobooth:
         return False
 
     def _grab(self):
+        """The shot: a frame taken after the camera reached the still size
+        (when it switches sizes), else the latest frame."""
+        pending = getattr(self.camera, "size_pending", None)
+        if pending is not None and self.settings.still_size is not None:
+            end = self._clock() + self.settings.size_wait
+            while pending() and self._clock() < end:
+                self._sleep(0.05)
+        read_stamped = getattr(self.camera, "read_stamped", None)
+        after = time.monotonic() if pending is not None and read_stamped is not None else None
         deadline = self._clock() + self.settings.frame_wait
         while True:
-            frame = self.camera.read()
+            if after is not None:
+                frame, stamp = read_stamped()
+                if frame is not None and stamp is not None and stamp < after:
+                    frame = None  # still the frame from before the switch
+            else:
+                frame = self.camera.read()
             if frame is not None:
                 return frame
             if self._clock() >= deadline or not self._threaded:
@@ -539,6 +567,15 @@ def build_photobooth(app, camera, beep=None) -> Photobooth:
         store,
         list_layouts(overlay_dir),
         beep=beep,
-        settings=BoothSettings(countdown=max(1, int(cfg.get("PHOTOBOOTH_COUNTDOWN", 3)))),
+        settings=BoothSettings(
+            countdown=max(1, int(cfg.get("PHOTOBOOTH_COUNTDOWN", 3))),
+            still_size=_still_size(cfg),
+        ),
         unavailable=unavailable,
     )
+
+
+def _still_size(cfg) -> Optional[Tuple[int, int]]:
+    w = int(cfg.get("PHOTOBOOTH_STILL_WIDTH", 3840))
+    h = int(cfg.get("PHOTOBOOTH_STILL_HEIGHT", 2160))
+    return (w, h) if w > 0 and h > 0 else None

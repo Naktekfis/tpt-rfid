@@ -234,6 +234,11 @@ class Config:
     )
     PHOTOBOOTH_TTL_DAYS = float(os.getenv("PHOTOBOOTH_TTL_DAYS", "7"))
     PHOTOBOOTH_COUNTDOWN = int(os.getenv("PHOTOBOOTH_COUNTDOWN", "3"))
+    # Each shot switches the camera to this size during its countdown (the
+    # driver picks its nearest, usually the largest it has), then back to
+    # 640x480. 0 = no switch.
+    PHOTOBOOTH_STILL_WIDTH = int(os.getenv("PHOTOBOOTH_STILL_WIDTH", "3840"))
+    PHOTOBOOTH_STILL_HEIGHT = int(os.getenv("PHOTOBOOTH_STILL_HEIGHT", "2160"))
     PHOTOBOOTH_MAX_STORAGE_BYTES = int(
         os.getenv("PHOTOBOOTH_MAX_STORAGE_BYTES", str(1024**3))
     )

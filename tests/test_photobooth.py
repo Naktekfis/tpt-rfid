@@ -191,6 +191,61 @@ def test_capture_takes_every_shot_and_saves_strip(tmp_path):
     assert booth.store.get(c.photo_token, 5) is None
 
 
+class SizingCamera:
+    """Like OpenCVCamera: request_size() switches between a small and a big
+    frame; read_stamped() stamps with time.monotonic()."""
+
+    def __init__(self):
+        self.size = None
+        self.requests = []
+
+    def request_size(self, size):
+        self.requests.append(size)
+        self.size = size
+
+    def size_pending(self):
+        return False
+
+    def _frame(self):
+        w, h = self.size or (640, 480)
+        f = np.zeros((h, w, 3), dtype=np.uint8)
+        f[:, : w // 2] = (0, 0, 255)  # left half red, right half blue
+        f[:, w // 2 :] = (255, 0, 0)
+        return f
+
+    def read(self):
+        return self._frame()
+
+    def read_stamped(self):
+        return self._frame(), time.monotonic() + 1
+
+
+def test_shots_use_the_big_size_and_plain_is_not_mirrored(tmp_path):
+    cam = SizingCamera()
+    booth, _ = make_booth(tmp_path, cam)
+    booth.settings.still_size = (1920, 1080)
+    c = booth.start("orbit-teal_2-photos_band-top", shoot=True)
+    assert c.state == "ready", c.error
+    # big size for each countdown, back to normal after each shot (and at the end)
+    assert cam.requests[:4] == [(1920, 1080), None, (1920, 1080), None]
+    assert cam.size is None
+    plain = cv2.imread(booth.store.get(c.photo_token, 1))
+    assert plain.shape == (1080, 1920, 3)
+    assert plain[540, 100].tolist() == pytest.approx([0, 0, 255], abs=10)  # left stays left
+    strip = cv2.imread(booth.store.get(c.photo_token))
+    x, y, w, h = booth.layout_slots("orbit-teal_2-photos_band-top")[0]
+    assert strip[y + h // 2, x + 20].tolist() == pytest.approx([255, 0, 0], abs=10)  # strip is mirrored
+
+
+def test_no_size_switch_when_disabled(tmp_path):
+    cam = SizingCamera()
+    booth, _ = make_booth(tmp_path, cam)
+    booth.settings.still_size = None
+    c = booth.start("orbit-teal_2-photos_band-top", shoot=True)
+    assert c.state == "ready"
+    assert cam.requests == []
+
+
 def test_each_shot_waits_for_a_press(tmp_path):
     booth, beeps = make_booth(tmp_path, FrameCamera(frame()), press=False)
     c = booth.start("orbit-teal_2-photos_band-top")
@@ -353,3 +408,58 @@ def test_foto_host_serves_the_download(client, booth):
     assert client.get("/pb/AAAAAAAAAAAAAAAAAAAAAA", base_url=FOTO).status_code == 404
     # the admin host is untouched
     assert client.get("/admin/login").status_code == 200
+
+
+# ---------- OpenCVCamera size switch (fake capture device) ----------
+
+
+class FakeCap:
+    """Clamps asked sizes to its largest mode, like a V4L2 driver."""
+
+    MAX = (2592, 1944)
+
+    def __init__(self):
+        self.props = {cv2.CAP_PROP_FRAME_WIDTH: 640, cv2.CAP_PROP_FRAME_HEIGHT: 480}
+        self.grabs = 0
+
+    def set(self, prop, value):
+        if prop == cv2.CAP_PROP_FRAME_WIDTH:
+            value = min(value, self.MAX[0])
+        if prop == cv2.CAP_PROP_FRAME_HEIGHT:
+            value = min(value, self.MAX[1])
+        self.props[prop] = value
+        return True
+
+    def get(self, prop):
+        return self.props.get(prop, 0)
+
+    def grab(self):
+        self.grabs += 1
+        return True
+
+
+def test_opencv_camera_switches_size_and_back():
+    from utils.camera import OpenCVCamera
+
+    cam = OpenCVCamera(0, 640, 480)
+    cap = FakeCap()
+    assert not cam.size_pending()
+    cam.request_size((3840, 2160))
+    assert cam.size_pending()
+    cam._apply_size(cap)
+    assert not cam.size_pending()
+    assert cam.frame_size() == (2592, 1944)  # the camera's largest
+    assert cap.props[cv2.CAP_PROP_FOURCC] == cv2.VideoWriter_fourcc(*"MJPG")
+    cam.request_size(None)
+    cam._apply_size(cap)
+    assert cam.frame_size() == (640, 480)
+
+
+def test_stream_jpeg_is_scaled_down_for_big_frames():
+    from utils.camera import STREAM_MAX_WIDTH, OpenCVCamera
+
+    cam = OpenCVCamera(0, 640, 480)
+    cam._frame = np.zeros((1944, 2592, 3), dtype=np.uint8)
+    cam._frame_time = time.monotonic()
+    img = cv2.imdecode(np.frombuffer(cam.jpeg(), np.uint8), cv2.IMREAD_COLOR)
+    assert img.shape[1] == STREAM_MAX_WIDTH
