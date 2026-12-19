@@ -69,8 +69,8 @@ class Config:
     # every connect. Hop channels 0..11 = 920.125..922.875 MHz; power in dBm;
     # QUERY = Q,SESSION,TARGET; reads below RSSI_MIN dBm are ignored (empty = keep all).
     # It has no buzzer: alarms beep on the VX6336 at RFID_BEEPER_PORT (never inventories).
-    # uhf-dual branch: RMT01 at low power, plus the VX6336 (13 dBm) reading tags too.
-    RFID_RMT01_POWER = float(os.getenv("RFID_DUAL_RMT01_POWER", "20"))
+    # uhf-dual branch: RMT01 at 15 dBm (read best of 15/20/26 on 2026-12-20), plus the VX6336 (13 dBm) reading tags too.
+    RFID_RMT01_POWER = float(os.getenv("RFID_DUAL_RMT01_POWER", "15"))
     RFID_VX6336_PORTS = [
         p.strip()
         for p in os.getenv("RFID_VX6336_PORTS", "/dev/rfid-reader-2").split(",")
