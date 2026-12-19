@@ -149,6 +149,20 @@ if _engine not in ("legacy", "shadow", "v2") or _scheduler not in (
     raise ValueError(
         "RFID_PRESENCE_ENGINE: legacy|shadow|v2; RFID_SCHEDULER_MODE: strict|adaptive"
     )
+_rssi_mode = app.config.get("RFID_RSSI_MODE", "off")
+_confirm_mode = app.config.get("RFID_SELECT_CONFIRM_MODE", "off")
+_confirm_seconds = app.config.get("RFID_SELECT_CONFIRM_SECONDS", 1.0)
+if _rssi_mode not in ("off", "shadow", "enforce") or _confirm_mode not in (
+    "off",
+    "shadow",
+    "enforce",
+):
+    raise ValueError("RFID_RSSI_MODE / RFID_SELECT_CONFIRM_MODE: off|shadow|enforce")
+if _confirm_mode != "off" and not hasattr(rfid_reader, "set_confirm"):
+    logger.warning(
+        "RFID_SELECT_CONFIRM_MODE=%s needs one RMT01 reader; turned off", _confirm_mode
+    )
+    _confirm_mode = "off"
 presence_service = ToolPresenceService(
     app,
     database,
@@ -161,7 +175,13 @@ presence_service = ToolPresenceService(
     profile_path=app.config.get("RFID_PRESENCE_PROFILES")
     if app.config.get("RFID_PRESENCE_PROFILES") is not None
     else os.path.join(app.instance_path, "presence_profiles.json"),
-    shadow=AdaptivePresence(_missing_after, _max_missing_after)
+    shadow=AdaptivePresence(
+        _missing_after,
+        _max_missing_after,
+        rssi_mode=_rssi_mode,
+        confirm_mode=_confirm_mode,
+        confirm_seconds=_confirm_seconds,
+    )
     if _engine in ("shadow", "v2")
     else None,
     shadow_acts=_engine == "v2",
@@ -173,6 +193,13 @@ if (
 ):
     _shadow = presence_service.shadow
     rfid_reader.set_priority(lambda: _shadow.hint)
+if _confirm_mode != "off" and presence_service.shadow:
+    presence_service.shadow.confirmer = True
+    rfid_reader.set_confirm(
+        presence_service.shadow.next_confirm,
+        presence_service.shadow.confirm_result,
+        _confirm_seconds,
+    )
 # Camera for tool photographs.
 camera = create_camera(
     enabled=app.config.get("CAMERA_ENABLED", False),

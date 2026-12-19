@@ -9,7 +9,9 @@ round's own t1, so results do not depend on how fast the replay runs.
 
 A variant is name=missing_after:max_missing_after (s), legacy PresenceMonitor,
 or name=v2:missing_after:max_missing_after for AdaptivePresence (fresh, no
-saved profile: it learns along the file, as on a new device). Only accepted rounds
+saved profile: it learns along the file, as on a new device); append :rssi
+for RFID_RSSI_MODE=enforce (needs round "rssi", recorder_version 3). Select
+confirm lines are not replayed: they only exist where a confirm already ran. Only accepted rounds
 feed presence (files before recorder_version 2: complete and valid). Each
 "left" on a tag that was never physically moved is a false departure; read it
 against the file's markers, which are human timestamps, not ground truth.
@@ -55,7 +57,7 @@ def load(path: str):
                 rounds.append(item)
             elif kind == "activity":
                 activity.append(item)
-            elif kind not in ("footer", "reader", "layout"):
+            elif kind not in ("footer", "reader", "layout", "confirm"):
                 markers.append(item)
     return header or {}, rounds, markers, activity
 
@@ -79,12 +81,17 @@ def replay(
     missing_after: float,
     ceiling: float,
     engine: str = "legacy",
+    rssi_mode: str = "off",
 ):
     clock = {"t": 0.0}
     if engine == "v2":
         # utc follows the recording too, so the gap TTL ages with the file
         monitor = AdaptivePresence(
-            missing_after, ceiling, clock=lambda: clock["t"], utc=lambda: clock["t"]
+            missing_after,
+            ceiling,
+            clock=lambda: clock["t"],
+            utc=lambda: clock["t"],
+            rssi_mode=rssi_mode,
         )
     else:
         monitor = PresenceMonitor(
@@ -97,7 +104,10 @@ def replay(
         if not accepted(item, versioned):
             continue
         clock["t"] = item["t1"]
-        for event in monitor.update(item.get("epcs") or [], item.get("reader", 0)):
+        args = [item.get("epcs") or [], item.get("reader", 0)]
+        if engine == "v2":
+            args.append(item.get("rssi"))  # None in older files: same as before
+        for event in monitor.update(*args):
             events[event.epc][event.kind] += 1
             if event.kind in ("left", "back"):
                 entry = {"t": round(event.at, 3), "kind": event.kind, "epc": event.epc}
@@ -110,6 +120,7 @@ def replay(
         "engine": engine,
         "missing_after_s": missing_after,
         "max_missing_after_s": ceiling,
+        "rssi_mode": rssi_mode,
         "left_total": sum(e["left"] for e in events.values()),
         "back_total": sum(e["back"] for e in events.values()),
         "per_tag": {epc: dict(kinds) for epc, kinds in sorted(events.items())},
@@ -247,12 +258,14 @@ def main(argv=None) -> int:
     variants = {}
     for spec in args.variant or ["legacy=1.5:4.5"]:
         name, _, values = spec.partition("=")
-        engine = "legacy"
+        engine, rssi_mode = "legacy", "off"
         if values.startswith("v2:"):
             engine, values = "v2", values[3:]
+            if values.endswith(":rssi"):
+                rssi_mode, values = "enforce", values[: -len(":rssi")]
         low, _, high = values.partition(":")
         variants[name] = replay(
-            rounds, versioned, float(low), float(high or low), engine
+            rounds, versioned, float(low), float(high or low), engine, rssi_mode
         )
         if args.gate and engine == "v2":
             variants[name]["gate"] = gate_report(

@@ -183,6 +183,24 @@ def select_all_command() -> bytes:
     return _frame(CMD_SELECT_SET, bytes.fromhex("01 00000020 00 00"))
 
 
+def select_epc_command(epc_hex: str) -> bytes:
+    """Select one tag by its whole EPC (targeted re-query before "left").
+
+    SelParam 01 = Target S0, Action 000 (match -> A, others -> B), MemBank EPC;
+    Ptr 0x20 (after CRC+PC); MaskLen = 8 x bytes; Truncate off; mask = the EPC.
+    Only the volatile S0 inventoried flag changes; nothing is written to a tag.
+    """
+    try:
+        mask = bytes.fromhex(epc_hex)
+    except (TypeError, ValueError):
+        raise ValueError("EPC must be hex") from None
+    if not 1 <= len(mask) <= 31:
+        raise ValueError("EPC mask must be 1..31 bytes")
+    return _frame(
+        CMD_SELECT_SET, b"\x01\x00\x00\x00\x20" + bytes((8 * len(mask), 0)) + mask
+    )
+
+
 def select_mode_command(mode: int) -> bytes:
     """0 = Select before every tag operation, 1 = never, 2 = only before non-inventory."""
     if mode not in (0, 1, 2):

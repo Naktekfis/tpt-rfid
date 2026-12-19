@@ -23,6 +23,14 @@ Differences from PresenceMonitor:
   a return).
 - Common-mode dropout and drift (fast vs slow estimate) are detected and
   counted; drift restarts the tag's learning, never the alarm policy.
+- RSSI (rssi_mode, RFID_RSSI_MODE; off by default): a tag read only a few dB
+  above the reader's floor, or fading before it went silent, waits for the
+  legacy cap instead of leaving on evidence. Handling (RSSI swinging) and
+  strong abrupt stops are counted only. Not persisted.
+- Select confirm (confirm_mode, RFID_SELECT_CONFIRM_MODE; RMT01 only, off by
+  default): a suspect near its deadline is offered to the reader for one
+  targeted re-query (next_confirm / confirm_result). In enforce a strong read
+  cancels the departure; silence lets it go with its normal reason.
 """
 
 from __future__ import annotations
@@ -31,7 +39,7 @@ import math
 import threading
 import time
 from collections import Counter, deque
-from typing import Callable, Dict, Iterable, List, Optional, Set, Tuple
+from typing import Callable, Dict, Iterable, List, Mapping, Optional, Set, Tuple
 
 from .presence import BURST_MIN, READER_STALL_AFTER, PresenceEvent
 from .rfid_diagnostics import SAMPLE_LIMIT, timing_summary
@@ -64,12 +72,41 @@ PENDING_CAP = 2000
 COMMON_MIN_TAGS = 3
 COMMON_EXCESS = 0.5  # observed - expected misses, as a share of eligible tags
 COMMON_HOLD = 1.0  # s a dropout marks a reader
+# RSSI (dBm); candidates, check them on recordings with rssi lines.
+RSSI_HISTORY = 64  # reads per link for median / spread
+RSSI_RECENT = 8
+RSSI_MIN_SAMPLES = 20  # before any RSSI rule applies to a link
+RSSI_FLOOR_RING = 512  # reads of all tags per reader; p5 = the reader floor
+RSSI_FLOOR_Q = 0.05
+RSSI_WEAK_MARGIN = 6.0  # link median this close to the floor: marginal tag
+RSSI_FADE_DB = 3.0  # mean of the last RSSI_FADE_READS this far below median
+RSSI_FADE_READS = 3
+HANDLING_WINDOW = 2.0  # s
+HANDLING_MIN_READS = 4
+HANDLING_MIN_SPREAD = 3.0  # dB, at least 2 x the link's own spread
+CONFIRM_WEAK_DB = 3.0  # confirm read below link p10 - this: maybe carried off
+CONFIRM_MARGIN = 0.5  # s added to the reader's confirm budget
+# s of stream pause besides the poll budget (stop 0.1 s + three replies). A tag
+# read in the last round (limit >= 1.5 s) is not due inside the pause.
+CONFIRM_OVERHEAD = 0.3
+MODES = ("off", "shadow", "enforce")
 
 
 class _Link:
     """What one reader knows about one tag."""
 
-    __slots__ = ("hs", "ns", "hf", "nf", "at", "drift_since", "covered", "pending")
+    __slots__ = (
+        "hs",
+        "ns",
+        "hf",
+        "nf",
+        "at",
+        "drift_since",
+        "covered",
+        "pending",
+        "rssi",
+        "recent",
+    )
 
     def __init__(self, hs: float = 0.0, ns: float = 0.0):
         self.hs, self.ns = hs, ns  # slow decayed hits / rounds
@@ -78,6 +115,16 @@ class _Link:
         self.drift_since: Optional[float] = None
         self.covered = False
         self.pending = 0  # misses waiting for the next hit to be trusted
+        self.rssi: deque = deque(maxlen=RSSI_HISTORY)  # dBm per read
+        self.recent: deque = deque(maxlen=RSSI_RECENT)  # (t, dBm)
+
+    def rssi_stats(self) -> Optional[Tuple[float, float, float]]:
+        """(median, p10, spread p90-p10) once RSSI_MIN_SAMPLES reads are in."""
+        if len(self.rssi) < RSSI_MIN_SAMPLES:
+            return None
+        values = list(self.rssi)
+        p10 = _quantile(values, 0.1)
+        return _quantile(values, 0.5), p10, _quantile(values, 0.9) - p10
 
     @property
     def p(self) -> float:
@@ -131,6 +178,12 @@ class _Tag:
         "first",
         "left_at",
         "uncertain",
+        "last_link",
+        "handled_at",
+        "rssi_hold",
+        "confirm_at",
+        "confirm_sent",
+        "confirm_done",
     )
 
     def __init__(self):
@@ -145,6 +198,16 @@ class _Tag:
         self.first = True
         self.left_at: Optional[float] = None
         self.uncertain: deque = deque(maxlen=16)  # (silence s, utc)
+        self.last_link: Optional[int] = None  # reader of the last RSSI read
+        self.handled_at: Optional[float] = None
+        # RSSI hold of the current absence: "held" (enforce) / "would" (shadow)
+        self.rssi_hold: Optional[str] = None
+        self.confirm_at: Optional[float] = None  # request time
+        self.confirm_sent = False
+        self.confirm_done = False  # enforce: the re-query found nothing
+
+    def clear_confirm(self) -> None:
+        self.confirm_at, self.confirm_sent, self.confirm_done = None, False, False
 
 
 def _quantile(values: List[float], q: float) -> float:
@@ -163,7 +226,17 @@ class AdaptivePresence:
         clock: Callable[[], float] = time.monotonic,
         utc: Callable[[], float] = time.time,
         reader_stall_after: float = READER_STALL_AFTER,
+        rssi_mode: str = "off",
+        confirm_mode: str = "off",
+        confirm_seconds: float = 1.0,
     ):
+        if rssi_mode not in MODES or confirm_mode not in MODES:
+            raise ValueError("rssi_mode / confirm_mode: off|shadow|enforce")
+        self.rssi_mode = rssi_mode
+        self.confirm_mode = confirm_mode
+        self.confirm_seconds = confirm_seconds
+        # True once a reader serves next_confirm(); without it nothing waits.
+        self.confirmer = False
         self.missing_after = missing_after
         self.max_missing_after = max(missing_after, max_missing_after)
         self.reader_stall_after = reader_stall_after
@@ -175,6 +248,8 @@ class AdaptivePresence:
         self._dropout_until: Dict[int, float] = {}
         self._counts: Counter = Counter()
         self._departure_delays = deque(maxlen=SAMPLE_LIMIT)
+        self._floor: Dict[int, deque] = {}  # reader -> RSSI of all reads
+        self._confirm_results: List[tuple] = []
         # Reader that best sees the current suspects (sum of p), or None.
         # Read without a lock by the scheduler (one attribute assignment).
         self.hint: Optional[int] = None
@@ -208,15 +283,23 @@ class AdaptivePresence:
 
     # ---- rounds ----
 
-    def update(self, epcs: Iterable[str], source: int = 0) -> List[PresenceEvent]:
+    def update(
+        self,
+        epcs: Iterable[str],
+        source: int = 0,
+        rssi: Optional[Mapping[str, int]] = None,
+    ) -> List[PresenceEvent]:
+        """`rssi`: {epc: dBm} of this round (RMT01), or None."""
         now = self._clock()
         seen = set(epcs)
         events: List[PresenceEvent] = []
         with self._lock:
             self._reader_round[source] = now
             events.extend(self._drop_stalled(now))
+            self._apply_confirms(now)
             self._common_mode(source, seen, now)
             for epc, tag in self._tags.items():
+                self._settle(tag, now)
                 if epc in seen or tag.state not in (PRESENT, SUSPECT):
                     continue
                 link = tag.links.get(source)
@@ -224,17 +307,84 @@ class AdaptivePresence:
                     link.pending = min(PENDING_CAP, link.pending + 1)
                 self._judge(epc, tag, source, now, events)
             for epc in sorted(seen):
-                self._sighting(epc, source, now, events)
+                self._sighting(
+                    epc, source, now, events, rssi.get(epc) if rssi else None
+                )
             self._update_hint(now)
         return events
 
-    def _sighting(self, epc: str, source: int, now: float, events) -> None:
+    def _settle(self, tag: _Tag, now: float) -> None:
+        """Close RSSI-hold and shadow confirm bookkeeping that ran out."""
+        cap = self.max_missing_after
+        if tag.rssi_hold and tag.state == MISSING and now - tag.last_seen > cap:
+            self._counts["rssi_hold_real_total"] += 1  # not back by the cap
+            tag.rssi_hold = None
+        if tag.confirm_at is not None and now - tag.confirm_at > cap + (
+            self.confirm_seconds + CONFIRM_MARGIN
+        ):
+            self._counts["confirm_timeout_total"] += 1
+            tag.clear_confirm()
+
+    def _record_rssi(
+        self, tag: _Tag, link: _Link, source: int, value: int, now: float
+    ) -> None:
+        link.rssi.append(value)
+        link.recent.append((now, value))
+        tag.last_link = source
+        floor = self._floor.get(source)
+        if floor is None:
+            floor = self._floor[source] = deque(maxlen=RSSI_FLOOR_RING)
+        floor.append(value)
+        window = [v for t, v in link.recent if now - t <= HANDLING_WINDOW]
+        if len(window) < HANDLING_MIN_READS:
+            return
+        swing = max(window) - min(window)
+        if swing <= HANDLING_MIN_SPREAD:
+            return  # cheap exit before sorting the history
+        stats = link.rssi_stats()
+        if stats is not None and swing > max(HANDLING_MIN_SPREAD, 2 * stats[2]):
+            if tag.handled_at is None or now - tag.handled_at > HANDLING_WINDOW:
+                self._counts["rssi_handling_total"] += 1
+            tag.handled_at = now
+
+    def _rssi_hold_reason(self, tag: _Tag) -> Optional[str]:
+        """Why RSSI says the silence may be a fade ("weak"/"fade"), else None."""
+        margins = []
+        for reader, link in tag.links.items():
+            stats = link.rssi_stats()
+            floor = self._floor.get(reader)
+            if stats is not None and floor:
+                margins.append(stats[0] - _quantile(list(floor), RSSI_FLOOR_Q))
+        if not margins:
+            return None
+        if max(margins) < RSSI_WEAK_MARGIN:
+            return "weak"
+        link = tag.links.get(tag.last_link) if tag.last_link is not None else None
+        stats = link.rssi_stats() if link is not None else None
+        if stats is not None and len(link.recent) >= RSSI_FADE_READS:
+            tail = [v for _, v in list(link.recent)[-RSSI_FADE_READS:]]
+            if sum(tail) / len(tail) <= stats[0] - RSSI_FADE_DB:
+                return "fade"
+        return ""  # mature and strong: an abrupt stop
+
+    def _sighting(
+        self,
+        epc: str,
+        source: int,
+        now: float,
+        events,
+        rssi: Optional[int] = None,
+    ) -> None:
         tag = self._tags.get(epc)
         if tag is None:
             tag = self._tags[epc] = _Tag()
         link = tag.links.get(source)
         if link is None:
             link = tag.links[source] = _Link()
+        if rssi is not None:
+            self._record_rssi(tag, link, source, rssi, now)
+        if tag.confirm_at is not None and tag.state != MISSING:
+            tag.clear_confirm()  # read normally: the request is moot
         if tag.state in (PRESENT, SUSPECT):
             gap = now - tag.last_seen
             # trusted: the tag never went missing; longer = reader paused, not a fade
@@ -247,6 +397,9 @@ class AdaptivePresence:
                 tag.gaps.clear()
             if tag.state == SUSPECT:
                 self._counts["suspects_cleared_total"] += 1
+            if tag.rssi_hold == "held":
+                self._counts["rssi_hold_saved_total"] += 1
+            tag.rssi_hold = None
             tag.state, tag.last_seen, tag.evidence = PRESENT, now, 0.0
             return
         # missing or never confirmed: misses of the absence are not trusted
@@ -256,6 +409,10 @@ class AdaptivePresence:
         if len(tag.hits) < RETURN_HITS or tag.hits[-1] - tag.hits[0] < RETURN_DWELL:
             return
         kind = "new" if tag.first else "back"
+        if tag.rssi_hold == "would":
+            self._counts["rssi_hold_saved_total"] += 1  # back before the cap
+        tag.rssi_hold = None
+        tag.clear_confirm()
         if kind == "back" and tag.left_at is not None:
             if tag.hits[0] - tag.left_at <= self.max_missing_after:
                 # Maybe a long miss burst, maybe a short removal: kept apart
@@ -279,6 +436,18 @@ class AdaptivePresence:
         if link is not None and link.covered and tag.blocks.get(source, -1) < block:
             tag.blocks[source] = block
             tag.evidence += -math.log(1 - link.lower())
+        if (
+            self.confirm_mode != "off"
+            and self.confirmer
+            and tag.confirm_at is None
+            and silent
+            >= min(
+                tag.frozen,
+                self.max_missing_after - (self.confirm_seconds + CONFIRM_MARGIN),
+            )
+        ):
+            tag.confirm_at = now
+            self._counts["confirm_requests_total"] += 1
         if silent <= tag.frozen:
             return
         deadline = tag.last_seen + tag.frozen
@@ -297,6 +466,35 @@ class AdaptivePresence:
             reason = "deadline"
         else:
             return  # weak evidence: wait, at most until the legacy cap
+        capped = silent > self.max_missing_after
+        if self.rssi_mode != "off" and reason != "deadline":
+            why = self._rssi_hold_reason(tag)
+            if why:
+                if self.rssi_mode == "shadow":
+                    tag.rssi_hold = "would"
+                    self._counts["rssi_would_hold_total"] += 1
+                    self._counts["rssi_would_hold_" + why + "_total"] += 1
+                elif not capped:
+                    if tag.rssi_hold is None:
+                        self._counts["rssi_holds_total"] += 1
+                        self._counts["rssi_holds_" + why + "_total"] += 1
+                    tag.rssi_hold = "held"
+                    return
+                else:
+                    reason = "deadline"
+            elif why == "":
+                self._counts["rssi_abrupt_total"] += 1
+        if (
+            self.confirm_mode == "enforce"
+            and self.confirmer
+            and tag.confirm_at is not None
+            and not tag.confirm_done
+        ):
+            if not capped:
+                return  # the re-query may still find it
+            self._counts["confirm_timeout_total"] += 1
+        if self.confirm_mode == "enforce":
+            tag.clear_confirm()
         if any(self._dropout_until.get(r, -math.inf) > now for r in required):
             self._counts["left_during_common_mode_total"] += 1
         for other in tag.links.values():
@@ -354,6 +552,86 @@ class AdaptivePresence:
         best = max(scores, key=scores.get, default=None)
         self.hint = best if best is not None and scores[best] > 0 else None
 
+    # ---- Select confirm (called on the reader thread) ----
+
+    def _decision_at(self, tag: _Tag) -> float:
+        limit = tag.frozen if tag.state == SUSPECT else self._limit(tag)
+        due = tag.last_seen + limit
+        return due if due > self._clock() else tag.last_seen + self.max_missing_after
+
+    def next_confirm(self) -> Optional[str]:
+        """The EPC the reader should re-query now (earliest request), or None.
+
+        None also when another tag's decision falls inside the re-query (the
+        stream is paused meanwhile, so that tag would be judged blind)."""
+        with self._lock:
+            open_ = [
+                (tag.confirm_at, epc)
+                for epc, tag in self._tags.items()
+                if tag.confirm_at is not None and not tag.confirm_sent
+            ]
+            if not open_:
+                return None
+            now = self._clock()
+            window = now + self.confirm_seconds + CONFIRM_OVERHEAD
+            for tag in self._tags.values():
+                if tag.state in (PRESENT, SUSPECT) and tag.confirm_at is None:
+                    if now < self._decision_at(tag) <= window:
+                        self._counts["confirm_skipped_cap_total"] += 1
+                        return None
+            epc = min(open_)[1]
+            self._tags[epc].confirm_sent = True
+            return epc
+
+    def confirm_result(
+        self,
+        epc: str,
+        seen: bool,
+        rssi: Optional[int],
+        t0: float,
+        t1: float,
+        source: int = 0,
+    ) -> None:
+        """The reader's answer; applied at the next update()."""
+        with self._lock:
+            self._confirm_results.append((epc, seen, rssi, t0, t1, source))
+
+    def _apply_confirms(self, now: float) -> None:
+        results, self._confirm_results = self._confirm_results, []
+        for epc, seen, rssi, t0, t1, source in results:
+            tag = self._tags.get(epc)
+            if tag is None or tag.confirm_at is None or t0 < tag.confirm_at:
+                self._counts["confirm_stale_total"] += 1
+                continue
+            if seen and rssi is not None:
+                link = tag.links.get(source)
+                stats = link.rssi_stats() if link is not None else None
+                if stats is not None and rssi < stats[1] - CONFIRM_WEAK_DB:
+                    # far weaker than this tag ever is here: maybe carried off
+                    self._counts["confirm_weak_read_total"] += 1
+                    seen = False
+            if self.confirm_mode != "enforce" or tag.state == MISSING:
+                key = (
+                    "confirm_would_cancel_total" if seen else "confirm_confirmed_total"
+                )
+                self._counts[key] += 1
+                tag.clear_confirm()
+            elif tag.state != SUSPECT:
+                self._counts["confirm_stale_total"] += 1
+                tag.clear_confirm()
+            elif seen:
+                self._counts["confirm_cancelled_total"] += 1
+                gap = t1 - tag.last_seen
+                if BURST_MIN <= gap <= self.max_missing_after:
+                    tag.gaps.append((gap, self._utc()))
+                # link hit stats untouched: a Select read is not a round
+                tag.state, tag.last_seen, tag.evidence = PRESENT, t1, 0.0
+                tag.rssi_hold = None
+                tag.clear_confirm()
+            else:
+                self._counts["confirm_confirmed_total"] += 1
+                tag.confirm_done = True
+
     # ---- lifecycle ----
 
     def reset(self) -> None:
@@ -361,8 +639,11 @@ class AdaptivePresence:
         with self._lock:
             for tag in self._tags.values():
                 tag.state, tag.first, tag.hits, tag.left_at = CANDIDATE, True, [], None
+                tag.rssi_hold = None
+                tag.clear_confirm()
                 for link in tag.links.values():
                     link.pending = 0
+            self._confirm_results.clear()
             self._reader_round.clear()
             self._dropout_until.clear()
             self.hint = None
@@ -440,6 +721,8 @@ class AdaptivePresence:
                 **dict(self._counts),
                 "departure_delay": timing_summary(self._departure_delays),
                 "scheduler_hint": self.hint,
+                "rssi_mode": self.rssi_mode,
+                "confirm_mode": self.confirm_mode,
             }
 
 

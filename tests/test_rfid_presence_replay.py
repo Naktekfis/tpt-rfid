@@ -134,3 +134,38 @@ def test_replay_gate_holds_quiet_departures(tmp_path):
         {"t": 9.0, "text": "angkat", "verdict": "quiet", "activity": False}
     ]
     assert all(m.get("type") != "activity" for m in report["markers"])
+
+
+def test_replay_rssi_variant_and_confirm_lines(tmp_path):
+    rounds = []
+    for t in range(1, 200):  # 10 s: S strong, W just above the floor
+        line = round_(t / 20, ["S", "W"])
+        line["rssi"] = {"S": -45, "W": -66}
+        rounds.append(line)
+    for t in range(1, 100):  # W gone for 5 s
+        line = round_(10 + t / 20, ["S"])
+        line["rssi"] = {"S": -45}
+        rounds.append(line)
+    confirm = {"type": "confirm", "t0": 11, "t1": 12, "epc": "W", "seen": False}
+    rec = tmp_path / "sesi.jsonl"
+    write(
+        rec,
+        [{"type": "header", "recorder_version": 3, "readers": [{}]}, *rounds, confirm],
+    )
+    out = tmp_path / "r.json"
+    args = ["--variant", "plain=v2:1.5:4.5", "--variant", "rssi=v2:1.5:4.5:rssi"]
+    main([str(rec), *args, "--output", str(out)])
+    report = json.loads(out.read_text())
+    assert report["markers"] == []  # a confirm line is not a marker
+    plain, rssi = report["variants"]["plain"], report["variants"]["rssi"]
+    assert plain["left_total"] == rssi["left_total"] == 1
+    assert rssi["rssi_mode"] == "enforce"
+    # held to the cap (4.5 s here) instead of the 1.5 s deadline
+    assert rssi["timeline"][0]["t"] - plain["timeline"][0]["t"] > 2.5
+    # the same file without rssi: the rssi variant is the plain one
+    for line in rounds:
+        line.pop("rssi")
+    write(rec, [{"type": "header", "recorder_version": 2, "readers": [{}]}, *rounds])
+    main([str(rec), *args, "--output", str(out)])
+    variants = json.loads(out.read_text())["variants"]
+    assert variants["plain"]["timeline"] == variants["rssi"]["timeline"]

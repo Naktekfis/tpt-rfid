@@ -247,7 +247,8 @@ class UHFRecorder:
                     # From the readers, not assumed. Files written before
                     # recorder_version 2 say "simultaneous" whatever ran.
                     "scan_mode": self._scan_mode(),
-                    "recorder_version": 2,
+                    # 3: round lines may carry "rssi"; "confirm" lines
+                    "recorder_version": 3,
                     "inventory_command": "0x01",
                     **meta,
                 }
@@ -381,6 +382,9 @@ class UHFRecorder:
                             **self._reader_meta(index),
                         }
                     )
+            if raw.get("kind") == "confirm":  # RMT01 targeted Select re-query
+                self._write(self._confirm_line(index, raw))
+                return
             statuses = list(raw.get("statuses") or [])
             epcs = list(raw.get("epcs") or [])
             known = [e for e in epcs if e in self._epc_tool]
@@ -404,6 +408,9 @@ class UHFRecorder:
             }
             if unregistered:
                 line["unregistered"] = unregistered
+            rssi = raw.get("rssi")
+            if rssi:
+                line["rssi"] = {e: rssi[e] for e in known if e in rssi}
             self._write(line)
             counts["total"] += 1
             if line["no_response"]:
@@ -416,6 +423,25 @@ class UHFRecorder:
                 seen = self._seen.setdefault(epc, [0] * len(self.readers))
                 seen[index] += 1
                 self._last_seen[epc] = t1 or self._clock()
+
+    def _confirm_line(self, index: int, raw: dict) -> dict:
+        line = {
+            "type": "confirm",
+            "t0": round(raw.get("t0") or 0.0, 4),
+            "t1": round(raw.get("t1") or 0.0, 4),
+            "utc": _utc(self._utcnow()),
+            "reader": index,
+            "name": reader_letter(index),
+            "seen": bool(raw.get("seen")),
+            "rssi": raw.get("rssi"),
+            "polls": raw.get("polls"),
+            "leak": raw.get("leak"),
+        }
+        if raw.get("epc") in self._epc_tool:
+            line["epc"] = raw["epc"]
+        else:
+            line["unregistered"] = True
+        return line
 
     def on_activity(self, sample: dict) -> None:
         """RackActivity listener: the camera gate's samples, for replay."""
