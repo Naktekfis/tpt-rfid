@@ -53,6 +53,8 @@ class Config:
     SESSION_COOKIE_HTTPONLY = True  # Prevent JavaScript access to session cookie
     SESSION_COOKIE_SAMESITE = "Lax"  # CSRF protection
     PERMANENT_SESSION_LIFETIME = timedelta(hours=8)  # 8 hour session timeout for admin
+    # CSRF token lives as long as the session: station pages stay open all day.
+    WTF_CSRF_TIME_LIMIT = None
 
     # USB UHF reader (HW-VX6336). Disabled = mock reader (debug routes only).
     RFID_READER_ENABLED = os.getenv("RFID_READER_ENABLED", "false").lower() == "true"

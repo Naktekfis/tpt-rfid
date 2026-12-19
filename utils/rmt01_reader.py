@@ -129,6 +129,7 @@ class RMT01Reader(_ScanState):
             "confirms_total": 0,
             "confirm_hits_total": 0,
             "select_leak_total": 0,
+            "bad_tag_notice_total": 0,
         }
         # {epc: max dBm} of the last round, read by presence on this thread
         # (the round listeners take only the EPC list).
@@ -293,7 +294,11 @@ class RMT01Reader(_ScanState):
                 last_frame = now
                 if frame.type != rmt01.TYPE_NOTICE:
                     continue  # FF 15 = a poll without tags
-                tag = rmt01.parse_tag(frame)
+                try:
+                    tag = rmt01.parse_tag(frame)
+                except rmt01.ProtocolError:
+                    self._counts["bad_tag_notice_total"] += 1
+                    continue
                 self._counts["tag_reads_total"] += 1
                 if self.rssi_min is not None and tag.rssi < self.rssi_min:
                     self._counts["below_rssi_total"] += 1
@@ -412,7 +417,10 @@ class RMT01Reader(_ScanState):
                 quiet_since = now
             for frame in splitter.feed(chunk):
                 if frame.type == rmt01.TYPE_NOTICE:
-                    tags.append(rmt01.parse_tag(frame))
+                    try:
+                        tags.append(rmt01.parse_tag(frame))
+                    except rmt01.ProtocolError:
+                        self._counts["bad_tag_notice_total"] += 1
                     continue
                 code = rmt01.error_code(frame)
                 if code == rmt01.ERROR_NO_TAG:

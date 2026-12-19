@@ -13,9 +13,9 @@ def limited_client(client):
 
 
 def test_polling_endpoints_are_not_limited(limited_client):
-    """The scan page polls /api/check_rfid every second from one IP."""
+    """The scan page polls /api/station/state every second from one IP."""
     for _ in range(120):
-        assert limited_client.get("/api/check_rfid").status_code == 200
+        assert limited_client.get("/api/station/state").status_code == 200
 
 
 def test_admin_login_still_limited(limited_client):

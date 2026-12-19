@@ -116,3 +116,10 @@ def test_select_epc_matches_the_vendor_example():
 def test_select_epc_refuses_bad_masks(bad):
     with pytest.raises(ValueError):
         rmt01.select_epc_command(bad)
+
+
+def test_splitter_skips_stray_header_with_huge_length():
+    good = notice()
+    splitter = rmt01.FrameSplitter()
+    frames = splitter.feed(b"\xbb\x02\x22\xff\xff" + good)
+    assert [rmt01.parse_tag(f).epc for f in frames] == [EPC]

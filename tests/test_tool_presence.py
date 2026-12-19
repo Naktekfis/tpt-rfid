@@ -1075,3 +1075,28 @@ def test_shadow_gets_the_round_rssi_from_the_reader(app, database):
         service.on_round(["T1"])
         service.stop()
     assert calls == [None, {"T1": -50}]
+
+
+def _two_events(service):
+    from utils.presence import PresenceEvent
+
+    return [PresenceEvent("left", "A", 0.0), PresenceEvent("left", "B", 0.0)]
+
+
+@pytest.mark.parametrize("always", [False, True])
+def test_event_handler_error_does_not_skip_next_event(env, monkeypatch, always):
+    service, _, _ = env
+    monkeypatch.setattr("utils.tool_presence.time.sleep", lambda s: None)
+    handled, calls = [], {"n": 0}
+
+    def handle(event, now):
+        calls["n"] += 1
+        if event.epc == "A" and (always or calls["n"] == 1):
+            raise RuntimeError("database is locked")
+        handled.append(event.epc)
+
+    monkeypatch.setattr(service, "_handle", handle)
+    service._process(_two_events(service), None, 1.0)
+    assert handled == (["B"] if always else ["A", "B"])
+    errors = service.diagnostics()["event_handler_errors_total"]
+    assert errors == (1 if always else 0)

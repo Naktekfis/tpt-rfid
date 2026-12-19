@@ -46,6 +46,8 @@ def create_station_blueprint(
 
     @bp.route("/api/station/end", methods=["POST"])
     def api_station_end():
+        if not is_station_request(request):
+            return jsonify({"success": False, "error": "Hanya dari layar station"}), 403
         if station.end():
             return jsonify({"success": True})
         return jsonify({"success": False, "error": "Tidak ada sesi aktif"}), 409
@@ -64,6 +66,8 @@ def create_station_blueprint(
 
     @bp.route("/api/station/cancel", methods=["POST"])
     def api_station_cancel():
+        if not is_station_request(request):
+            return jsonify({"success": False, "error": "Hanya dari layar station"}), 403
         result = station.cancel()
         if result == "ok":
             return jsonify({"success": True})
@@ -86,6 +90,8 @@ def create_station_blueprint(
 
     @bp.route("/api/station/qr/cancel", methods=["POST"])
     def api_station_qr_cancel():
+        if not is_station_request(request):
+            return jsonify({"success": False, "error": "Hanya dari layar station"}), 403
         station.qr_cancel()
         return jsonify({"success": True})
 

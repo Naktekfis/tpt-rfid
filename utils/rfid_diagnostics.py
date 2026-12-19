@@ -138,6 +138,7 @@ class LossDiagnostics:
         self._counters = {
             "presence_events_total": 0,
             "missing_events_total": 0,
+            "event_handler_errors_total": 0,
             "alarm_beeps_enqueued_total": 0,
             "alarms_cancelled_total": 0,
             "ingress_overflow_total": 0,

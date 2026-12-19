@@ -321,7 +321,7 @@ class ToolPresenceService:
                     self._diagnostics.increment("missing_events_total")
                 started = self._clock()
                 try:
-                    self._handle(event, now)
+                    self._handle_guarded(event, now)
                 finally:
                     self._diagnostics.record("event_handler", self._clock() - started)
             self._fire_due_alarms(self._clock())
@@ -336,6 +336,24 @@ class ToolPresenceService:
                 self._boot_sweep(now, source)
             else:
                 self._check_stall(now)
+
+    def _handle_guarded(self, event: PresenceEvent, now: float) -> None:
+        """Events are never re-emitted: retry once, then count and move on."""
+        from .models import db
+
+        try:
+            self._handle(event, now)
+            return
+        except Exception as exc:  # e.g. sqlite "database is locked"
+            logger.warning("Presence event %s failed, retrying: %s", event.kind, exc)
+            db.session.rollback()
+        time.sleep(0.2)
+        try:
+            self._handle(event, now)
+        except Exception:
+            logger.exception("Presence event %s failed twice; skipped", event.kind)
+            db.session.rollback()
+            self._diagnostics.increment("event_handler_errors_total")
 
     def _check_stall(self, now: float) -> None:
         if (

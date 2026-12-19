@@ -28,7 +28,7 @@ from flask_mail import Mail, Message
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from flask_migrate import Migrate
-from flask_wtf.csrf import CSRFProtect
+from flask_wtf.csrf import CSRFError, CSRFProtect
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from config import get_config
@@ -36,7 +36,6 @@ from utils import (
     DatabaseHandler,
     db,
     sanitize_input,
-    validate_record_id,
     create_rfid_reader,
 )
 from utils.camera import create_camera
@@ -670,31 +669,6 @@ def admin_history():
 # ==================== API Routes ====================
 
 
-@app.route("/api/check_rfid", methods=["GET"])
-def check_rfid():
-    """
-    Check for RFID card (polling endpoint for registration page)
-    Returns current UID if available
-    """
-    try:
-        uid = rfid_reader.get_current_uid()
-        # The mock has no connection to lose.
-        reader_connected = rfid_reader.status().get("connected", True)
-
-        return jsonify(
-            {
-                "success": True,
-                "uid": uid,
-                "detected": bool(uid),
-                "reader_connected": reader_connected,
-            }
-        )
-
-    except Exception as e:
-        logger.error(f"Error checking RFID: {str(e)}")
-        return jsonify({"success": False, "error": "Failed to check RFID"}), 500
-
-
 class PhoneMissing(Exception):
     """/api/register: no passkey linked for this NIM in this admin browser."""
 
@@ -829,7 +803,9 @@ def api_register():
 
 @app.route("/api/student/<int:student_id>/photo", methods=["GET"])
 def get_student_photo(student_id):
-    """Serve student photo from database"""
+    """Serve student photo from database (admin or station only)"""
+    if not (session.get("admin_logged_in") or is_station_request(request)):
+        return jsonify({"success": False, "error": "Akses ditolak"}), 403
     try:
         result = database.get_student_photo(str(student_id))
         if result:
@@ -839,165 +815,6 @@ def get_student_photo(student_id):
             return jsonify({"success": False, "error": "Photo not found"}), 404
     except Exception as e:
         logger.error(f"Error getting student photo: {str(e)}")
-        return jsonify({"success": False, "error": "Terjadi kesalahan"}), 500
-
-
-@app.route("/api/scan_student", methods=["POST"])
-def scan_student():
-    """Fetch student data by RFID UID"""
-    try:
-        data = request.get_json()
-        rfid_uid = data.get("rfid_uid", "")
-
-        if not rfid_uid:
-            return jsonify({"success": False, "error": "UID tidak valid"}), 400
-
-        # Get student from database
-        student = database.get_student_by_uid(rfid_uid)
-
-        if not student:
-            return jsonify(
-                {"success": False, "error": "Mahasiswa tidak terdaftar"}
-            ), 404
-
-        return jsonify({"success": True, "student": student})
-
-    except Exception as e:
-        logger.error(f"Error scanning student: {str(e)}")
-        return jsonify({"success": False, "error": "Terjadi kesalahan"}), 500
-
-
-@app.route("/api/scan_tool", methods=["POST"])
-def scan_tool():
-    """Fetch tool data by RFID UID"""
-    try:
-        data = request.get_json()
-        rfid_uid = data.get("rfid_uid", "")
-
-        if not rfid_uid:
-            return jsonify({"success": False, "error": "UID tidak valid"}), 400
-
-        # Get tool from database
-        tool = database.get_tool_by_uid(rfid_uid)
-
-        if not tool:
-            return jsonify({"success": False, "error": "Tool tidak terdaftar"}), 404
-
-        return jsonify({"success": True, "tool": tool})
-
-    except Exception as e:
-        logger.error(f"Error scanning tool: {str(e)}")
-        return jsonify({"success": False, "error": "Terjadi kesalahan"}), 500
-
-
-@app.route("/api/borrow_tool", methods=["POST"])
-@limiter.limit("20 per minute")
-def borrow_tool():
-    """Create borrow transaction (atomic)"""
-    try:
-        data = request.get_json()
-        student_id = data.get("student_id", "")
-        tool_id = data.get("tool_id", "")
-
-        if not all([student_id, tool_id]):
-            return jsonify({"success": False, "error": "Data tidak lengkap"}), 400
-
-        if not validate_record_id(student_id) or not validate_record_id(tool_id):
-            return jsonify({"success": False, "error": "ID tidak valid"}), 400
-
-        # Atomic borrow: validates and writes in a single database transaction
-        transaction = database.borrow_tool_atomic(student_id, tool_id)
-
-        return jsonify(
-            {
-                "success": True,
-                "message": "Peminjaman berhasil!",
-                "transaction": transaction,
-            }
-        )
-
-    except ValueError as e:
-        # Business logic errors (tool unavailable, already borrowed, etc.)
-        return jsonify({"success": False, "error": str(e)}), 400
-    except Exception as e:
-        logger.error(f"Error borrowing tool: {str(e)}")
-        return jsonify({"success": False, "error": "Terjadi kesalahan"}), 500
-
-
-@app.route("/api/return_tool", methods=["POST"])
-@limiter.limit("20 per minute")
-def return_tool():
-    """Return a borrowed tool (atomic)"""
-    try:
-        data = request.get_json()
-        student_id = data.get("student_id", "")
-        tool_id = data.get("tool_id", "")
-
-        if not all([student_id, tool_id]):
-            return jsonify({"success": False, "error": "Data tidak lengkap"}), 400
-
-        if not validate_record_id(student_id) or not validate_record_id(tool_id):
-            return jsonify({"success": False, "error": "ID tidak valid"}), 400
-
-        # Atomic return: finds active borrow and updates in a single transaction
-        database.return_tool_atomic(student_id, tool_id)
-
-        return jsonify({"success": True, "message": "Pengembalian berhasil!"})
-
-    except ValueError as e:
-        return jsonify({"success": False, "error": str(e)}), 400
-    except Exception as e:
-        logger.error(f"Error returning tool: {str(e)}")
-        return jsonify({"success": False, "error": "Terjadi kesalahan"}), 500
-
-
-@app.route("/api/transactions", methods=["GET"])
-def get_transactions():
-    """Get recent transactions"""
-    try:
-        limit = request.args.get("limit", 5, type=int)
-        transactions = database.get_recent_transactions(limit)
-
-        # Convert timestamps to strings for JSON serialization
-        for trans in transactions:
-            if "borrow_time" in trans and trans["borrow_time"]:
-                if isinstance(trans["borrow_time"], datetime):
-                    trans["borrow_time"] = trans["borrow_time"].strftime(
-                        "%Y-%m-%d %H:%M:%S"
-                    )
-            if "return_time" in trans and trans["return_time"]:
-                if isinstance(trans["return_time"], datetime):
-                    trans["return_time"] = trans["return_time"].strftime(
-                        "%Y-%m-%d %H:%M:%S"
-                    )
-            if "created_at" in trans and trans["created_at"]:
-                if isinstance(trans["created_at"], datetime):
-                    trans["created_at"] = trans["created_at"].strftime(
-                        "%Y-%m-%d %H:%M:%S"
-                    )
-
-        return jsonify({"success": True, "transactions": transactions})
-
-    except Exception as e:
-        logger.error(f"Error getting transactions: {str(e)}")
-        return jsonify({"success": False, "error": "Terjadi kesalahan"}), 500
-
-
-@app.route("/api/tools_status", methods=["GET"])
-def get_tools_status():
-    """Get all tools with their current status and borrower info"""
-    try:
-        page_limit = request.args.get("limit", default=None, type=int)
-        page_offset = request.args.get("offset", default=0, type=int)
-        tools_data = database.get_all_tools_with_borrowers(
-            include_email=False, limit=page_limit, offset=page_offset
-        )
-        _serialize_borrow_timestamps(tools_data)
-
-        return jsonify({"success": True, "tools": tools_data})
-
-    except Exception as e:
-        logger.error(f"Error getting tools status: {str(e)}")
         return jsonify({"success": False, "error": "Terjadi kesalahan"}), 500
 
 
@@ -1740,6 +1557,13 @@ def export_history():
 def not_found(error):
     """Handle 404 errors -- redirect to homepage"""
     return redirect(url_for("index"))
+
+
+@app.errorhandler(CSRFError)
+def csrf_error(error):
+    """Expired/missing CSRF token: JSON so fetchJSON shows a clear message."""
+    logger.warning("CSRF rejected %s %s: %s", request.method, request.path, error.description)
+    return jsonify({"success": False, "error": "Sesi kedaluwarsa. Muat ulang halaman lalu coba lagi."}), 400
 
 
 @app.errorhandler(500)

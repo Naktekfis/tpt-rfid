@@ -288,3 +288,20 @@ def test_select_builders_refuse_bad_input():
         RMT01Reader(hop=(11, 12))  # 923 MHz+ is outside the band
     with pytest.raises(ValueError):
         rmt01.set_channel_command(12)
+
+
+def test_bad_pc_notice_is_skipped_without_reconnect():
+    class BadPC(FakeRMT01):
+        def read(self, n):
+            if self.streaming:
+                bad = frame(2, 0x22, b"\xc0\x30\x00\x01\x02\x00\x00")  # PC says 12 bytes
+                return bad + super().read(n)
+            return super().read(n)
+
+    reader = RMT01Reader(serial_factory=lambda: BadPC(), retry_delay=0.01)
+    reader.start()
+    time.sleep(0.4)
+    d = reader.diagnostics()  # before stop(): stopping counts as a disconnect
+    reader.stop()
+    assert d["bad_tag_notice_total"] > 0 and d["rounds_total"] > 0
+    assert d["reconnects_total"] == 0

@@ -12,6 +12,8 @@ from __future__ import annotations
 from typing import Dict, List, NamedTuple, Optional, Sequence
 
 BAUDRATE = 115200
+# Largest legit frame is a tag notice (RSSI, PC, EPC up to 62 bytes, CRC); 255 is generous.
+MAX_FRAME_PARAMS = 255
 HEADER = 0xBB
 END = 0x7E
 TYPE_COMMAND = 0x00
@@ -244,6 +246,10 @@ class FrameSplitter:
             if len(self._buf) < 7:
                 return out
             total = (self._buf[3] << 8 | self._buf[4]) + 7
+            if total > MAX_FRAME_PARAMS + 7:  # stray header: do not wait for 64 KB
+                del self._buf[0]
+                self.dropped += 1
+                continue
             if len(self._buf) < total:
                 return out
             try:

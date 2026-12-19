@@ -28,7 +28,7 @@ from .models import (
     NFCCardProfile,
     PhoneCredential,
 )
-from .helpers import utc_to_wib
+from .helpers import WIB_OFFSET, utc_to_wib
 
 logger = logging.getLogger(__name__)
 
@@ -1464,10 +1464,11 @@ class DatabaseHandler:
             )
 
             # Apply date filters if provided
+            # Callers pass WIB; borrow_time is stored in UTC.
             if start_date:
-                query = query.filter(Transaction.borrow_time >= start_date)
+                query = query.filter(Transaction.borrow_time >= start_date - WIB_OFFSET)
             if end_date:
-                query = query.filter(Transaction.borrow_time <= end_date)
+                query = query.filter(Transaction.borrow_time <= end_date - WIB_OFFSET)
 
             # Order by borrow time descending (newest first)
             query = query.order_by(Transaction.borrow_time.desc())

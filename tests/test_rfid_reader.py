@@ -310,25 +310,6 @@ def test_rfid_status_endpoint(client):
     assert data == {"success": True, "mode": "mock"}
 
 
-def test_check_rfid_returns_reported_uid(client):
-    import app as app_module
-
-    app_module.rfid_reader.simulate_scan(EPC_A)
-    try:
-        assert client.get("/api/check_rfid").get_json()["uid"] == EPC_A
-    finally:
-        app_module.rfid_reader.clear()
-
-
-def test_check_rfid_reports_disconnected_reader(client, monkeypatch):
-    import app as app_module
-
-    monkeypatch.setattr(
-        app_module.rfid_reader, "status", lambda: {"mode": "vx6336", "connected": False}
-    )
-    assert client.get("/api/check_rfid").get_json()["reader_connected"] is False
-
-
 def test_buzzer_backlog_interleaves_with_inventory_in_fifo_order():
     beep_ok = response_frame(0x33, 0x00)
     reader, ser = make_reader(
