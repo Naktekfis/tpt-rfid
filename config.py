@@ -68,13 +68,13 @@ class Config:
     # RFID_READER_MODEL=rmt01 (Electron EL-UHF-RMT01): volatile settings sent on
     # every connect. Hop channels 0..11 = 920.125..922.875 MHz; power in dBm;
     # QUERY = Q,SESSION,TARGET; reads below RSSI_MIN dBm are ignored (empty = keep all).
-    # It has no buzzer: alarms beep on the VX6336 at RFID_BEEPER_PORT (never inventories).
-    # uhf-dual branch: RMT01 at 15 dBm (read best of 15/20/26 on 2026-12-20), plus the VX6336 (13 dBm) reading tags too.
-    RFID_RMT01_POWER = float(os.getenv("RFID_DUAL_RMT01_POWER", "15"))
+    # It has no buzzer: alarms beep on a VX6336, either one that also inventories
+    # (RFID_VX6336_PORTS, it then takes the beeps) or one that only beeps (RFID_BEEPER_PORT).
+    # 15 dBm read best of 15/20/26 with the VX6336 beside it (2026-12-20).
+    RFID_RMT01_POWER = float(os.getenv("RFID_RMT01_POWER", "15"))
+    # VX6336 readers that inventory beside the RMT01s (rmt01 model only), comma separated.
     RFID_VX6336_PORTS = [
-        p.strip()
-        for p in os.getenv("RFID_VX6336_PORTS", "/dev/rfid-reader-2").split(",")
-        if p.strip()
+        p.strip() for p in os.getenv("RFID_VX6336_PORTS", "").split(",") if p.strip()
     ]
     RFID_RMT01_HOP = [
         int(c) for c in os.getenv("RFID_RMT01_HOP", "8,9,10,11").split(",")
@@ -91,8 +91,7 @@ class Config:
         if os.getenv("RFID_RMT01_RSSI_MIN")
         else None
     )
-    # rmt01-only branch: RMT01 readers only, the VX6336 beeper is ignored even if .env sets it.
-    RFID_BEEPER_PORT = ""
+    RFID_BEEPER_PORT = os.getenv("RFID_BEEPER_PORT", "")
     # A configured reader port that does not exist (udev name lost after the
     # USB cables moved) falls back to any free CH340 reader bridge.
     RFID_PORT_FALLBACK = os.getenv("RFID_PORT_FALLBACK", "true").lower() == "true"
