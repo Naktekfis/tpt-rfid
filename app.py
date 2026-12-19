@@ -125,6 +125,7 @@ rfid_reader = create_rfid_reader(
     absent_timeout=app.config.get("RFID_ABSENT_TIMEOUT", 2.5),
     port_fallback=app.config.get("RFID_PORT_FALLBACK", True),
     beeper_port=app.config.get("RFID_BEEPER_PORT") or None,
+    vx6336_ports=app.config.get("RFID_VX6336_PORTS") or None,
     rmt01=dict(
         power_cdbm=round(app.config.get("RFID_RMT01_POWER", 26) * 100),
         hop=app.config.get("RFID_RMT01_HOP", [8, 9, 10, 11]),
