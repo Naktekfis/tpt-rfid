@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from .device_lock import DeviceLock
 
@@ -17,6 +17,7 @@ logger = logging.getLogger(__name__)
 
 RECONNECT_INTERVAL = 3.0  # s between attempts to reopen a failed camera
 MAX_FRAME_AGE = 3.0  # never serve a frozen frame as current evidence
+STREAM_MAX_WIDTH = 1280  # jpeg() (live stream) scales bigger frames down
 
 
 class MockCamera:
@@ -78,6 +79,26 @@ class OpenCVCamera:
         self._thread: Optional[threading.Thread] = None
         self._stop = threading.Event()
         self._device_lock = DeviceLock("camera{}".format(index))
+        # Photobooth stills: request_size() asks the thread for a bigger
+        # format; None = the normal width x height.
+        self._want_size: Optional[Tuple[int, int]] = None
+        self._applied_size: Optional[Tuple[int, int]] = None
+        self._actual_size: Optional[Tuple[int, int]] = None
+
+    def request_size(self, size: Optional[Tuple[int, int]]) -> None:
+        """Ask for a capture size (e.g. the camera's largest, for a photobooth
+        still); None goes back to the normal size. The camera thread applies
+        it before its next read; the driver picks the nearest size it has."""
+        with self._lock:
+            self._want_size = tuple(size) if size else None
+
+    def size_pending(self) -> bool:
+        with self._lock:
+            return self._want_size != self._applied_size
+
+    def frame_size(self) -> Optional[Tuple[int, int]]:
+        with self._lock:
+            return self._actual_size
 
     def start(self) -> None:
         if self._thread and self._thread.is_alive():
@@ -115,12 +136,16 @@ class OpenCVCamera:
             return None
         import cv2
 
+        h, w = frame.shape[:2]
+        if w > STREAM_MAX_WIDTH:  # a photobooth still in progress: keep the stream light
+            frame = cv2.resize(frame, (STREAM_MAX_WIDTH, int(h * STREAM_MAX_WIDTH / w)), interpolation=cv2.INTER_AREA)
         ok, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 80])
         return buf.tobytes() if ok else None
 
     def status(self) -> Dict[str, Any]:
         with self._lock:
             age = time.monotonic() - self._frame_time if self._frame is not None else None
+            size = self._actual_size
         return {
             "enabled": True,
             "mock": False,
@@ -128,6 +153,7 @@ class OpenCVCamera:
             "opened": self._opened,
             "index": self.index,
             "frame_age": age,
+            "frame_size": list(size) if size else None,
         }
 
     def _open(self):
@@ -144,7 +170,33 @@ class OpenCVCamera:
             return None
         cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
         cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.height)
+        with self._lock:
+            self._applied_size = None  # a reopened camera starts at the normal size
+            self._actual_size = (
+                int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)),
+                int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)),
+            )
         return cap
+
+    def _apply_size(self, cap) -> None:
+        """Switch the open camera to the requested size (thread only)."""
+        import cv2
+
+        with self._lock:
+            want = self._want_size
+        w, h = want or (self.width, self.height)
+        if want:
+            # Big sizes need MJPG: raw YUYV at full size is a few fps at best on USB 2.
+            cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
+        cap.set(cv2.CAP_PROP_FRAME_WIDTH, w)
+        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, h)
+        actual = (int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)))
+        for _ in range(3):  # frames queued at the old size, and let exposure settle
+            cap.grab()
+        with self._lock:
+            self._applied_size = want
+            self._actual_size = actual
+        logger.info("Camera %s size %dx%d (asked %dx%d)", self.index, actual[0], actual[1], w, h)
 
     def _run(self) -> None:
         cap = None
@@ -160,6 +212,13 @@ class OpenCVCamera:
                     self._stop.wait(RECONNECT_INTERVAL)
                     continue
                 logger.info("Camera %s opened", self.index)
+            if self.size_pending():
+                try:
+                    self._apply_size(cap)
+                except Exception:  # thread boundary: a driver can refuse anything
+                    logger.exception("Camera size change failed")
+                    with self._lock:
+                        self._applied_size = self._want_size  # do not retry every frame
             ok, frame = cap.read()
             if not ok or frame is None:
                 logger.warning("Camera %s read failed, reconnecting", self.index)
