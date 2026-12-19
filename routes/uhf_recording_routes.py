@@ -94,6 +94,8 @@ def create_uhf_recording_blueprint(
             name = recorder.start(label, note)
         except RuntimeError:
             return bad("Rekaman sudah berjalan", 409)
+        except OSError as exc:
+            return bad(str(exc), 507)
         return jsonify(success=True, file=name)
 
     @bp.route("/api/admin/uhf-recording/stop", methods=["POST"])

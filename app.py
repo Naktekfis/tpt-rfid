@@ -10,6 +10,7 @@ import functools
 import csv
 import io
 import atexit
+import socket
 import platform
 from datetime import datetime
 import openpyxl
@@ -26,7 +27,6 @@ from flask import (
 )
 from flask_mail import Mail, Message
 from flask_limiter import Limiter
-from flask_limiter.util import get_remote_address
 from flask_migrate import Migrate
 from flask_wtf.csrf import CSRFError, CSRFProtect
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -40,7 +40,7 @@ from utils import (
 )
 from utils.camera import create_camera
 from utils.borrowers import parse_non_student
-from utils.helpers import is_station_request
+from utils.helpers import client_ip, is_station_request
 from utils.station import Station
 from utils.nfc_policy import CardPolicy
 from utils.nfc_reader import create_nfc_reader
@@ -60,6 +60,9 @@ logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 )
 logger = logging.getLogger(__name__)
+
+# Flask-Mail 0.10 opens smtplib.SMTP with no timeout; a hung server would block the reminder thread. (pyserial does not use sockets.)
+socket.setdefaulttimeout(30)
 
 # Initialize Flask app
 app = Flask(__name__)
@@ -101,7 +104,7 @@ logger.info("CSRF Protection enabled")
 # limit would lock the UI within a minute. Only the routes with an
 # explicit @limiter.limit (login, register, borrow/return, email) are limited.
 limiter = Limiter(
-    get_remote_address,
+    client_ip,
     app=app,
     storage_uri="memory://",
 )
@@ -483,7 +486,6 @@ from routes.analytics_routes import create_analytics_blueprint  # noqa: E402
 
 app.register_blueprint(create_analytics_blueprint(admin_required))
 
-from routes.phone_routes import client_ip  # noqa: E402
 from routes.photobooth_routes import create_photobooth_blueprint  # noqa: E402
 from utils.phone_login import qr_png  # noqa: E402
 from utils.photobooth import build_photobooth  # noqa: E402
@@ -794,8 +796,8 @@ def api_register():
             }
         )
 
-    except Exception as e:
-        logger.error(f"Error in registration: {str(e)}")
+    except Exception:
+        logger.exception("Error in registration")
         return jsonify(
             {"success": False, "error": "Terjadi kesalahan saat registrasi"}
         ), 500
@@ -813,8 +815,8 @@ def get_student_photo(student_id):
             return Response(photo_data, mimetype=mimetype or "image/jpeg")
         else:
             return jsonify({"success": False, "error": "Photo not found"}), 404
-    except Exception as e:
-        logger.error(f"Error getting student photo: {str(e)}")
+    except Exception:
+        logger.exception("Error getting student photo")
         return jsonify({"success": False, "error": "Terjadi kesalahan"}), 500
 
 
@@ -899,8 +901,8 @@ def api_admin_login():
         log_pin_login(False)
         return jsonify({"success": False, "error": "PIN salah"}), 401
 
-    except Exception as e:
-        logger.error(f"Error in admin login: {str(e)}")
+    except Exception:
+        logger.exception("Error in admin login")
         return jsonify({"success": False, "error": "Terjadi kesalahan"}), 500
 
 
@@ -926,8 +928,8 @@ def get_admin_tools_status():
             }
         )
 
-    except Exception as e:
-        logger.error(f"Error getting admin tools status: {str(e)}")
+    except Exception:
+        logger.exception("Error getting admin tools status")
         return jsonify({"success": False, "error": "Terjadi kesalahan"}), 500
 
 
@@ -1012,10 +1014,79 @@ Email ini dikirim secara otomatis oleh sistem monitoring Lab Fabrikasi.
         return jsonify({"success": True, "message": "Email berhasil dikirim"})
 
     except Exception as e:
-        logger.error(f"Error sending warning email: {str(e)}")
+        logger.exception("Error sending warning email")
         return jsonify(
             {"success": False, "error": f"Gagal mengirim email: {str(e)}"}
         ), 500
+
+
+_EXPORT_HEADER = [
+    "ID",
+    "Nama Mahasiswa",
+    "NIM",
+    "Alat",
+    "Kategori",
+    "Waktu Pinjam",
+    "Waktu Kembali",
+    "Status",
+]
+
+
+def _date_range(args, hint=""):
+    """Parse start_date/end_date (YYYY-MM-DD) -> (start, end, None) or (None, None, error response)."""
+    start_date = end_date = None
+    try:
+        if args.get("start_date"):
+            start_date = datetime.strptime(args["start_date"], "%Y-%m-%d")
+    except ValueError:
+        return None, None, (jsonify(
+            {"success": False, "error": "Format tanggal mulai tidak valid" + hint}
+        ), 400)
+    try:
+        if args.get("end_date"):
+            end_date = datetime.strptime(args["end_date"], "%Y-%m-%d").replace(
+                hour=23, minute=59, second=59
+            )
+    except ValueError:
+        return None, None, (jsonify(
+            {"success": False, "error": "Format tanggal akhir tidak valid" + hint}
+        ), 400)
+    return start_date, end_date, None
+
+
+def _export_rows(transactions):
+    """Header + one row per transaction, shared by the xlsx and csv exports."""
+    fmt = "%Y-%m-%d %H:%M:%S"
+    rows = [_EXPORT_HEADER]
+    for t in transactions:
+        rows.append(
+            [
+                t["id"],
+                t["student_name"],
+                t["student_nim"],
+                t["tool_name"],
+                t["tool_category"],
+                t["borrow_time"].strftime(fmt) if t["borrow_time"] else "",
+                t["return_time"].strftime(fmt) if t["return_time"] else "",
+                t["status"],
+            ]
+        )
+    return rows
+
+
+def _xlsx_bytes(transactions):
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Riwayat Peminjaman"
+    for row in _export_rows(transactions):
+        ws.append(row)
+    for column in ws.columns:
+        max_length = max(len(str(cell.value)) for cell in column)
+        ws.column_dimensions[column[0].column_letter].width = max_length + 2
+    out = io.BytesIO()
+    wb.save(out)
+    out.seek(0)
+    return out
 
 
 @app.route("/api/admin/send_export_email", methods=["POST"])
@@ -1045,30 +1116,9 @@ def send_export_email():
         ):
             return jsonify({"success": False, "error": "Format email tidak valid"}), 400
 
-        # Get date range
-        start_str = data.get("start_date")
-        end_str = data.get("end_date")
-
-        start_date = None
-        end_date = None
-
-        # Parse dates
-        if start_str:
-            try:
-                start_date = datetime.strptime(start_str, "%Y-%m-%d")
-            except ValueError:
-                return jsonify(
-                    {"success": False, "error": "Format tanggal mulai tidak valid"}
-                ), 400
-
-        if end_str:
-            try:
-                end_date = datetime.strptime(end_str, "%Y-%m-%d")
-                end_date = end_date.replace(hour=23, minute=59, second=59)
-            except ValueError:
-                return jsonify(
-                    {"success": False, "error": "Format tanggal akhir tidak valid"}
-                ), 400
+        start_date, end_date, err = _date_range(data)
+        if err:
+            return err
 
         # Get transactions
         transactions = database.get_transactions_filtered(start_date, end_date)
@@ -1093,64 +1143,7 @@ def send_export_email():
                 }
             ), 400
 
-        # Generate Excel file in memory
-        wb = openpyxl.Workbook()
-        ws = wb.active
-        ws.title = "Riwayat Peminjaman"
-
-        # Header
-        headers = [
-            "ID",
-            "Nama Mahasiswa",
-            "NIM",
-            "Alat",
-            "Kategori",
-            "Waktu Pinjam",
-            "Waktu Kembali",
-            "Status",
-        ]
-        ws.append(headers)
-
-        # Data
-        for t in transactions:
-            # Format dates for Excel
-            b_time = (
-                t["borrow_time"].strftime("%Y-%m-%d %H:%M:%S")
-                if t["borrow_time"]
-                else ""
-            )
-            r_time = (
-                t["return_time"].strftime("%Y-%m-%d %H:%M:%S")
-                if t["return_time"]
-                else ""
-            )
-
-            ws.append(
-                [
-                    t["id"],
-                    t["student_name"],
-                    t["student_nim"],
-                    t["tool_name"],
-                    t["tool_category"],
-                    b_time,
-                    r_time,
-                    t["status"],
-                ]
-            )
-
-        # Auto-adjust column widths
-        for column in ws.columns:
-            max_length = 0
-            column = [cell for cell in column]
-            for cell in column:
-                max_length = max(max_length, len(str(cell.value)))
-            adjusted_width = max_length + 2
-            ws.column_dimensions[column[0].column_letter].width = adjusted_width
-
-        # Save to BytesIO
-        excel_file = io.BytesIO()
-        wb.save(excel_file)
-        excel_file.seek(0)
+        excel_file = _xlsx_bytes(transactions)
 
         # Prepare email
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -1204,7 +1197,7 @@ Email ini dikirim secara otomatis oleh sistem monitoring Lab Fabrikasi.
         )
 
     except Exception as e:
-        logger.error(f"Error sending export email: {str(e)}")
+        logger.exception("Error sending export email")
         return jsonify(
             {"success": False, "error": f"Gagal mengirim email: {str(e)}"}
         ), 500
@@ -1271,8 +1264,8 @@ def add_tool():
             {"success": True, "message": "Alat berhasil ditambahkan", "tool": tool}
         )
 
-    except Exception as e:
-        logger.error(f"Error adding tool: {str(e)}")
+    except Exception:
+        logger.exception("Error adding tool")
         return jsonify(
             {"success": False, "error": "Terjadi kesalahan saat menambah alat"}
         ), 500
@@ -1303,8 +1296,8 @@ def clear_rfid_state():
     try:
         rfid_reader.clear()
         return jsonify({"success": True, "message": "RFID state cleared"})
-    except Exception as e:
-        logger.error(f"Error clearing RFID state: {str(e)}")
+    except Exception:
+        logger.exception("Error clearing RFID state")
         return jsonify({"success": False, "error": "Terjadi kesalahan"}), 500
 
 
@@ -1313,37 +1306,9 @@ def clear_rfid_state():
 def get_admin_transactions():
     """Get filtered transactions for data table"""
     try:
-        start_str = request.args.get("start_date")
-        end_str = request.args.get("end_date")
-
-        start_date = None
-        end_date = None
-
-        # Parse start date with error handling
-        if start_str:
-            try:
-                start_date = datetime.strptime(start_str, "%Y-%m-%d")
-            except ValueError:
-                return jsonify(
-                    {
-                        "success": False,
-                        "error": "Format tanggal mulai tidak valid. Gunakan format YYYY-MM-DD",
-                    }
-                ), 400
-
-        # Parse end date with error handling
-        if end_str:
-            try:
-                end_date = datetime.strptime(end_str, "%Y-%m-%d")
-                # Set to end of day
-                end_date = end_date.replace(hour=23, minute=59, second=59)
-            except ValueError:
-                return jsonify(
-                    {
-                        "success": False,
-                        "error": "Format tanggal akhir tidak valid. Gunakan format YYYY-MM-DD",
-                    }
-                ), 400
+        start_date, end_date, err = _date_range(request.args, ". Gunakan format YYYY-MM-DD")
+        if err:
+            return err
 
         # Database handler handles None as "no filter"
         transactions = database.get_transactions_filtered(start_date, end_date)
@@ -1363,8 +1328,8 @@ def get_admin_transactions():
 
         return jsonify({"success": True, "data": transactions})
 
-    except Exception as e:
-        logger.error(f"Error fetching admin transactions: {str(e)}")
+    except Exception:
+        logger.exception("Error fetching admin transactions")
         return jsonify(
             {"success": False, "error": "Terjadi kesalahan loading data"}
         ), 500
@@ -1379,30 +1344,9 @@ def export_history():
 
     try:
         fmt = request.args.get("format", "csv")
-        start_str = request.args.get("start_date")
-        end_str = request.args.get("end_date")
-
-        start_date = None
-        end_date = None
-
-        # Parse start date with error handling
-        if start_str:
-            try:
-                start_date = datetime.strptime(start_str, "%Y-%m-%d")
-            except ValueError:
-                return jsonify(
-                    {"success": False, "error": "Format tanggal mulai tidak valid"}
-                ), 400
-
-        # Parse end date with error handling
-        if end_str:
-            try:
-                end_date = datetime.strptime(end_str, "%Y-%m-%d")
-                end_date = end_date.replace(hour=23, minute=59, second=59)
-            except ValueError:
-                return jsonify(
-                    {"success": False, "error": "Format tanggal akhir tidak valid"}
-                ), 400
+        start_date, end_date, err = _date_range(request.args)
+        if err:
+            return err
 
         transactions = database.get_transactions_filtered(start_date, end_date)
 
@@ -1425,63 +1369,7 @@ def export_history():
         filename = f"rekap_peminjaman_{timestamp}"
 
         if fmt == "xlsx":
-            # Excel Export
-            wb = openpyxl.Workbook()
-            ws = wb.active
-            ws.title = "Riwayat Peminjaman"
-
-            # Header
-            headers = [
-                "ID",
-                "Nama Mahasiswa",
-                "NIM",
-                "Alat",
-                "Kategori",
-                "Waktu Pinjam",
-                "Waktu Kembali",
-                "Status",
-            ]
-            ws.append(headers)
-
-            # Data
-            for t in transactions:
-                # Format dates for Excel
-                b_time = (
-                    t["borrow_time"].strftime("%Y-%m-%d %H:%M:%S")
-                    if t["borrow_time"]
-                    else ""
-                )
-                r_time = (
-                    t["return_time"].strftime("%Y-%m-%d %H:%M:%S")
-                    if t["return_time"]
-                    else ""
-                )
-
-                ws.append(
-                    [
-                        t["id"],
-                        t["student_name"],
-                        t["student_nim"],
-                        t["tool_name"],
-                        t["tool_category"],
-                        b_time,
-                        r_time,
-                        t["status"],
-                    ]
-                )
-
-            # Auto-adjust column widths (simple)
-            for column in ws.columns:
-                max_length = 0
-                column = [cell for cell in column]
-                for cell in column:
-                    max_length = max(max_length, len(str(cell.value)))
-                adjusted_width = max_length + 2
-                ws.column_dimensions[column[0].column_letter].width = adjusted_width
-
-            out = io.BytesIO()
-            wb.save(out)
-            out.seek(0)
+            out = _xlsx_bytes(transactions)
 
             return send_file(
                 out,
@@ -1491,49 +1379,8 @@ def export_history():
             )
 
         else:
-            # CSV Export (Default)
             si = io.StringIO()
-            cw = csv.writer(si)
-
-            # Header
-            cw.writerow(
-                [
-                    "ID",
-                    "Nama Mahasiswa",
-                    "NIM",
-                    "Alat",
-                    "Kategori",
-                    "Waktu Pinjam",
-                    "Waktu Kembali",
-                    "Status",
-                ]
-            )
-
-            # Data
-            for t in transactions:
-                b_time = (
-                    t["borrow_time"].strftime("%Y-%m-%d %H:%M:%S")
-                    if t["borrow_time"]
-                    else ""
-                )
-                r_time = (
-                    t["return_time"].strftime("%Y-%m-%d %H:%M:%S")
-                    if t["return_time"]
-                    else ""
-                )
-
-                cw.writerow(
-                    [
-                        t["id"],
-                        t["student_name"],
-                        t["student_nim"],
-                        t["tool_name"],
-                        t["tool_category"],
-                        b_time,
-                        r_time,
-                        t["status"],
-                    ]
-                )
+            csv.writer(si).writerows(_export_rows(transactions))
 
             output = io.BytesIO(si.getvalue().encode("utf-8"))
             return send_file(
@@ -1543,8 +1390,8 @@ def export_history():
                 download_name=f"{filename}.csv",
             )
 
-    except Exception as e:
-        logger.error(f"Error exporting history: {str(e)}")
+    except Exception:
+        logger.exception("Error exporting history")
         return jsonify(
             {"success": False, "error": "Terjadi kesalahan saat export"}
         ), 500
@@ -1555,7 +1402,10 @@ def export_history():
 
 @app.errorhandler(404)
 def not_found(error):
-    """Handle 404 errors -- redirect to homepage"""
+    """Unknown page: back to the station. Unknown API/static URL or non-HTML client: JSON 404."""
+    accept = request.accept_mimetypes
+    if request.path.startswith(("/api/", "/static/")) or (accept and not accept.accept_html):
+        return jsonify({"success": False, "error": "Tidak ditemukan"}), 404
     return redirect(url_for("index"))
 
 

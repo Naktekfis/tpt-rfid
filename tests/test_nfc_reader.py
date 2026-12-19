@@ -312,3 +312,26 @@ def test_rc522_brownout_reinitialises_without_disconnect_or_second_tap():
     assert reader.poll_once(device)["sequence"] == 1
     now[0] = 0.5
     assert reader.poll_once(device) is None  # still the same tap
+
+
+def test_pn532_reconnects_after_many_consecutive_errors():
+    from utils.nfc_reader import MAX_CONSECUTIVE_ERRORS
+
+    class Device:
+        fail = True
+
+        def call_function(self, *a, **k):
+            if self.fail:
+                raise RuntimeError("hung")
+            return b""  # no card
+
+    reader, device = PN532Reader(), Device()
+    for _ in range(MAX_CONSECUTIVE_ERRORS - 1):
+        assert reader.poll_once(device) is None
+    device.fail = False
+    reader.poll_once(device)  # a normal reply resets the count
+    device.fail = True
+    for _ in range(MAX_CONSECUTIVE_ERRORS - 1):
+        assert reader.poll_once(device) is None
+    with pytest.raises(OSError):
+        reader.poll_once(device)

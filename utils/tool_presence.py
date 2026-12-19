@@ -84,6 +84,7 @@ class ToolPresenceService:
         self.experiment = experiment
         self._paused = False
         self._lock = threading.Lock()
+        self._save_lock = threading.Lock()
         self._unknown: Set[str] = set()
         self._known: Dict[str, int] = {}  # epc -> tool id
         self._last_write: Dict[str, float] = {}
@@ -167,11 +168,11 @@ class ToolPresenceService:
                 self.shadow.load_profiles(data.get("adaptive"))
             data = data.get("bursts")
         self.monitor.load_profiles(data)
-        self._saved_profiles = self._profiles()
+        self._saved_profiles = self._profiles(False)
 
-    def _profiles(self) -> Dict:
+    def _profiles(self, decay: bool = True) -> Dict:
         return {
-            "bursts": self.monitor.profiles(),
+            "bursts": self.monitor.profiles(decay),
             "adaptive": self.shadow.profiles() if self.shadow is not None else None,
         }
 
@@ -193,12 +194,17 @@ class ToolPresenceService:
         self._rf_context = current
 
     def _save_profiles(self, now: float) -> None:
+        with self._save_lock:
+            self._save_profiles_locked(now)
+
+    def _save_profiles_locked(self, now: float) -> None:
         if not self.profile_path or now < self._next_profile_save:
             return
         self._next_profile_save = now + PROFILE_SAVE_INTERVAL
-        profiles = self._profiles()
-        if profiles == self._saved_profiles:
+        stable = self._profiles(False)  # decayed values change every call
+        if stable == self._saved_profiles:
             return
+        profiles = self._profiles()
         temp = self.profile_path + ".tmp"
         data = {
             "version": PROFILE_VERSION,
@@ -209,6 +215,8 @@ class ToolPresenceService:
         try:
             with open(temp, "w") as handle:
                 json.dump(data, handle)
+                handle.flush()
+                os.fsync(handle.fileno())
             if os.path.exists(self.profile_path):
                 os.replace(self.profile_path, self.profile_path + ".bak")
             os.replace(temp, self.profile_path)
@@ -217,7 +225,7 @@ class ToolPresenceService:
             self._diagnostics.increment("profile_save_failures_total")
             logger.exception("Presence: cannot write %s", self.profile_path)
             return
-        self._saved_profiles = profiles
+        self._saved_profiles = stable
 
     def on_round(self, epcs: Iterable[str], source: int = 0) -> None:
         if self._experiment_active():

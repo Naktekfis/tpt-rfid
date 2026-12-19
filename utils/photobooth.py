@@ -250,9 +250,17 @@ class PhotoboothStore:
     def purge(self) -> None:
         with self._lock:
             try:
-                names = [n for n in os.listdir(self.directory) if n.endswith(".jpg")]
+                listing = os.listdir(self.directory)
             except FileNotFoundError:
                 return
+            names = [n for n in listing if n.endswith(".jpg")]
+            for name in listing:  # orphans of a save that died half-way
+                path = os.path.join(self.directory, name)
+                try:
+                    if name.endswith(".jpg.tmp") and self._clock() - os.stat(path).st_mtime > 3600:
+                        self._remove(path)
+                except OSError:
+                    continue
             sets: Dict[str, List[Tuple[float, int, str]]] = {}
             for name in names:
                 path = os.path.join(self.directory, name)
@@ -464,7 +472,8 @@ class Photobooth:
             logger.exception("Photobooth capture failed")
             self._finish(c, "failed", "Terjadi kesalahan. Ulangi.")
         finally:
-            self._camera_size(None)
+            if self._running in (c, None):  # a newer capture owns the camera size
+                self._camera_size(None)
 
     def _camera_size(self, size) -> None:
         request = getattr(self.camera, "request_size", None)  # MockCamera has none

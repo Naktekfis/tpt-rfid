@@ -17,7 +17,6 @@ import logging
 from datetime import datetime
 
 from flask import Blueprint, jsonify, render_template, request
-from flask_limiter.util import get_remote_address
 from webauthn import (
     base64url_to_bytes,
     generate_authentication_options,
@@ -36,7 +35,7 @@ from webauthn.helpers.structs import (
 
 from routes.nfc_routes import capture_owner
 from utils import roster
-from utils.helpers import is_station_request, sanitize_input
+from utils.helpers import client_ip, is_station_request, sanitize_input
 from utils.models import PhoneCredential, Student, db
 from utils.phone_login import qr_png
 
@@ -44,13 +43,6 @@ logger = logging.getLogger(__name__)
 
 RP_NAME = "Lab Fabrikasi Teknik Fisika ITB"
 PHONE_LIMIT = "10 per minute"
-
-
-def client_ip() -> str:
-    # CF-Connecting-IP is trusted only from cloudflared on this host; a LAN client could forge it.
-    if request.remote_addr in ("127.0.0.1", "::1"):
-        return request.headers.get("CF-Connecting-IP") or get_remote_address()
-    return get_remote_address()
 
 
 def first_name(student) -> str:

@@ -25,3 +25,56 @@ def test_admin_login_still_limited(limited_client):
     ]
     assert codes[:5] == [401] * 5
     assert codes[5] == 429
+
+
+def test_sanitize_input_keeps_quotes_and_drops_control_chars():
+    from utils.helpers import sanitize_input
+
+    assert sanitize_input("  D'Angelo <b> & \x00co\x07 ") == "D'Angelo <b> & co"
+
+
+def test_unescape_names_script(tmp_path):
+    import sqlite3
+    import sys
+
+    sys.path.insert(0, "scripts")
+    from unescape_names import unescape_db
+
+    db = str(tmp_path / "t.db")
+    con = sqlite3.connect(db)
+    for t, cols in [
+        ("students", "name"),
+        ("roster_students", "name"),
+        ("tools", "name"),
+        ("tool_types", "name"),
+        ("transactions", "student_name, tool_name"),
+    ]:
+        con.execute(f"CREATE TABLE {t} (id INTEGER PRIMARY KEY, {cols.replace(',', ' TEXT,')} TEXT)")
+    con.execute("INSERT INTO students (name) VALUES ('D&#x27;Angelo'), ('Plain')")
+    con.execute("INSERT INTO transactions (student_name, tool_name) VALUES ('A &amp; B', 'Obeng')")
+    con.commit()
+    con.close()
+    dry = unescape_db(db)
+    assert len(dry["students.name"]) == 1 and len(dry["transactions.student_name"]) == 1
+    assert sqlite3.connect(db).execute("SELECT name FROM students").fetchall()[0][0] == "D&#x27;Angelo"
+    unescape_db(db, apply=True)
+    rows = sqlite3.connect(db).execute("SELECT name FROM students").fetchall()
+    assert rows == [("D'Angelo",), ("Plain",)]
+
+
+def test_login_limit_is_per_cloudflare_client(limited_client):
+    def post(ip):
+        return limited_client.post(
+            "/api/admin/login", json={"pin": "000000"}, headers={"CF-Connecting-IP": ip}
+        ).status_code
+
+    assert [post("203.0.113.1") for _ in range(6)][5] == 429
+    assert post("203.0.113.2") == 401  # another remote client is not locked out
+
+
+def test_unknown_url_404(client):
+    res = client.get("/api/nope", headers={"Accept": "application/json"})
+    assert res.status_code == 404 and res.get_json()["error"] == "Tidak ditemukan"
+    assert client.get("/static/nope.js").status_code == 404
+    res = client.get("/halaman-nope", headers={"Accept": "text/html"})
+    assert res.status_code == 302

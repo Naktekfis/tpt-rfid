@@ -3,8 +3,9 @@ Helper utility functions for the RFID Workshop Tool Monitoring System
 """
 
 import uuid
-import html
 from datetime import datetime, timezone, timedelta
+from flask import request as flask_request
+from flask_limiter.util import get_remote_address
 from werkzeug.utils import secure_filename
 
 LOCAL_ADDRS = ("127.0.0.1", "::1")
@@ -186,23 +187,14 @@ def validate_record_id(record_id):
 
 
 def sanitize_input(text):
-    """
-    Sanitize user input to prevent XSS attacks.
-    Uses Python's built-in html.escape() which handles &, <, >, ", and '.
-
-    Args:
-        text (str): Input text to sanitize
-
-    Returns:
-        str: Sanitized text
-    """
+    """Trim and drop control characters. No HTML escaping: output is escaped where it is rendered."""
     if not text:
         return ""
+    return "".join(c for c in text if c.isprintable() or c in "\t").strip()
 
-    # Strip whitespace
-    text = text.strip()
 
-    # Escape all HTML-significant characters: & < > " '
-    text = html.escape(text, quote=True)
-
-    return text
+def client_ip() -> str:
+    # CF-Connecting-IP is trusted only from cloudflared on this host; a LAN client could forge it.
+    if flask_request.remote_addr in LOCAL_ADDRS:
+        return flask_request.headers.get("CF-Connecting-IP") or get_remote_address()
+    return get_remote_address()

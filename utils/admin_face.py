@@ -39,6 +39,7 @@ import logging
 import threading
 import time
 import uuid
+from datetime import datetime, timedelta
 from array import array
 from collections import deque
 from dataclasses import dataclass, field
@@ -97,6 +98,10 @@ class FaceSettings:
     remote_min_light: float = 70.0
     remote_max_backlight: float = 1.9
 
+CONSUME_WINDOW = 15.0  # seconds a passed login can still become a session
+PHOTO_DAYS = 30  # login-event photos older than this are dropped
+PHOTO_KEEP = 500  # and only this many of the newest photos are kept
+
 
 @dataclass
 class Attempt:
@@ -108,6 +113,7 @@ class Attempt:
     reason: Optional[str] = None
     hint: Optional[str] = None
     consumed: bool = False  # login passed and turned into a session
+    finished: float = 0.0  # clock time the attempt ended
     frames: List[Tuple[Any, bool]] = field(default_factory=list)  # (embedding, live)
     scores: Dict[str, List[float]] = field(default_factory=dict)  # per liveness model
     last_face_at: Optional[float] = None
@@ -193,6 +199,9 @@ class FaceAuth:
         self._running: Optional[Attempt] = None
         self._failures: deque = deque()
         self._locked_until = 0.0
+        # A remote client must not be able to keep the station locked.
+        self._remote_failures: deque = deque()
+        self._remote_locked_until = 0.0
 
     @property
     def available(self) -> bool:
@@ -203,9 +212,10 @@ class FaceAuth:
         t = self.settings.match_threshold
         return t if t is not None else self.engine.threshold
 
-    def locked_for(self) -> float:
-        """Seconds face login stays locked (0 = open)."""
-        return max(0.0, self._locked_until - self._clock())
+    def locked_for(self, remote: bool = False) -> float:
+        """Seconds face login stays locked (0 = open), separately for remote."""
+        until = self._remote_locked_until if remote else self._locked_until
+        return max(0.0, until - self._clock())
 
     # ---------- Attempts ----------
 
@@ -214,7 +224,7 @@ class FaceAuth:
     ) -> Attempt:
         if not self.available:
             raise FaceUnavailable(self.unavailable)
-        if mode == LOGIN and self.locked_for() > 0:
+        if mode == LOGIN and self.locked_for(remote) > 0:
             raise FaceLocked()
         now = self._clock()
         s = self.settings
@@ -261,6 +271,8 @@ class FaceAuth:
         with self._lock:
             a = self._attempts.get(attempt_id or "")
             if a is None or a.mode != LOGIN or a.state != "passed" or a.consumed:
+                return None
+            if self._clock() - a.finished > CONSUME_WINDOW:
                 return None
             a.consumed = True
             return a.name
@@ -461,6 +473,7 @@ class FaceAuth:
         with self._lock:
             if attempt.state != "running":
                 return
+            attempt.finished = self._clock()
             if ok:
                 attempt.state = "passed"
                 if self._running is attempt:
@@ -487,7 +500,7 @@ class FaceAuth:
                 and not ok
                 and reason != "cancelled"
             ):
-                self._note_failure()
+                self._note_failure(attempt.remote)
         with self.app.app_context():
             if store:
                 engine = self.engine.name
@@ -504,17 +517,40 @@ class FaceAuth:
                     photo=attempt.photo,
                 )
             )
+            db.session.flush()
+            # Keep the audit rows, drop old photos (privacy, disk).
+            cutoff = datetime.utcnow() - timedelta(days=PHOTO_DAYS)
+            keep = (
+                db.session.query(AdminLoginEvent.id)
+                .filter(AdminLoginEvent.photo.isnot(None))
+                .order_by(AdminLoginEvent.id.desc())
+                .offset(PHOTO_KEEP)
+                .limit(1)
+                .scalar()
+            )
+            old = AdminLoginEvent.photo.isnot(None) & (AdminLoginEvent.at < cutoff)
+            if keep is not None:
+                old = old | (
+                    AdminLoginEvent.photo.isnot(None) & (AdminLoginEvent.id <= keep)
+                )
+            AdminLoginEvent.query.filter(old).update(
+                {"photo": None}, synchronize_session=False
+            )
             db.session.commit()
 
-    def _note_failure(self) -> None:
+    def _note_failure(self, remote: bool = False) -> None:
         s = self.settings
         now = self._clock()
-        self._failures.append(now)
-        while self._failures and now - self._failures[0] > s.lockout_window:
-            self._failures.popleft()
-        if len(self._failures) >= s.lockout_failures:
-            self._locked_until = now + s.lockout_seconds
-            self._failures.clear()
+        failures = self._remote_failures if remote else self._failures
+        failures.append(now)
+        while failures and now - failures[0] > s.lockout_window:
+            failures.popleft()
+        if len(failures) >= s.lockout_failures:
+            if remote:
+                self._remote_locked_until = now + s.lockout_seconds
+            else:
+                self._locked_until = now + s.lockout_seconds
+            failures.clear()
             logger.warning(
                 "Face login locked for %.0f s after repeated failures",
                 s.lockout_seconds,

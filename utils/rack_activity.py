@@ -32,6 +32,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
+LOG_MAX_BYTES = 20 * 1024 * 1024  # rack_gate.jsonl rotates to .1 above this
 SAMPLE_HZ = 5
 WINDOW_BEFORE = 5.0  # s before last_seen that belong to the decision
 MIN_COVERAGE = 0.8  # samples present / samples expected in the window
@@ -641,8 +642,14 @@ class RackGate:
         if not self.log_path:
             return
         try:
-            with self._lock, open(self.log_path, "a") as handle:
-                handle.write(json.dumps(line, separators=(",", ":")) + "\n")
+            with self._lock:
+                if (
+                    os.path.exists(self.log_path)
+                    and os.path.getsize(self.log_path) > LOG_MAX_BYTES
+                ):
+                    os.replace(self.log_path, self.log_path + ".1")
+                with open(self.log_path, "a") as handle:
+                    handle.write(json.dumps(line, separators=(",", ":")) + "\n")
         except OSError:
             self._counts["log_failures"] += 1
             logger.exception("Rack gate: cannot write %s", self.log_path)

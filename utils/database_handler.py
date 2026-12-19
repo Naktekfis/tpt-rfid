@@ -271,8 +271,8 @@ class DatabaseHandler:
 
             return None
 
-        except Exception as e:
-            logger.error(f"Error getting student by UID: {str(e)}")
+        except Exception:
+            logger.exception("Error getting student by UID")
             raise
 
     def get_student_by_nim(self, nim: str, include_deleted: bool = False):
@@ -297,8 +297,8 @@ class DatabaseHandler:
 
             return None
 
-        except Exception as e:
-            logger.error(f"Error getting student by NIM: {str(e)}")
+        except Exception:
+            logger.exception("Error getting student by NIM")
             raise
 
     def get_student_by_id(self, student_id: str) -> Optional[Dict]:
@@ -316,8 +316,8 @@ class DatabaseHandler:
             if student and db.session.get(DeletedStudent, student.id) is None:
                 return student.to_dict()
             return None
-        except Exception as e:
-            logger.error(f"Error getting student by ID: {str(e)}")
+        except Exception:
+            logger.exception("Error getting student by ID")
             raise
 
     def update_student_photo(self, student_id: str, photo_data: bytes, mimetype: str):
@@ -338,9 +338,9 @@ class DatabaseHandler:
                 logger.info(f"Updated photo for student {student_id}")
             else:
                 raise ValueError(f"Student {student_id} not found")
-        except Exception as e:
+        except Exception:
             db.session.rollback()
-            logger.error(f"Error updating student photo: {str(e)}")
+            logger.exception("Error updating student photo")
             raise
 
     def get_student_photo(self, student_id: str) -> Optional[tuple]:
@@ -358,8 +358,8 @@ class DatabaseHandler:
             if student and student.photo_data:
                 return (student.photo_data, student.photo_mimetype)
             return None
-        except Exception as e:
-            logger.error(f"Error getting student photo: {str(e)}")
+        except Exception:
+            logger.exception("Error getting student photo")
             raise
 
     # ==================== Face Data ====================
@@ -386,9 +386,9 @@ class DatabaseHandler:
                 )
             db.session.commit()
             return len(vectors)
-        except Exception as e:
+        except Exception:
             db.session.rollback()
-            logger.error(f"Error adding face embeddings: {str(e)}")
+            logger.exception("Error adding face embeddings")
             raise
 
     def get_face_embeddings(self, engine: str) -> List[tuple]:
@@ -408,9 +408,9 @@ class DatabaseHandler:
             db.session.commit()
             logger.info(f"Deleted face data for student {student_id}")
             return True
-        except Exception as e:
+        except Exception:
             db.session.rollback()
-            logger.error(f"Error deleting face data: {str(e)}")
+            logger.exception("Error deleting face data")
             raise
 
     def student_has_face(self, student_id: int) -> bool:
@@ -447,9 +447,9 @@ class DatabaseHandler:
             logger.info(f"Created tool: {tool.name} (UID: {tool.rfid_uid})")
             return result
 
-        except Exception as e:
+        except Exception:
             db.session.rollback()
-            logger.error(f"Error creating tool: {str(e)}")
+            logger.exception("Error creating tool")
             raise
 
     def get_tool_by_uid(self, rfid_uid: str) -> Optional[Dict]:
@@ -472,8 +472,8 @@ class DatabaseHandler:
             logger.warning(f"No tool found with UID: {rfid_uid}")
             return None
 
-        except Exception as e:
-            logger.error(f"Error getting tool by UID: {str(e)}")
+        except Exception:
+            logger.exception("Error getting tool by UID")
             raise
 
     def get_tool_by_name(self, name: str) -> Optional[Dict]:
@@ -495,8 +495,8 @@ class DatabaseHandler:
 
             return None
 
-        except Exception as e:
-            logger.error(f"Error getting tool by name: {str(e)}")
+        except Exception:
+            logger.exception("Error getting tool by name")
             raise
 
     def update_tool_status(self, tool_id: str, status: str):
@@ -516,9 +516,9 @@ class DatabaseHandler:
             else:
                 raise ValueError(f"Tool {tool_id} not found")
 
-        except Exception as e:
+        except Exception:
             db.session.rollback()
-            logger.error(f"Error updating tool status: {str(e)}")
+            logger.exception("Error updating tool status")
             raise
 
     # ==================== Presence / Alarm Operations ====================
@@ -529,9 +529,9 @@ class DatabaseHandler:
             db.session.add(tool_type)
             db.session.commit()
             return tool_type.to_dict()
-        except Exception as e:
+        except Exception:
             db.session.rollback()
-            logger.error(f"Error creating tool type: {str(e)}")
+            logger.exception("Error creating tool type")
             raise
 
     def get_tool_type_photo(self, type_id: int) -> Optional[tuple]:
@@ -933,9 +933,9 @@ class DatabaseHandler:
             )
             return result
 
-        except Exception as e:
+        except Exception:
             db.session.rollback()
-            logger.error(f"Error creating transaction: {str(e)}")
+            logger.exception("Error creating transaction")
             raise
 
     def get_recent_transactions(self, limit: int = 5) -> List[Dict]:
@@ -959,8 +959,8 @@ class DatabaseHandler:
             logger.info(f"Retrieved {len(result)} recent transactions")
             return result
 
-        except Exception as e:
-            logger.error(f"Error getting recent transactions: {str(e)}")
+        except Exception:
+            logger.exception("Error getting recent transactions")
             raise
 
     def get_active_borrow(self, student_id: str, tool_id: str) -> Optional[Dict]:
@@ -984,8 +984,8 @@ class DatabaseHandler:
 
             return None
 
-        except Exception as e:
-            logger.error(f"Error checking active borrow: {str(e)}")
+        except Exception:
+            logger.exception("Error checking active borrow")
             raise
 
     def update_transaction_return(self, transaction_id: str):
@@ -1005,9 +1005,9 @@ class DatabaseHandler:
             else:
                 raise ValueError(f"Transaction {transaction_id} not found")
 
-        except Exception as e:
+        except Exception:
             db.session.rollback()
-            logger.error(f"Error updating transaction return: {str(e)}")
+            logger.exception("Error updating transaction return")
             raise
 
     def get_all_tools(self, limit: Optional[int] = None, offset: int = 0) -> List[Dict]:
@@ -1034,8 +1034,8 @@ class DatabaseHandler:
             logger.info(f"Retrieved {len(result)} tools")
             return result
 
-        except Exception as e:
-            logger.error(f"Error getting all tools: {str(e)}")
+        except Exception:
+            logger.exception("Error getting all tools")
             raise
 
     def get_active_transaction_by_tool(self, tool_id: str) -> Optional[Dict]:
@@ -1058,8 +1058,8 @@ class DatabaseHandler:
 
             return None
 
-        except Exception as e:
-            logger.error(f"Error getting active transaction by tool: {str(e)}")
+        except Exception:
+            logger.exception("Error getting active transaction by tool")
             raise
 
     # ==================== Atomic Borrow/Return Operations ====================
@@ -1135,9 +1135,9 @@ class DatabaseHandler:
         except ValueError:
             db.session.rollback()
             raise
-        except Exception as e:
+        except Exception:
             db.session.rollback()
-            logger.error(f"Error in atomic borrow: {str(e)}")
+            logger.exception("Error in atomic borrow")
             raise
 
     def return_tool_atomic(self, student_id: str, tool_id: str) -> Dict:
@@ -1194,9 +1194,9 @@ class DatabaseHandler:
         except ValueError:
             db.session.rollback()
             raise
-        except Exception as e:
+        except Exception:
             db.session.rollback()
-            logger.error(f"Error in atomic return: {str(e)}")
+            logger.exception("Error in atomic return")
             raise
 
     # ==================== Station session operations ====================
@@ -1422,8 +1422,8 @@ class DatabaseHandler:
             logger.info(f"Retrieved {len(tools)} tools with borrower info")
             return tools
 
-        except Exception as e:
-            logger.error(f"Error getting tools with borrowers: {str(e)}")
+        except Exception:
+            logger.exception("Error getting tools with borrowers")
             raise
 
     def get_transactions_filtered(
@@ -1505,6 +1505,6 @@ class DatabaseHandler:
             )
             return transactions
 
-        except Exception as e:
-            logger.error(f"Error getting filtered transactions: {str(e)}")
+        except Exception:
+            logger.exception("Error getting filtered transactions")
             raise

@@ -22,6 +22,7 @@ import json
 import logging
 import os
 import re
+import shutil
 import subprocess
 import threading
 import time
@@ -42,6 +43,10 @@ TAIL_LINES = 6
 # thread perturbed the round rate being measured. A crash loses <= this much.
 FLUSH_INTERVAL = 0.25
 MAX_TEXT = 200
+# A forgotten recording (~0.8 GB/day) must not fill the SD card.
+MAX_SESSION_BYTES = 200 * 1024 * 1024
+MAX_SESSION_SECONDS = 4 * 3600
+MIN_FREE_BYTES = 1024 ** 3
 SESSION_RE = re.compile(r"^sesi-\d{4}-\d{2}-\d{2}-\d{4}(-\d+)?\.jsonl$")
 
 
@@ -204,6 +209,8 @@ class UHFRecorder:
             if self._file is not None:
                 raise RuntimeError("already recording")
             os.makedirs(self.directory, exist_ok=True)
+            if shutil.disk_usage(self.directory).free < MIN_FREE_BYTES:
+                raise OSError("Ruang disk kurang dari 1 GB, rekaman tidak dimulai")
             started = self._utcnow()
             base = "sesi-" + utc_to_wib(started).strftime("%Y-%m-%d-%H%M")
             name, n = base + ".jsonl", 1
@@ -258,19 +265,22 @@ class UHFRecorder:
 
     def stop(self, reason: str = "stop") -> bool:
         with self._lock:
-            if self._file is None:
-                return False
-            name = self._name
-            self._write(
-                {
-                    "type": "footer",
-                    "utc": _utc(self._utcnow()),
-                    "t": round(self._clock(), 4),
-                    "lines": self._lines + 1,
-                    "reason": reason,
-                }
-            )
-            self._close()
+            return self._stop_locked(reason)
+
+    def _stop_locked(self, reason: str) -> bool:
+        if self._file is None:
+            return False
+        name = self._name
+        self._write(
+            {
+                "type": "footer",
+                "utc": _utc(self._utcnow()),
+                "t": round(self._clock(), 4),
+                "lines": self._lines + 1,
+                "reason": reason,
+            }
+        )
+        self._close()
         logger.info("UHF recording stopped: %s (%s)", name, reason)
         return True
 
@@ -308,6 +318,11 @@ class UHFRecorder:
         self._lines += 1
         self._size += len(line.encode("utf-8")) + 1
         self._tail.append(line)
+        if obj["type"] != "footer" and (
+            self._size > MAX_SESSION_BYTES
+            or now - self._t0 > MAX_SESSION_SECONDS
+        ):
+            self._stop_locked("size")
 
     def _rack(self, tools: List[dict]) -> dict:
         layout = self.layout.snapshot()

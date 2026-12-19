@@ -32,13 +32,23 @@ def _is_local() -> bool:
 
 
 MAX_FRAME_BYTES = 1_000_000  # a 640x480 JPEG is ~50 kB
+MAX_PIXELS_SIDE = 4096
 
 
 def decode_jpeg(data: bytes):
     """BGR frame from JPEG bytes, or None if they are not an image."""
+    import io
+
     import cv2  # optional dependency (requirements-cv.txt), only on the device
     import numpy as np
+    from PIL import Image
 
+    try:  # header only: a small file can declare a huge image (decompression bomb)
+        width, height = Image.open(io.BytesIO(data)).size
+    except Exception:  # PIL raises many types on junk
+        return None
+    if width > MAX_PIXELS_SIDE or height > MAX_PIXELS_SIDE:
+        return None
     return cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
 
 
@@ -52,16 +62,17 @@ def create_admin_face_blueprint(
     bp = Blueprint("admin_face", __name__)
 
     def start(mode, name=None):
+        remote = not _is_local()
         try:
-            attempt = face_auth.start(mode, name, remote=not _is_local())
+            attempt = face_auth.start(mode, name, remote=remote)
         except FaceUnavailable as exc:
             return _error(str(exc), 503)
         except FaceLocked:
             return _error(
                 "Terlalu banyak percobaan gagal. Coba lagi dalam "
-                f"{max(1, int(face_auth.locked_for()))} detik.",
+                f"{max(1, int(face_auth.locked_for(remote)))} detik.",
                 429,
-                locked_seconds=int(face_auth.locked_for()),
+                locked_seconds=int(face_auth.locked_for(remote)),
             )
         session["face_attempt"] = attempt.id
         return jsonify({"success": True, **attempt.to_dict()})
@@ -74,7 +85,7 @@ def create_admin_face_blueprint(
                 "available": face_auth.available,
                 "reason": face_auth.unavailable,
                 "local": _is_local(),
-                "locked_seconds": int(face_auth.locked_for()),
+                "locked_seconds": int(face_auth.locked_for(not _is_local())),
             }
         )
 

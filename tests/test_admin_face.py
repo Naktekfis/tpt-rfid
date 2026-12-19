@@ -77,6 +77,8 @@ def face(app, monkeypatch):
         "_running": None,
         "_failures": deque(),
         "_locked_until": 0.0,
+        "_remote_failures": deque(),
+        "_remote_locked_until": 0.0,
     }.items():
         monkeypatch.setattr(fa, key, value)
     return fa
@@ -452,3 +454,52 @@ def test_login_tolerates_one_unmatched_frame_but_not_another_admin(client, face)
     enrol("Budi", "B")
     _, result = login(client, face, [front()] * 5 + [front("B")])
     assert result["reason"] == "unknown_face"
+
+
+def _jpeg_header(width, height):
+    import struct
+
+    sof = b"\xff\xc0" + struct.pack(">HBHHB", 11, 8, height, width, 1) + b"\x01\x11\x00"
+    return b"\xff\xd8" + sof + b"\xff\xd9"
+
+
+def test_decode_jpeg_rejects_a_huge_declared_size_without_decoding():
+    assert admin_face_routes.decode_jpeg(_jpeg_header(30000, 30000)) is None
+
+
+def test_passed_login_cannot_be_consumed_after_15_seconds(face, monkeypatch):
+    now = [0.0]
+    monkeypatch.setattr(face, "_clock", lambda: now[0])
+    attempt = Attempt(id="x", mode="login", started=0.0, name="Ahmad")
+    face._attempts["x"] = attempt
+    face._finish(attempt, True, None)
+    now[0] = 16.0
+    assert face.consume("x") is None
+    attempt2 = Attempt(id="y", mode="login", started=16.0, name="Ahmad")
+    face._attempts["y"] = attempt2
+    face._finish(attempt2, True, None)
+    now[0] = 20.0
+    assert face.consume("y") == "Ahmad"
+
+
+def test_remote_failures_do_not_lock_the_station(client, face, monkeypatch):
+    for _ in range(face.settings.lockout_failures):
+        face._note_failure(remote=True)
+    assert face.locked_for(remote=True) > 0 and face.locked_for() == 0
+    resp, _ = login(client, face, good())
+    assert resp.status_code == 200
+
+
+def test_old_login_photos_are_dropped_but_rows_stay(face, monkeypatch):
+    from datetime import datetime, timedelta
+
+    old = AdminLoginEvent(
+        method="face", success=False, photo=b"x", at=datetime.utcnow() - timedelta(days=31)
+    )
+    db.session.add(old)
+    db.session.commit()
+    attempt = Attempt(id="z", mode="login", started=0.0)
+    face._attempts["z"] = attempt
+    face._finish(attempt, False, "unknown_face")
+    assert AdminLoginEvent.query.count() == 2
+    assert db.session.get(AdminLoginEvent, old.id).photo is None

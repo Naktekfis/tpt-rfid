@@ -271,7 +271,7 @@
 
     // ---------- Sessions ----------
 
-    const REASONS = { stop: 'Stop', interrupted: 'terhenti (restart)', recording: 'sedang merekam' };
+    const REASONS = { stop: 'Stop', size: 'otomatis (batas ukuran/waktu)', interrupted: 'terhenti (restart)', recording: 'sedang merekam' };
 
     async function loadSessions() {
         const body = $('sessions-body');

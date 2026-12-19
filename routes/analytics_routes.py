@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 from flask import Blueprint, Response, jsonify, render_template, request
 
@@ -23,6 +23,8 @@ def _period():
         return None, None, (jsonify(success=False, error="Tanggal tidak valid"), 400)
     if start and start > end:
         return None, None, (jsonify(success=False, error="Tanggal awal setelah tanggal akhir"), 400)
+    if (start and start < date(2020, 1, 1)) or end > get_wib_time().date() + timedelta(days=366):
+        return None, None, (jsonify(success=False, error="Rentang tanggal di luar batas"), 400)
     return start, end, None
 
 

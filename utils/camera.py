@@ -219,7 +219,11 @@ class OpenCVCamera:
                     logger.exception("Camera size change failed")
                     with self._lock:
                         self._applied_size = self._want_size  # do not retry every frame
-            ok, frame = cap.read()
+            try:
+                ok, frame = cap.read()
+            except Exception:  # thread boundary: a dying driver can raise anything
+                logger.exception("Camera %s read raised", self.index)
+                ok, frame = False, None
             if not ok or frame is None:
                 logger.warning("Camera %s read failed, reconnecting", self.index)
                 cap.release()

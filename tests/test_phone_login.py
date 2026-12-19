@@ -18,6 +18,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 import app as app_module
 import routes.phone_routes as phone_routes
 from tests.conftest import admin_session
+from utils.helpers import client_ip
 from utils.models import PhoneCredential
 from utils.phone_login import PhoneLogin
 
@@ -351,12 +352,12 @@ def test_link_token_expired_and_admin_only(client, phone, clock, student):
 def test_rate_limit_key_prefers_cloudflare_header(app):
     loop = {"REMOTE_ADDR": "127.0.0.1"}
     with app.test_request_context(headers={"CF-Connecting-IP": "203.0.113.9"}, environ_base=loop):
-        assert phone_routes.client_ip() == "203.0.113.9"
+        assert client_ip() == "203.0.113.9"
     lan = {"REMOTE_ADDR": "192.168.1.5"}  # a LAN client cannot forge the header
     with app.test_request_context(headers={"CF-Connecting-IP": "203.0.113.9"}, environ_base=lan):
-        assert phone_routes.client_ip() == "192.168.1.5"
+        assert client_ip() == "192.168.1.5"
     with app.test_request_context(environ_base={"REMOTE_ADDR": "198.51.100.1"}):
-        assert phone_routes.client_ip() == "198.51.100.1"
+        assert client_ip() == "198.51.100.1"
 
 
 def test_verify_while_a_session_runs_is_busy(client, phone, student):

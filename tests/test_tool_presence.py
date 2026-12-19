@@ -1,3 +1,4 @@
+import os
 import pytest
 
 import app as app_module
@@ -429,6 +430,31 @@ def test_learned_gaps_are_saved_and_loaded(app, database, tmp_path):
         profile_path=path,
     )
     assert again.monitor.limit_for("T1") == (4.5, True)
+
+
+def test_unchanged_profiles_are_not_rewritten(app, database, tmp_path, monkeypatch):
+    path = str(tmp_path / "profiles.json")
+    clock = Clock()
+    service = ToolPresenceService(
+        app,
+        database,
+        FakeReader(),
+        PresenceMonitor(1.5, clock=clock, max_missing_after=4.5),
+        clock=clock,
+        profile_path=path,
+    )
+    service.on_round(["T1"])
+    clock.t = 3.0
+    service.on_round(["T1"])  # learns a burst
+    service._next_profile_save = 0.0
+    service._save_profiles(clock.t)
+    writes = []
+    real_replace = os.replace
+    monkeypatch.setattr(os, "replace", lambda a, b: (writes.append(b), real_replace(a, b)))
+    clock.t = 500.0  # the decayed value differs now, the stored one does not
+    service._next_profile_save = 0.0
+    service._save_profiles(clock.t)
+    assert writes == []
 
 
 def test_one_stray_read_after_leaving_does_not_write_present(env, database):

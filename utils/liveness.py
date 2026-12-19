@@ -20,6 +20,7 @@ calibrate the thresholds on site with scripts/face_spoof_bench.py.
 from __future__ import annotations
 
 import os
+import threading
 from typing import Any, Dict, List, Tuple
 
 
@@ -193,9 +194,11 @@ class Liveness:
         self.models: List[Tuple[Any, float]] = [
             (MODELS[name](model_dir), thr) for name, thr in parse_spec(spec)
         ]
+        self._lock = threading.Lock()  # cv2.dnn nets are not thread-safe
 
     def check(self, frame, face) -> Tuple[bool, Dict[str, float]]:
-        scores = {m.name: m.score(frame, face) for m, _ in self.models}
+        with self._lock:
+            scores = {m.name: m.score(frame, face) for m, _ in self.models}
         return all(scores[m.name] >= thr for m, thr in self.models), scores
 
 

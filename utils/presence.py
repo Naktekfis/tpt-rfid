@@ -189,8 +189,11 @@ class PresenceMonitor:
         with self._lock:
             return self._limit(epc), self._unreliable(epc)
 
-    def profiles(self) -> Dict[str, List[float]]:
+    def profiles(self, decay: bool = True) -> Dict[str, List[float]]:
+        """decay=False gives the stored values, stable between rounds."""
         with self._lock:
+            if not decay:
+                return {epc: [round(b, 3)] for epc, (b, _) in self._bursts.items()}
             return {epc: [round(self._burst(epc), 3)] for epc in self._bursts}
 
     def load_profiles(self, data) -> None:

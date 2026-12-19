@@ -142,3 +142,18 @@ def test_pdf_three_pages(app):
     pdf = analytics_pdf.build(data, datetime(2026, 12, 18, 10, 42))
     assert pdf.startswith(b"%PDF") and len(pdf) > 5000
     assert b"/Count 3" in pdf  # the page tree: three pages
+
+
+def test_deleted_unit_loans_not_counted_per_type(app):
+    seed()
+    Tool.query.filter_by(name="Multimeter #2").update({"status": "deleted"})
+    db.session.commit()
+    r = analytics.report(date(2026, 12, 7), date(2026, 12, 13), now=NOW)
+    types = {t["name"]: t for t in r["alat"]["types"]}
+    assert types["Multimeter"]["units"] == 1 and types["Multimeter"]["loans"] == 1
+
+
+def test_api_rejects_absurd_dates(client):
+    admin_session(client)
+    assert client.get("/api/admin/analytics?start=0001-01-01").status_code == 400
+    assert client.get("/api/admin/analytics?end=9999-12-31").status_code == 400

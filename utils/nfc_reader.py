@@ -28,6 +28,7 @@ def normalize_uid(uid) -> str:
 
 
 _CMD_IN_LIST_PASSIVE_TARGET = 0x4A
+MAX_CONSECUTIVE_ERRORS = 25  # poll errors in a row before a reconnect
 # ISO-DEP cards append their ATS (KTM: 13 bytes); the library default of 19
 # bytes truncates that frame and fails its checksum.
 _TARGET_RESPONSE_LENGTH = 48
@@ -148,6 +149,7 @@ class PN532Reader(NFCReaderMock):
         self.poll_timeout = poll_timeout
         self._device_factory = device_factory or self._open_device
         self._connected = False
+        self._errors = 0
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
         self._lifecycle_lock = threading.Lock()
@@ -199,8 +201,13 @@ class PN532Reader(NFCReaderMock):
                 response_length=_TARGET_RESPONSE_LENGTH,
                 timeout=self.poll_timeout,
             )
-        except RuntimeError:  # one corrupt frame; the next poll retries
+        except RuntimeError as error:  # one corrupt frame; the next poll retries
+            self._errors += 1
+            if self._errors >= MAX_CONSECUTIVE_ERRORS:  # hung chip: reconnect
+                self._errors = 0
+                raise OSError("PN532 gives only errors") from error
             return None
+        self._errors = 0
         uid, card = parse_target(response)
         return self.set_present(uid, card)
 

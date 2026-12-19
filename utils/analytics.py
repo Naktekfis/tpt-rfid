@@ -145,8 +145,10 @@ def _tools_tab(loans, cur, prev, s, e, now):
     type_of = {t.id: t.type_id for t in tools}
     units = Counter(t.type_id for t in active)
     by_type = defaultdict(list)
+    active_ids = {t.id for t in active}
     for t in loans:
-        by_type[type_of.get(t.tool_id)].append(t)
+        if t.tool_id in active_ids:  # units counts active ones only
+            by_type[type_of.get(t.tool_id)].append(t)
 
     stop = min(e, now)
     open_total = open_seconds(s, stop)
@@ -302,7 +304,7 @@ def _borrowers_tab(loans, cur, prev, now, s, e):
     late = Counter(t.student_id for t in cur if _late(t, now))
     listed = [sid for sid in count if sid not in deleted]
 
-    active_nims = {students[sid].nim for sid in count if sid in students}
+    active_nims = {students[sid].nim for sid in listed if sid in students}
     by_year = defaultdict(lambda: [0, 0])
     for nim in roster:
         row = by_year[angkatan(nim)]
@@ -314,7 +316,7 @@ def _borrowers_tab(loans, cur, prev, now, s, e):
     )[:3]
     return {
         "kpi": {
-            "active": len(count),
+            "active": len(listed),
             "roster": len(roster),
             "new": len(new),
             "on_time": on_time_pct(cur, now),
