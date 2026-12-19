@@ -717,9 +717,7 @@
             taps.push(now);
             if (taps.length < BOOTH_TAPS) return;
             taps = [];
-            let layout = '';
-            try { layout = localStorage.getItem('photobooth-layout') || ''; } catch (e) { /* private mode */ }
-            window.location.href = '/photobooth' + (layout ? '?layout=' + encodeURIComponent(layout) : '');
+            window.location.href = '/photobooth';   // the layout picker first
         });
     }
 

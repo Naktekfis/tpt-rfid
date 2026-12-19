@@ -61,7 +61,9 @@
     }
 
     async function load() {
-        const res = await UI.fetchJSON('/api/admin/photobooth/layouts');
+        // The station picker (/photobooth) embeds the list; the admin page fetches it.
+        const embedded = document.getElementById('pb-layouts');
+        const res = embedded ? JSON.parse(embedded.textContent) : await UI.fetchJSON('/api/admin/photobooth/layouts');
         if (!res.success) {
             errorBox.textContent = res.error || 'Gagal memuat overlay.';
             errorBox.hidden = false;
@@ -86,7 +88,7 @@
     if (openBtn) {
         openBtn.addEventListener('click', function () {
             const lay = current();
-            if (lay) window.location.href = '/admin/photobooth/booth?layout=' + encodeURIComponent(lay.id);
+            if (lay) window.location.href = (openBtn.dataset.href || '/admin/photobooth/booth') + '?layout=' + encodeURIComponent(lay.id);
         });
     }
 

@@ -10,7 +10,7 @@
     'use strict';
 
     const IDLE_RETURN_MS = 60000;
-    const EXIT_HOLD_MS = 3000;
+    const EXIT_ARM_MS = 3000;   // second tap must come within this
     const root = document.getElementById('booth');
     const layoutId = root.dataset.layout;
     const total = +root.dataset.count;
@@ -217,21 +217,25 @@
         start();
     });
 
-    // ---------- exit: hold 3 s so visitors do not leave by accident ----------
+    // ---------- exit: tap twice (a 3 s hold broke on touch screens) ----------
 
     (function () {
         const btn = $('exit');
-        let timer = null;
-        function cancel() { clearTimeout(timer); btn.classList.remove('is-holding'); }
-        btn.addEventListener('pointerdown', function () {
-            btn.classList.add('is-holding');
-            timer = setTimeout(async function () {
-                if (capture) UI.postJSON('/api/photobooth/cancel/' + encodeURIComponent(capture), {}).catch(function () {});
-                await UI.postJSON('/api/photobooth/exit', {}).catch(function () {});
-                window.location.href = root.dataset.exit || '/admin/photobooth';
-            }, EXIT_HOLD_MS);
+        let armed = null;
+        function disarm() { armed = null; btn.classList.remove('is-armed'); btn.textContent = 'Keluar'; }
+        btn.addEventListener('click', async function () {
+            if (!armed) {
+                btn.classList.add('is-armed');
+                btn.textContent = 'Ketuk lagi untuk keluar';
+                armed = setTimeout(disarm, EXIT_ARM_MS);
+                return;
+            }
+            clearTimeout(armed);
+            btn.disabled = true;
+            if (capture) await UI.postJSON('/api/photobooth/cancel/' + encodeURIComponent(capture), {}).catch(function () {});
+            await UI.postJSON('/api/photobooth/exit', {}).catch(function () {});
+            window.location.href = root.dataset.exit || '/admin/photobooth';
         });
-        ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { btn.addEventListener(ev, cancel); });
     })();
 
     stream.addEventListener('error', function () {

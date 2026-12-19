@@ -96,11 +96,15 @@ def create_photobooth_blueprint(booth, admin_required, limiter, config, qr_png, 
         # No admin login, so only the station's own browser may open it.
         if not is_station_request(request):
             return "Not Found", 404, {"Content-Type": "text/plain; charset=utf-8"}
-        if not booth.available or not booth.layouts:
-            return redirect("/")
         layout_id = request.args.get("layout", "")
-        if layout_id not in booth.layouts:
-            layout_id = _layouts()[0]["id"]
+        if layout_id not in booth.layouts or not booth.available:
+            # the picker first; it opens /photobooth?layout=<id>
+            return render_template(
+                "photobooth_pick.html",
+                available=booth.available,
+                reason=booth.unavailable,
+                pick={"success": True, "available": booth.available, "layouts": _layouts()},
+            )
         session[BOOTH_KEY] = time.time() + pass_seconds
         return render_template(
             "photobooth_booth.html",

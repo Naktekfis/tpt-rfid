@@ -517,8 +517,11 @@ def test_station_quick_entry_only_from_the_station(client, booth):
     body = page.get_data(as_text=True)
     assert 'data-layout="orbit-teal_3-photos_band-top"' in body and 'data-exit="/"' in body
     assert client.get("/api/photobooth/slots/orbit-teal_3-photos_band-top").status_code == 200
-    # unknown or missing layout falls back to the first one
-    assert client.get("/photobooth?layout=../x").status_code == 200
+    # no or unknown layout: the picker, with the layouts embedded and opening /photobooth
+    for url in ("/photobooth", "/photobooth?layout=../x"):
+        pick = client.get(url).get_data(as_text=True)
+        assert 'id="pb-layouts"' in pick and 'data-href="/photobooth"' in pick
+        assert "orbit-teal_2-photos_band-top" in pick and 'id="booth"' not in pick
     # a remote client (proxied) gets nothing and no booth pass
     remote = app_module.app.test_client()
     assert remote.get("/photobooth", headers={"X-Forwarded-For": "1.2.3.4"}).status_code == 404

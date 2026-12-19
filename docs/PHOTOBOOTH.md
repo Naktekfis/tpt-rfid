@@ -12,8 +12,8 @@ Menu: **Lainnya ▸ Photobooth** (`/admin/photobooth`).
 4. Setelah N foto, server menyusun **strip 1080×1920** (JPEG) dan menyimpan **foto polos** tiap shot.
 5. Layar menampilkan hasil dan **QR** ke `https://foto.labfabrikasi-itb.my.id/pb/<token>`. Ada tombol **Ulangi** (hapus hasil, foto lagi) dan **Selesai**. Layar kembali ke awal setelah 60 detik tanpa aktivitas.
 6. **HP pengunjung** membuka `/pb/<token>`: strip dengan tombol **Unduh foto**, plus bagian **Foto polos** berisi setiap shot dengan tombol unduhnya masing-masing.
-   **Akses cepat dari station** (tanpa login admin): ketuk tab "Pembaca kartu" di kanan tengah layar idle 5× dalam 2,5 detik. Station membuka `/photobooth` dengan layout terakhir yang dipilih admin (`localStorage`), atau layout pertama. Route ini hanya untuk browser station sendiri (`is_station_request`); dari jaringan lain 404. Tombol Keluar di mode ini kembali ke `/`.
-7. **Keluar dari mode booth**: tahan tombol **Keluar** (pojok kanan atas) selama 3 detik.
+   **Akses cepat dari station** (tanpa login admin): ketuk tab "Pembaca kartu" di kanan tengah layar idle 5× dalam 2,5 detik. Station membuka `/photobooth`: halaman pilih tata letak (form yang sama dengan halaman admin, pilihan terakhir diingat), lalu **Mulai mode photobooth** membuka booth di `/photobooth?layout=<id>`. Route ini hanya untuk browser station sendiri (`is_station_request`); dari jaringan lain 404. Tombol Keluar di mode ini kembali ke `/`.
+7. **Keluar dari mode booth**: ketuk tombol **Keluar** (pojok kanan atas), lalu ketuk lagi dalam 3 detik ("Ketuk lagi untuk keluar"). Tahan 3 detik dulu dipakai, tapi di layar sentuh tekan lama dibatalkan browser.
 
 ## Berkas
 

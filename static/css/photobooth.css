@@ -6,6 +6,7 @@
 .pb-setup__form fieldset { border: 0; padding: 0; margin: 0; }
 .pb-setup__preview { margin: 0; text-align: center; }
 .pb-setup__preview img { display: block; width: 270px; height: 480px; object-fit: contain; background: var(--c-fill); border: 1px solid var(--c-hairline); }
+.pb-pick { max-width: 1100px; margin: 0 auto; padding: 24px; }
 .pb-open { justify-self: start; min-height: 56px; padding-inline: 32px; }
 @media (max-width: 720px) {
   .pb-setup { grid-template-columns: 1fr; }
@@ -44,10 +45,8 @@
 .booth__dots li.is-now { background: var(--c-on-dark); }
 .booth__dots li.is-done { background: var(--c-accent); }
 
-.booth__exit { position: absolute; top: 0; right: 0; overflow: hidden; padding: 8px 16px; border: 1px solid var(--c-on-dark-line); border-radius: 999px; background: transparent; color: var(--c-on-dark-subtle); font: inherit; font-size: 14px; cursor: pointer; }
-.booth__exit span { position: relative; }
-.booth__exit .booth__exit-fill { position: absolute; inset: 0; background: var(--c-danger); transform: scaleX(0); transform-origin: left; }
-.booth__exit.is-holding .booth__exit-fill { transform: scaleX(1); transition: transform 3s linear; }
+.booth__exit { position: absolute; top: 0; right: 0; z-index: 2; min-height: 48px; padding: 8px 20px; border: 1px solid var(--c-on-dark-line); border-radius: 999px; background: transparent; color: var(--c-on-dark-subtle); font: inherit; font-size: 16px; cursor: pointer; touch-action: manipulation; }
+.booth__exit.is-armed { background: var(--c-danger); border-color: var(--c-danger); color: #fff; font-weight: 600; }
 
 @media (orientation: portrait) {
   .booth { flex-direction: column; gap: 16px; }
