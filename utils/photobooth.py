@@ -1,10 +1,11 @@
 """
 Photobooth for visitors (Lainnya ▸ Photobooth): the admin opens booth mode on
-the station screen, a visitor presses "Mulai foto", the station camera takes
-N shots after a 3-2-1 countdown each, and the shots are composed into a
-1080×1920 strip under one of the PNG overlays in static/photobooth/overlays.
-The strip is kept on disk under an unguessable token; the visitor scans a QR
-to /pb/<token> and downloads it. No name, email or other personal data.
+the station screen; for each of N shots the visitor presses the button, a
+3-2-1 countdown runs and the station camera takes the shot. The shots are
+composed into a 1080×1920 strip under one of the PNG overlays in
+static/photobooth/overlays and also kept plain (no overlay). The set is kept
+on disk under an unguessable token; the visitor scans a QR to /pb/<token>
+and downloads the strip and the plain shots. No name, email or other personal data.
 
 Overlay file names carry the layout: <theme>_<n>-photos_band-<band>.png. The
 photo slots are the fully transparent rectangles of the overlay, found from
@@ -161,12 +162,26 @@ def compose(frames: List[Any], overlay_rgba, boxes: List[Box], mirror: bool = Tr
     return buf.tobytes()
 
 
+def plain_jpeg(frame, mirror: bool = True, quality: int = 92) -> bytes:
+    """One shot as taken, without the overlay (whole camera frame, mirrored
+    like the preview and the strip)."""
+    import cv2
+
+    if mirror:
+        frame = cv2.flip(frame, 1)
+    ok, buf = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), quality])
+    if not ok:
+        raise RuntimeError("JPEG encode failed")
+    return buf.tobytes()
+
+
 # ---------- Storage ----------
 
 
 class PhotoboothStore:
-    """Finished strips as <dir>/<token>.jpg, kept ttl_days; the oldest go first
-    when the folder passes max_bytes."""
+    """One set per token: the strip <token>.jpg and the plain shots
+    <token>.1.jpg … <token>.N.jpg (tokens never hold a dot). A set is kept
+    ttl_days; the oldest sets go first when the folder passes max_bytes."""
 
     def __init__(self, directory: str, ttl_days: float = 7.0, max_bytes: int = 1024**3, clock: Callable[[], float] = time.time):
         self.directory = directory
@@ -175,48 +190,61 @@ class PhotoboothStore:
         self._clock = clock
         self._lock = threading.Lock()
 
-    def _path(self, token: str) -> Optional[str]:
-        if not TOKEN_RE.match(token or ""):
+    def _path(self, token: str, index: int = 0) -> Optional[str]:
+        if not TOKEN_RE.match(token or "") or not 0 <= index <= 99:
             return None
-        return os.path.join(self.directory, token + ".jpg")
+        name = token + (".{}".format(index) if index else "") + ".jpg"
+        return os.path.join(self.directory, name)
 
-    def save(self, jpeg: bytes) -> str:
-        token = secrets.token_urlsafe(16)
-        os.makedirs(self.directory, exist_ok=True)
-        path = self._path(token)
+    @staticmethod
+    def _write(path: str, data: bytes) -> None:
         tmp = path + ".tmp"
         with open(tmp, "wb") as f:
-            f.write(jpeg)
+            f.write(data)
         os.replace(tmp, path)
+
+    def save(self, strip: bytes, plains: Optional[List[bytes]] = None) -> str:
+        token = secrets.token_urlsafe(16)
+        os.makedirs(self.directory, exist_ok=True)
+        for i, data in enumerate(plains or [], start=1):  # the strip last: it marks the set complete
+            self._write(self._path(token, i), data)
+        self._write(self._path(token), strip)
         self.purge()
         return token
 
-    def get(self, token: str) -> Optional[str]:
-        """Path of a strip that exists and has not expired, else None."""
-        path = self._path(token)
-        if path is None:
+    def get(self, token: str, index: int = 0) -> Optional[str]:
+        """Path of the strip (index 0) or plain shot `index` of a set that
+        exists and has not expired, else None."""
+        strip = self._path(token)
+        path = self._path(token, index)
+        if strip is None or path is None:
             return None
         try:
-            mtime = os.path.getmtime(path)
+            mtime = os.path.getmtime(strip)
         except OSError:
             return None
-        if self._clock() - mtime > self.ttl:
+        if self._clock() - mtime > self.ttl or not os.path.isfile(path):
             return None
         return path
 
-    def expires_at(self, token: str) -> Optional[float]:
-        path = self.get(token)
-        return os.path.getmtime(path) + self.ttl if path else None
+    def plain_count(self, token: str) -> int:
+        n = 0
+        while self.get(token, n + 1):
+            n += 1
+        return n
 
     def delete(self, token: str) -> bool:
-        path = self._path(token)
-        if path is None:
+        if self._path(token) is None:
             return False
-        try:
-            os.remove(path)
-            return True
-        except FileNotFoundError:
-            return False
+        removed = False
+        for index in range(0, 100):
+            try:
+                os.remove(self._path(token, index))
+                removed = True
+            except FileNotFoundError:
+                if index > 0:
+                    break
+        return removed
 
     def purge(self) -> None:
         with self._lock:
@@ -224,23 +252,29 @@ class PhotoboothStore:
                 names = [n for n in os.listdir(self.directory) if n.endswith(".jpg")]
             except FileNotFoundError:
                 return
-            now = self._clock()
-            files = []
+            sets: Dict[str, List[Tuple[float, int, str]]] = {}
             for name in names:
                 path = os.path.join(self.directory, name)
                 try:
                     st = os.stat(path)
                 except OSError:
                     continue
-                if now - st.st_mtime > self.ttl:
-                    self._remove(path)
+                sets.setdefault(name.split(".", 1)[0], []).append((st.st_mtime, st.st_size, path))
+            now = self._clock()
+            alive = []
+            for files in sets.values():
+                newest = max(m for m, _, _ in files)
+                if now - newest > self.ttl:
+                    for _, _, path in files:
+                        self._remove(path)
                 else:
-                    files.append((st.st_mtime, st.st_size, path))
-            total = sum(size for _, size, _ in files)
-            for _, size, path in sorted(files):
+                    alive.append((newest, sum(s for _, s, _ in files), files))
+            total = sum(size for _, size, _ in alive)
+            for _, size, files in sorted(alive, key=lambda a: a[0]):
                 if total <= self.max_bytes:
                     break
-                self._remove(path)
+                for _, _, path in files:
+                    self._remove(path)
                 total -= size
 
     @staticmethod
@@ -256,9 +290,8 @@ class PhotoboothStore:
 
 @dataclass
 class BoothSettings:
-    prepare: float = 1.0  # "Siap-siap" before the first countdown
-    countdown: int = 3  # 3-2-1 per shot, one second each
-    between: float = 1.5  # look at the shot just taken before the next count
+    countdown: int = 3  # 3-2-1 after each press, one second each
+    shot_timeout: float = 120.0  # no press for the next shot this long: give up
     frame_wait: float = 3.0  # give up when the camera sends nothing this long
     expires: float = 600.0  # a finished capture is forgotten after this
 
@@ -269,7 +302,7 @@ class BoothCapture:
     layout: Layout
     started: float
     state: str = "running"  # running | ready | failed
-    phase: str = "prepare"  # prepare | countdown | flash | between | composing
+    phase: str = "waiting"  # waiting (for the press) | countdown | composing
     shot: int = 0  # shots taken so far
     countdown: Optional[int] = None
     error: Optional[str] = None
@@ -277,6 +310,7 @@ class BoothCapture:
     finished_at: float = 0.0
     flash_seq: int = 0  # bumps on every shot, the page flashes on change
     frames: List[Any] = field(default_factory=list, repr=False)
+    trigger: threading.Event = field(default_factory=threading.Event, repr=False)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -297,7 +331,8 @@ class PhotoboothError(RuntimeError):
 
 
 class Photobooth:
-    """One capture at a time on the station camera; the newest start wins."""
+    """One capture at a time on the station camera; the newest start wins.
+    Each shot waits for a press (shoot()), then counts down and grabs a frame."""
 
     def __init__(
         self,
@@ -306,6 +341,7 @@ class Photobooth:
         layouts: Dict[str, Layout],
         overlays: Optional[OverlayCache] = None,
         compose_fn: Callable[..., bytes] = compose,
+        plain_fn: Callable[[Any], bytes] = plain_jpeg,
         beep: Optional[Callable[..., None]] = None,
         settings: Optional[BoothSettings] = None,
         unavailable: Optional[str] = None,
@@ -320,6 +356,7 @@ class Photobooth:
         self.settings = settings or BoothSettings()
         self.unavailable = unavailable
         self._compose = compose_fn
+        self._plain = plain_fn
         self._beep = beep
         self._clock = clock
         self._sleep = sleep
@@ -338,7 +375,8 @@ class Photobooth:
             return None
         return self.overlays.get(layout.path)[1]
 
-    def start(self, layout_id: str) -> BoothCapture:
+    def start(self, layout_id: str, shoot: bool = False) -> BoothCapture:
+        """A new capture waiting for its first press; shoot=True presses at once."""
         if not self.available:
             raise PhotoboothError(self.unavailable)
         layout = self.layouts.get(layout_id)
@@ -346,6 +384,8 @@ class Photobooth:
             raise PhotoboothError("Layout tidak dikenal.")
         now = self._clock()
         capture = BoothCapture(token=secrets.token_urlsafe(16), layout=layout, started=now)
+        if shoot:
+            capture.trigger.set()
         with self._lock:
             if self._running is not None:
                 self._finish(self._running, "failed", "Dibatalkan.")
@@ -358,6 +398,16 @@ class Photobooth:
             self._run(capture)
         return capture
 
+    def shoot(self, token: str) -> BoothCapture:
+        """The press for the next shot: its countdown starts now."""
+        c = self.get(token)
+        if c is None or c.state != "running":
+            raise PhotoboothError("Sesi foto tidak aktif.")
+        if c.phase != "waiting":
+            raise PhotoboothError("Tunggu hitungan selesai.")
+        c.trigger.set()
+        return c
+
     def get(self, token: str) -> Optional[BoothCapture]:
         with self._lock:
             return self._captures.get(token)
@@ -367,15 +417,16 @@ class Photobooth:
             c = self._captures.pop(token, None)
             if c is not None:
                 self._finish(c, "failed", "Dibatalkan.")
+                c.trigger.set()  # wake the loop so it ends
 
     # ---------- Capture loop ----------
 
     def _run(self, c: BoothCapture) -> None:
         s = self.settings
         try:
-            self._wait(c, s.prepare)
             for i in range(c.layout.count):
-                if c.state != "running":
+                c.phase = "waiting"
+                if not self._wait_press(c):
                     return
                 c.phase = "countdown"
                 for n in range(s.countdown, 0, -1):
@@ -391,22 +442,36 @@ class Photobooth:
                 c.frames.append(frame)
                 c.shot = i + 1
                 c.flash_seq += 1
-                c.phase = "flash"
                 self._buzz(active=6, silent=1, times=1)
-                if i + 1 < c.layout.count and not self._wait(c, s.between):
-                    return
             c.phase = "composing"
             rgba, boxes = self.overlays.get(c.layout.path)
-            jpeg = self._compose(c.frames, rgba, boxes)
+            strip = self._compose(c.frames, rgba, boxes)
+            plains = [self._plain(f) for f in c.frames]
             if c.state != "running":
                 return
-            c.photo_token = self.store.save(jpeg)
+            c.photo_token = self.store.save(strip, plains)
             c.frames = []
             self._finish(c, "ready", None)
             logger.info("Photobooth strip ready (%s)", c.layout.id)
         except Exception:  # thread boundary: OpenCV and disk can raise anything
             logger.exception("Photobooth capture failed")
             self._finish(c, "failed", "Terjadi kesalahan. Ulangi.")
+
+    def _wait_press(self, c: BoothCapture) -> bool:
+        """Wait for shoot(); False when cancelled or nobody pressed in time."""
+        end = self._clock() + self.settings.shot_timeout
+        while c.state == "running":
+            if c.trigger.is_set():
+                c.trigger.clear()
+                return c.state == "running"
+            if self._clock() >= end:
+                self._finish(c, "failed", "Waktu habis. Mulai lagi.")
+                return False
+            if self._threaded:
+                c.trigger.wait(min(0.2, max(0.0, end - self._clock())))
+            else:
+                self._sleep(0.2)
+        return False
 
     def _grab(self):
         deadline = self._clock() + self.settings.frame_wait
@@ -477,4 +542,3 @@ def build_photobooth(app, camera, beep=None) -> Photobooth:
         settings=BoothSettings(countdown=max(1, int(cfg.get("PHOTOBOOTH_COUNTDOWN", 3)))),
         unavailable=unavailable,
     )
-

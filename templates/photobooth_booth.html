@@ -18,7 +18,7 @@
 
         <section class="booth__view" id="view-idle">
             <h1>Photobooth</h1>
-            <p class="booth__lead">Ambil {{ layout.count }} foto berturut-turut. Setiap foto diawali hitungan mundur 3 detik.</p>
+            <p class="booth__lead">Ada {{ layout.count }} foto. Tekan tombol untuk setiap foto, lalu kamera menghitung mundur 3 detik.</p>
             <button type="button" class="btn btn--primary booth__go" id="go">Mulai foto</button>
             <p class="booth__note" id="idle-note"></p>
         </section>
@@ -27,6 +27,7 @@
             <h1 id="shoot-title">Siap-siap…</h1>
             <p class="booth__lead" id="shoot-lead">Lihat ke kamera dan tersenyumlah.</p>
             <ol class="booth__dots" id="dots" aria-hidden="true"></ol>
+            <button type="button" class="btn btn--primary booth__go" id="shoot" hidden>Ambil foto</button>
         </section>
 
         <section class="booth__view" id="view-done" hidden>

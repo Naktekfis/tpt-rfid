@@ -2,8 +2,9 @@
  * Full-screen photobooth on the station. The live preview is one MJPEG
  * stream (/camera/stream) drawn into a canvas per slot, cropped and mirrored
  * like the final strip; the shots themselves are taken by the server
- * (/api/photobooth/*), the page only polls and shows the countdown, then the
- * finished strip with a QR to /pb/<token>.
+ * (/api/photobooth/*). Each shot starts with a press ("Mulai foto" for the
+ * first, "Ambil foto N" after that), then the server counts down; the page
+ * polls, then shows the finished strip with a QR to /pb/<token>.
  */
 (function () {
     'use strict';
@@ -111,7 +112,7 @@
         $('go').disabled = true;
         $('again').disabled = true;
         try {
-            const res = await UI.postJSON('/api/photobooth/start', { layout: layoutId });
+            const res = await UI.postJSON('/api/photobooth/start', { layout: layoutId, shoot: true });
             if (!res.success) return fail(res.error || 'Tidak bisa memulai.');
             capture = res.token;
             lastFlash = 0;
@@ -154,6 +155,15 @@
         } else {
             countEl.hidden = true;
         }
+        const waiting = res.state === 'running' && res.phase === 'waiting' && res.shot < total;
+        $('shoot').hidden = !waiting;
+        if (waiting) {
+            $('shoot').textContent = 'Ambil foto ' + (res.shot + 1);
+            $('shoot-title').textContent = 'Foto ' + res.shot + ' dari ' + total + ' selesai';
+            $('shoot-lead').textContent = 'Tekan tombol kalau sudah siap untuk foto berikutnya.';
+        } else if (res.countdown) {
+            $('shoot-lead').textContent = 'Lihat ke kamera dan tersenyumlah.';
+        }
         if (res.phase === 'composing') {
             $('shoot-title').textContent = 'Menyusun foto…';
             $('shoot-lead').textContent = 'Sebentar lagi.';
@@ -192,6 +202,12 @@
     }
 
     $('go').addEventListener('click', start);
+    $('shoot').addEventListener('click', async function () {
+        if (!capture) return;
+        $('shoot').hidden = true;
+        const res = await UI.postJSON('/api/photobooth/shoot/' + encodeURIComponent(capture), {});
+        if (!res.success && res.error) $('shoot-lead').textContent = res.error;
+    });
     $('again').addEventListener('click', function () { clearTimeout(idleTimer); start(); });
     $('done').addEventListener('click', toIdle);
     $('retake').addEventListener('click', function () {
