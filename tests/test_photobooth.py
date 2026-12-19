@@ -121,6 +121,21 @@ def test_store_ttl_and_bad_tokens(tmp_path):
     assert not os.listdir(str(tmp_path))
 
 
+def test_store_keeps_a_set_together(tmp_path):
+    now = [time.time()]
+    store = PhotoboothStore(str(tmp_path), ttl_days=1, clock=lambda: now[0])
+    token = store.save(b"strip", [b"one", b"two"])
+    assert store.plain_count(token) == 2
+    assert open(store.get(token, 2), "rb").read() == b"two"
+    assert store.get(token, 100) is None and store.get(token, -1) is None
+    other = store.save(b"strip", [b"one"])
+    assert store.delete(token)
+    assert sorted(os.listdir(str(tmp_path))) == sorted([other + ".jpg", other + ".1.jpg"])
+    now[0] += 2 * 86400
+    store.purge()
+    assert not os.listdir(str(tmp_path))
+
+
 def test_store_drops_oldest_when_full(tmp_path):
     store = PhotoboothStore(str(tmp_path), max_bytes=10)
     first = store.save(b"123456")
@@ -133,9 +148,19 @@ def test_store_drops_oldest_when_full(tmp_path):
 # ---------- capture loop ----------
 
 
-def make_booth(tmp_path, camera, **kw):
+def make_booth(tmp_path, camera, press=True, **kw):
+    """A booth on a fake clock; with press=True a visitor presses the button
+    whenever the capture waits for the next shot."""
     clock = FakeClock()
     beeps = []
+    target = []
+
+    def sleep(s):
+        clock.sleep(s)
+        running = target[0]._running if target else None
+        if press and running is not None and running.phase == "waiting":
+            running.trigger.set()
+
     booth = Photobooth(
         camera,
         PhotoboothStore(str(tmp_path)),
@@ -143,25 +168,51 @@ def make_booth(tmp_path, camera, **kw):
         beep=lambda **p: beeps.append(p),
         settings=BoothSettings(),
         clock=clock,
-        sleep=clock.sleep,
+        sleep=sleep,
         threaded=False,
         **kw,
     )
+    target.append(booth)
+    booth.press_target = target
     return booth, beeps
 
 
 def test_capture_takes_every_shot_and_saves_strip(tmp_path):
     booth, beeps = make_booth(tmp_path, FrameCamera(frame()))
-    c = booth.start("orbit-teal_4-photos_band-middle")
+    c = booth.start("orbit-teal_4-photos_band-middle", shoot=True)
     assert c.state == "ready", c.error
     assert c.shot == 4 and c.flash_seq == 4
     assert booth.store.get(c.photo_token)
     assert len(beeps) == 4 * 3 + 4  # 3-2-1 per shot, plus the shutter
+    # the plain shots are kept too: whole camera frame, no overlay
+    assert booth.store.plain_count(c.photo_token) == 4
+    plain = cv2.imread(booth.store.get(c.photo_token, 1))
+    assert plain.shape == (480, 640, 3)
+    assert booth.store.get(c.photo_token, 5) is None
+
+
+def test_each_shot_waits_for_a_press(tmp_path):
+    booth, beeps = make_booth(tmp_path, FrameCamera(frame()), press=False)
+    c = booth.start("orbit-teal_2-photos_band-top")
+    # nobody pressed: no countdown ran, the capture gave up
+    assert c.state == "failed" and "Waktu habis" in c.error
+    assert c.shot == 0 and beeps == []
+
+
+def test_shoot_only_while_waiting(tmp_path):
+    from utils.photobooth import PhotoboothError
+
+    booth, _ = make_booth(tmp_path, FrameCamera(frame()))
+    with pytest.raises(PhotoboothError):
+        booth.shoot("no-such-token")
+    c = booth.start("orbit-teal_2-photos_band-top", shoot=True)
+    with pytest.raises(PhotoboothError):  # finished
+        booth.shoot(c.token)
 
 
 def test_capture_fails_without_camera_frames(tmp_path):
     booth, _ = make_booth(tmp_path, FrameCamera(None))
-    c = booth.start("orbit-teal_2-photos_band-top")
+    c = booth.start("orbit-teal_2-photos_band-top", shoot=True)
     assert c.state == "failed"
     assert "Kamera" in c.error
 
@@ -189,6 +240,7 @@ def booth(tmp_path, monkeypatch):
     monkeypatch.setattr(app_module.photobooth, "_threaded", False)
     monkeypatch.setattr(app_module.photobooth, "_clock", b._clock)
     monkeypatch.setattr(app_module.photobooth, "_sleep", b._sleep)
+    b.press_target[0] = app_module.photobooth  # the visitor presses on the app's booth
     return app_module.photobooth
 
 
@@ -213,11 +265,14 @@ def test_booth_flow_and_public_download(client, booth):
     slots = client.get("/api/photobooth/slots/orbit-teal_2-photos_band-top").get_json()
     assert len(slots["slots"]) == 2
     assert client.post("/api/photobooth/start", json={"layout": "nope"}).status_code == 400
-    started = client.post("/api/photobooth/start", json={"layout": "orbit-teal_2-photos_band-top"}).get_json()
+    started = client.post(
+        "/api/photobooth/start", json={"layout": "orbit-teal_2-photos_band-top", "shoot": True}
+    ).get_json()
     status = client.get("/api/photobooth/status/" + started["token"]).get_json()
     assert status["state"] == "ready"
     token = status["photo_token"]
     assert status["download_url"].endswith("/pb/" + token)
+    assert client.post("/api/photobooth/shoot/" + started["token"]).status_code == 409
     assert client.get("/api/photobooth/photo/{}/preview".format(token)).status_code == 200
     # admin-only pages stay closed with just the booth pass
     assert client.get("/admin/photobooth").status_code in (302, 401)
@@ -226,9 +281,15 @@ def test_booth_flow_and_public_download(client, booth):
     phone = app_module.app.test_client()
     page = phone.get("/pb/" + token)
     assert page.status_code == 200
-    # Cloudflare Access bypasses only /pb/*: the page may not load anything else.
+    # The foto host serves only /pb/*: the page may not load anything else.
     refs = re.findall(r'(?:src|href)="([^"]+)"', page.get_data(as_text=True))
     assert refs and all(r.startswith("/pb/") or r.startswith("data:") for r in refs), refs
+    # strip plus both plain shots, each downloadable
+    for n in (1, 2):
+        assert "/pb/{}/foto-{}.jpg".format(token, n) in refs
+        plain = phone.get("/pb/{}/foto-{}.jpg?dl=1".format(token, n))
+        assert plain.status_code == 200 and "polos-{}".format(n) in plain.headers["Content-Disposition"]
+    assert phone.get("/pb/{}/foto-3.jpg".format(token)).status_code == 404
     img = phone.get("/pb/{}/foto.jpg?dl=1".format(token))
     assert img.status_code == 200 and img.mimetype == "image/jpeg"
     assert "attachment" in img.headers["Content-Disposition"]
@@ -238,6 +299,7 @@ def test_booth_flow_and_public_download(client, booth):
     # Ulangi deletes the strip; exit drops the pass
     assert client.post("/api/photobooth/photo/{}/delete".format(token)).status_code == 200
     assert phone.get("/pb/" + token).status_code == 404
+    assert phone.get("/pb/{}/foto-1.jpg".format(token)).status_code == 404
     client.post("/api/photobooth/exit")
     assert client.get("/api/photobooth/slots/orbit-teal_2-photos_band-top").status_code == 401
 

@@ -18,7 +18,7 @@ import functools
 import time
 from urllib.parse import urlsplit
 
-from flask import Blueprint, abort, jsonify, redirect, render_template, request, send_file, session, url_for
+from flask import Blueprint, jsonify, redirect, render_template, request, send_file, session, url_for
 
 from utils.photobooth import PhotoboothError
 
@@ -110,9 +110,19 @@ def create_photobooth_blueprint(booth, admin_required, limiter, config, qr_png, 
         if layout_id not in booth.layouts:
             return jsonify(success=False, error="Layout tidak dikenal."), 400
         try:
-            c = booth.start(layout_id)
+            c = booth.start(layout_id, shoot=bool(data.get("shoot")))
         except PhotoboothError as exc:
             return jsonify(success=False, error=str(exc)), 503
+        return jsonify(success=True, **c.to_dict())
+
+    @bp.route("/api/photobooth/shoot/<token>", methods=["POST"])
+    @limiter.limit("60 per minute")
+    @booth_required
+    def shoot(token):
+        try:
+            c = booth.shoot(token)
+        except PhotoboothError as exc:
+            return jsonify(success=False, error=str(exc)), 409
         return jsonify(success=True, **c.to_dict())
 
     @bp.route("/api/photobooth/status/<token>")
@@ -170,20 +180,28 @@ def create_photobooth_blueprint(booth, admin_required, limiter, config, qr_png, 
     def download_page(token):
         if booth.store.get(token) is None:
             return render_template("photobooth_download.html", token=None), 404
-        return render_template("photobooth_download.html", token=token, ttl_days=int(ttl_days))
+        return render_template(
+            "photobooth_download.html",
+            token=token,
+            plains=range(1, booth.store.plain_count(token) + 1),
+            ttl_days=int(ttl_days),
+        )
 
-    @bp.route("/pb/<token>/foto.jpg")
+    @bp.route("/pb/<token>/foto.jpg", defaults={"index": 0})
+    @bp.route("/pb/<token>/foto-<int:index>.jpg")
     @public_limit
-    def download_file(token):
-        path = booth.store.get(token)
-        if path is None:
-            abort(404)
+    def download_file(token, index):
+        # index 0 = the strip with the layout; 1..N = plain shots, no layout
+        path = booth.store.get(token, index) if index >= 0 else None
+        if path is None:  # plain 404: the app's 404 handler would redirect to the station
+            return "Foto tidak ditemukan", 404, {"Content-Type": "text/plain; charset=utf-8"}
         attach = request.args.get("dl") == "1"
+        name = "photobooth-teknik-fisika-itb{}.jpg".format("-polos-{}".format(index) if index else "")
         resp = send_file(
             path,
             mimetype="image/jpeg",
             as_attachment=attach,
-            download_name="photobooth-teknik-fisika-itb.jpg",
+            download_name=name,
             max_age=0,
         )
         resp.headers["Cache-Control"] = "private, max-age=3600"
