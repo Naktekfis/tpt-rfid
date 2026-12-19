@@ -1046,6 +1046,7 @@ def create_rfid_reader(
         raise ValueError("Unknown RFID reader model: {!r}".format(model))
     rmt01_options = kwargs.pop("rmt01", None) or {}
     beeper_port = kwargs.pop("beeper_port", None)
+    vx6336_ports = kwargs.pop("vx6336_ports", None)
     if not enabled:
         return RFIDReaderMock(scan_duration=kwargs.get("scan_duration", 30.0))
     if model == "rmt01":
@@ -1063,6 +1064,16 @@ def create_rfid_reader(
         readers = [
             RMT01Reader(port=p, **options)
             for p in ports or [kwargs.get("port", "/dev/ttyUSB0")]
+        ]
+        # VX6336 readers inventory alongside the RMT01s (no fallback: never grab another bridge).
+        readers += [
+            VX6336Reader(
+                port=p,
+                addr=kwargs.get("addr", 0),
+                port_fallback=False,
+                absent_timeout=kwargs.get("absent_timeout", 2.5),
+            )
+            for p in vx6336_ports or []
         ]
         return MultiReader(readers, primary=primary) if len(readers) > 1 else readers[0]
     if model == "vx6436":
