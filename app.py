@@ -483,6 +483,18 @@ from routes.analytics_routes import create_analytics_blueprint  # noqa: E402
 
 app.register_blueprint(create_analytics_blueprint(admin_required))
 
+from routes.phone_routes import client_ip  # noqa: E402
+from routes.photobooth_routes import create_photobooth_blueprint  # noqa: E402
+from utils.phone_login import qr_png  # noqa: E402
+from utils.photobooth import build_photobooth  # noqa: E402
+
+photobooth = build_photobooth(app, camera, beep=rfid_reader.beep)
+app.register_blueprint(
+    create_photobooth_blueprint(
+        photobooth, admin_required, limiter, app.config, qr_png, ip_key=client_ip
+    )
+)
+
 
 def _serialize_borrow_timestamps(tools_data):
     """Convert datetime timestamps in tool list to JSON-serializable dicts."""
