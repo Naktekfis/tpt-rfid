@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Foto Photobooth · Teknik Fisika ITB</title>
+    {# Self-contained: the public foto host serves /pb/* only, so nothing here may load from /static. #}
+    <link rel="icon" href="data:,">
+    <style>
+        body { margin: 0; background: #08373d; color: #fff; font-family: "Segoe UI", Roboto, Arial, sans-serif; }
+        main { max-width: 480px; margin: 0 auto; padding: 24px 20px 40px; display: flex; flex-direction: column; gap: 16px; text-align: center; }
+        h1 { margin: 8px 0 0; font-size: 24px; }
+        .photo { width: 100%; height: auto; border-radius: 8px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4); }
+        .btn { display: block; padding: 16px; border-radius: 8px; background: #eeb23a; color: #0b2a2e; font-weight: 700; font-size: 18px; text-decoration: none; }
+        .note { margin: 0; color: #f2ead3; font-size: 14px; }
+        h2 { margin: 16px 0 0; font-size: 18px; }
+        .plains { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+        .plain { display: flex; flex-direction: column; gap: 8px; }
+        .plain img { width: 100%; height: auto; border-radius: 6px; }
+        .btn--sm { padding: 10px; font-size: 15px; background: transparent; color: #fff; border: 1px solid #6f9599; }
+        .foot { margin: 16px 0 0; color: #a9bfbf; font-size: 12px; }
+    </style>
+</head>
+<body>
+    <main>
+        {% if token %}
+        <h1>Fotomu dari photobooth</h1>
+        <img class="photo" src="{{ url_for('photobooth.download_file', token=token) }}" alt="Foto photobooth" width="1080" height="1920">
+        <a class="btn" href="{{ url_for('photobooth.download_file', token=token, dl=1) }}" download="photobooth-teknik-fisika-itb.jpg">Unduh foto</a>
+        {% if plains %}
+        <h2>Foto polos (tanpa template)</h2>
+        <div class="plains">
+            {% for i in plains %}
+            <div class="plain">
+                <img src="{{ url_for('photobooth.download_file', token=token, index=i) }}" alt="Foto polos {{ i }}" width="640" height="480" loading="lazy">
+                <a class="btn btn--sm" href="{{ url_for('photobooth.download_file', token=token, index=i, dl=1) }}" download="photobooth-teknik-fisika-itb-polos-{{ i }}.jpg">Unduh foto {{ i }}</a>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        <p class="note">Di iPhone: tekan lama foto, lalu pilih "Simpan ke Foto". Link ini berlaku {{ ttl_days }} hari sejak foto diambil.</p>
+        {% else %}
+        <h1>Foto tidak ditemukan</h1>
+        <p class="note">Link sudah kedaluwarsa atau foto sudah dihapus.</p>
+        {% endif %}
+        <p class="foot">Lab Fabrikasi · Teknik Fisika ITB</p>
+    </main>
+</body>
+</html>
