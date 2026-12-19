@@ -1,0 +1,243 @@
+"""Photobooth: slot detection on the real overlays, strip composition, storage
+TTL, the capture loop with a fake clock, and the routes' access rules."""
+
+from __future__ import annotations
+
+import os
+import time
+
+import pytest
+
+np = pytest.importorskip("numpy")
+cv2 = pytest.importorskip("cv2")
+
+import app as app_module  # noqa: E402
+from tests.conftest import admin_session  # noqa: E402
+from utils.photobooth import (  # noqa: E402
+    BoothSettings,
+    OverlayCache,
+    Photobooth,
+    PhotoboothStore,
+    compose,
+    list_layouts,
+    slot_boxes,
+)
+
+OVERLAYS = os.path.join(os.path.dirname(__file__), "..", "static", "photobooth", "overlays")
+
+
+class FakeClock:
+    def __init__(self):
+        self.t = 0.0
+
+    def __call__(self):
+        return self.t
+
+    def sleep(self, s):
+        self.t += s
+
+
+class FrameCamera:
+    def __init__(self, frame=None):
+        self.frame = frame
+
+    def read(self):
+        return None if self.frame is None else self.frame.copy()
+
+
+def frame(color=(0, 0, 255)):
+    f = np.zeros((480, 640, 3), dtype=np.uint8)
+    f[:] = color
+    return f
+
+
+# ---------- layouts and slots ----------
+
+
+def test_layouts_cover_every_overlay_file():
+    layouts = list_layouts(OVERLAYS)
+    assert len(layouts) == 36
+    lay = layouts["midnight-gold_3-photos_band-bottom"]
+    assert (lay.theme, lay.count, lay.band) == ("midnight-gold", 3, "bottom")
+    assert lay.url == "/static/photobooth/overlays/midnight-gold/midnight-gold_3-photos_band-bottom.png"
+
+
+@pytest.mark.parametrize("layout_id", sorted(list_layouts(OVERLAYS)))
+def test_every_overlay_has_one_slot_per_photo(layout_id):
+    lay = list_layouts(OVERLAYS)[layout_id]
+    rgba, boxes = OverlayCache().get(lay.path)
+    assert rgba.shape == (1920, 1080, 4)
+    assert len(boxes) == lay.count
+    order = [(b[1], b[0]) for b in boxes]
+    assert order == sorted(order)
+    for x, y, w, h in boxes:
+        assert w > 300 and h > 200
+        assert rgba[y + h // 2, x + w // 2, 3] == 0
+
+
+def test_slot_boxes_ignores_thin_bands():
+    alpha = np.full((300, 200), 255, dtype=np.uint8)
+    alpha[10:20, 10:190] = 0  # 10 px: anti-aliasing, not a slot
+    alpha[50:150, 20:180] = 0
+    assert slot_boxes(alpha) == [(20, 50, 160, 100)]
+
+
+# ---------- compose ----------
+
+
+def test_compose_keeps_overlay_and_fills_slots():
+    lay = list_layouts(OVERLAYS)["blueprint_2-photos_band-top"]
+    rgba, boxes = OverlayCache().get(lay.path)
+    jpeg = compose([frame(), frame()], rgba, boxes)
+    out = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
+    assert out.shape == (1920, 1080, 3)
+    x, y, w, h = boxes[0]
+    assert out[y + h // 2, x + w // 2].tolist() == pytest.approx([0, 0, 255], abs=8)
+    opaque = np.argwhere(rgba[:, :, 3] == 255)[0]
+    assert out[opaque[0], opaque[1]].tolist() == pytest.approx(rgba[opaque[0], opaque[1], :3].tolist(), abs=8)
+
+
+def test_compose_rejects_wrong_frame_count():
+    lay = list_layouts(OVERLAYS)["blueprint_3-photos_band-top"]
+    rgba, boxes = OverlayCache().get(lay.path)
+    with pytest.raises(ValueError):
+        compose([frame()], rgba, boxes)
+
+
+# ---------- store ----------
+
+
+def test_store_ttl_and_bad_tokens(tmp_path):
+    now = [time.time()]
+    store = PhotoboothStore(str(tmp_path), ttl_days=1, clock=lambda: now[0])
+    token = store.save(b"jpeg")
+    assert store.get(token)
+    assert store.get("../../etc/passwd") is None
+    assert store.get("short") is None
+    now[0] += 2 * 86400
+    assert store.get(token) is None
+    store.purge()
+    assert not os.listdir(str(tmp_path))
+
+
+def test_store_drops_oldest_when_full(tmp_path):
+    store = PhotoboothStore(str(tmp_path), max_bytes=10)
+    first = store.save(b"123456")
+    os.utime(store.get(first), (1, time.time() - 60))
+    second = store.save(b"123456")
+    assert store.get(first) is None
+    assert store.get(second)
+
+
+# ---------- capture loop ----------
+
+
+def make_booth(tmp_path, camera, **kw):
+    clock = FakeClock()
+    beeps = []
+    booth = Photobooth(
+        camera,
+        PhotoboothStore(str(tmp_path)),
+        list_layouts(OVERLAYS),
+        beep=lambda **p: beeps.append(p),
+        settings=BoothSettings(),
+        clock=clock,
+        sleep=clock.sleep,
+        threaded=False,
+        **kw,
+    )
+    return booth, beeps
+
+
+def test_capture_takes_every_shot_and_saves_strip(tmp_path):
+    booth, beeps = make_booth(tmp_path, FrameCamera(frame()))
+    c = booth.start("orbit-teal_4-photos_band-middle")
+    assert c.state == "ready", c.error
+    assert c.shot == 4 and c.flash_seq == 4
+    assert booth.store.get(c.photo_token)
+    assert len(beeps) == 4 * 3 + 4  # 3-2-1 per shot, plus the shutter
+
+
+def test_capture_fails_without_camera_frames(tmp_path):
+    booth, _ = make_booth(tmp_path, FrameCamera(None))
+    c = booth.start("orbit-teal_2-photos_band-top")
+    assert c.state == "failed"
+    assert "Kamera" in c.error
+
+
+def test_unknown_layout_and_unavailable(tmp_path):
+    from utils.photobooth import PhotoboothError
+
+    booth, _ = make_booth(tmp_path, FrameCamera(frame()))
+    with pytest.raises(PhotoboothError):
+        booth.start("../secret")
+    off, _ = make_booth(tmp_path, FrameCamera(frame()), unavailable="Kamera tidak aktif.")
+    with pytest.raises(PhotoboothError):
+        off.start("orbit-teal_2-photos_band-top")
+
+
+# ---------- routes ----------
+
+
+@pytest.fixture()
+def booth(tmp_path, monkeypatch):
+    b, _ = make_booth(tmp_path, FrameCamera(frame()))
+    monkeypatch.setattr(app_module.photobooth, "store", b.store)
+    monkeypatch.setattr(app_module.photobooth, "camera", b.camera)
+    monkeypatch.setattr(app_module.photobooth, "unavailable", None)
+    monkeypatch.setattr(app_module.photobooth, "_threaded", False)
+    monkeypatch.setattr(app_module.photobooth, "_clock", b._clock)
+    monkeypatch.setattr(app_module.photobooth, "_sleep", b._sleep)
+    return app_module.photobooth
+
+
+def test_admin_pages_need_login(client):
+    assert client.get("/admin/photobooth").status_code in (302, 401)
+    assert client.get("/api/admin/photobooth/layouts").status_code in (302, 401)
+    res = client.post("/api/photobooth/start", json={"layout": "orbit-teal_2-photos_band-top"})
+    assert res.status_code == 401
+
+
+def test_booth_flow_and_public_download(client, booth):
+    admin_session(client)
+    assert client.get("/admin/photobooth").status_code == 200
+    layouts = client.get("/api/admin/photobooth/layouts").get_json()["layouts"]
+    assert len(layouts) == 36
+    page = client.get("/admin/photobooth/booth?layout=orbit-teal_2-photos_band-top")
+    assert page.status_code == 200
+
+    # The booth pass keeps the booth working after the admin session ends.
+    with client.session_transaction() as sess:
+        sess.pop("admin_logged_in")
+    slots = client.get("/api/photobooth/slots/orbit-teal_2-photos_band-top").get_json()
+    assert len(slots["slots"]) == 2
+    assert client.post("/api/photobooth/start", json={"layout": "nope"}).status_code == 400
+    started = client.post("/api/photobooth/start", json={"layout": "orbit-teal_2-photos_band-top"}).get_json()
+    status = client.get("/api/photobooth/status/" + started["token"]).get_json()
+    assert status["state"] == "ready"
+    token = status["photo_token"]
+    assert status["download_url"].endswith("/pb/" + token)
+    assert client.get("/api/photobooth/photo/{}/preview".format(token)).status_code == 200
+    # admin-only pages stay closed with just the booth pass
+    assert client.get("/admin/photobooth").status_code in (302, 401)
+
+    # the visitor's phone: no session at all
+    phone = app_module.app.test_client()
+    assert phone.get("/pb/" + token).status_code == 200
+    img = phone.get("/pb/{}/foto.jpg?dl=1".format(token))
+    assert img.status_code == 200 and img.mimetype == "image/jpeg"
+    assert "attachment" in img.headers["Content-Disposition"]
+    assert phone.get("/pb/AAAAAAAAAAAAAAAAAAAAAA").status_code == 404
+    assert phone.get("/api/photobooth/photo/{}/preview".format(token)).status_code == 401
+
+    # Ulangi deletes the strip; exit drops the pass
+    assert client.post("/api/photobooth/photo/{}/delete".format(token)).status_code == 200
+    assert phone.get("/pb/" + token).status_code == 404
+    client.post("/api/photobooth/exit")
+    assert client.get("/api/photobooth/slots/orbit-teal_2-photos_band-top").status_code == 401
+
+
+def test_booth_page_rejects_unknown_layout(client):
+    admin_session(client)
+    res = client.get("/admin/photobooth/booth?layout=../../x")
+    assert res.status_code == 302

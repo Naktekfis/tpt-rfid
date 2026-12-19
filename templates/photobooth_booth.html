@@ -1,0 +1,52 @@
+{% extends "station_base.html" %}
+{% block title %}Photobooth · Orbit{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/photobooth.css') }}">{% endblock %}
+{% block app_class %} pb-app{% endblock %}
+{% block header %}{% endblock %}
+{% block content %}
+<div class="booth" id="booth" data-layout="{{ layout.id }}" data-count="{{ layout.count }}" data-ttl="{{ ttl_days }}">
+    <div class="booth__stage" id="stage">
+        <div class="booth__slots" id="slots"></div>
+        <img class="booth__overlay" id="overlay" src="{{ layout.url }}" alt="">
+        <img class="booth__result" id="result" alt="Hasil foto" hidden>
+        <div class="booth__count num" id="count" aria-live="assertive" hidden></div>
+        <div class="booth__flash" id="flash"></div>
+    </div>
+
+    <aside class="booth__panel">
+        <button type="button" class="booth__exit" id="exit" aria-label="Keluar dari mode photobooth (tahan 3 detik)"><span class="booth__exit-fill"></span><span>Keluar</span></button>
+
+        <section class="booth__view" id="view-idle">
+            <h1>Photobooth</h1>
+            <p class="booth__lead">Ambil {{ layout.count }} foto berturut-turut. Setiap foto diawali hitungan mundur 3 detik.</p>
+            <button type="button" class="btn btn--primary booth__go" id="go">Mulai foto</button>
+            <p class="booth__note" id="idle-note"></p>
+        </section>
+
+        <section class="booth__view" id="view-shoot" hidden>
+            <h1 id="shoot-title">Siap-siap…</h1>
+            <p class="booth__lead" id="shoot-lead">Lihat ke kamera dan tersenyumlah.</p>
+            <ol class="booth__dots" id="dots" aria-hidden="true"></ol>
+        </section>
+
+        <section class="booth__view" id="view-done" hidden>
+            <h1>Fotomu sudah jadi!</h1>
+            <img class="booth__qr" id="qr" alt="QR untuk mengunduh foto" width="280" height="280">
+            <p class="booth__lead">Pindai QR dengan kamera HP untuk mengunduh foto. Link berlaku {{ ttl_days }} hari.</p>
+            <div class="booth__actions">
+                <button type="button" class="btn btn--secondary" id="retake">Ulangi</button>
+                <button type="button" class="btn btn--primary" id="done">Selesai</button>
+            </div>
+            <p class="booth__note" id="done-note"></p>
+        </section>
+
+        <section class="booth__view" id="view-error" hidden>
+            <h1>Foto gagal</h1>
+            <p class="booth__lead" id="error-text"></p>
+            <button type="button" class="btn btn--primary booth__go" id="again">Coba lagi</button>
+        </section>
+    </aside>
+</div>
+<img class="booth__stream" id="stream" src="/camera/stream" alt="">
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/photobooth_booth.js') }}"></script>{% endblock %}

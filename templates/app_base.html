@@ -28,7 +28,7 @@
 {% set nav_groups = [
     ('Alat', [('Alat di rak', '/admin/monitor'), ('Tambah alat', '/admin/input_tool')]),
     ('Peminjam', [('Peminjam', '/admin/students'), ('Daftar mahasiswa', '/admin/register'), ('Daftar non-mahasiswa', '/admin/register/non')]),
-    ('Lainnya', [('Riwayat', '/admin/history'), ('Analitik', '/admin/analytics'), ('Keamanan', '/admin/security'), ('Perekaman UHF', '/admin/uhf-recording')]),
+    ('Lainnya', [('Riwayat', '/admin/history'), ('Analitik', '/admin/analytics'), ('Keamanan', '/admin/security'), ('Perekaman UHF', '/admin/uhf-recording'), ('Photobooth', '/admin/photobooth')]),
 ] %}
 {# Phone tabs: (label, path, icon, paths that light it up). Lainnya opens a sheet. #}
 {% set phone_tabs = [
@@ -38,7 +38,7 @@
 ] %}
 {% set phone_titles = {'/admin': 'Home', '/admin/monitor': 'Alat', '/admin/students': 'Peminjam',
     '/admin/register': 'Daftar mahasiswa', '/admin/register/non': 'Daftar non-mahasiswa', '/admin/history': 'Riwayat', '/admin/analytics': 'Analitik', '/admin/security': 'Keamanan',
-    '/admin/input_tool': 'Tambah alat', '/admin/uhf-recording': 'Perekaman UHF'} %}
+    '/admin/input_tool': 'Tambah alat', '/admin/uhf-recording': 'Perekaman UHF', '/admin/photobooth': 'Photobooth'} %}
 
 {% from "_brand.html" import orbit, credit %}
 
