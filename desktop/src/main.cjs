@@ -103,6 +103,9 @@ function guardSession(ses) {
 
   ses.on('select-serial-port', async (event, ports, contents, callback) => {
     event.preventDefault();
+    // Built-in ports (ttyS0..31 on Linux) carry no USB id and bury the reader; show USB ports only when any exist.
+    const usb = ports.filter((p) => p.vendorId);
+    if (usb.length) ports = usb;
     const ok = isOurs(contents) && policy.canUse({
       permission: 'serial', origin: new URL(contents.getURL()).origin, isMainFrame: true, pageUrl: contents.getURL(),
     }, cfg);
