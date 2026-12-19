@@ -5,7 +5,8 @@ session, for offline analysis. Pure logging, no classification.
 Lines: one "header" (label, note, rack layout, EPC -> tool for the tools in
 the rack, reader info, app version and RFID_* config), a "round" per reader
 round (also rejected ones), a "reader" when a reader's 0x21 info changes
-(reconnect or resync), "event" for manual markers and layout changes, and a
+(reconnect or resync), "event" for manual markers and layout changes,
+"activity" for the camera rack-gate samples (when the gate runs) and a
 "footer" on stop. A file without footer was interrupted (restart, crash).
 
 Only EPCs of registered (not deleted) tools are written; any other EPC is
@@ -292,7 +293,10 @@ class UHFRecorder:
         try:
             self._file.write(line + "\n")
             now = self._clock()
-            if now - self._flushed_at >= FLUSH_INTERVAL or obj["type"] != "round":
+            if now - self._flushed_at >= FLUSH_INTERVAL or obj["type"] not in (
+                "round",
+                "activity",
+            ):
                 self._file.flush()
                 self._flushed_at = now
         except OSError as exc:
@@ -412,6 +416,12 @@ class UHFRecorder:
                 seen = self._seen.setdefault(epc, [0] * len(self.readers))
                 seen[index] += 1
                 self._last_seen[epc] = t1 or self._clock()
+
+    def on_activity(self, sample: dict) -> None:
+        """RackActivity listener: the camera gate's samples, for replay."""
+        with self._lock:
+            if self._file is not None:
+                self._write({"type": "activity", **sample})
 
     # ---- markers and layout ----
 

@@ -44,6 +44,11 @@ class MockCamera:
             self._i += 1
             return frame.copy()
 
+    def read_stamped(self):
+        """(frame, monotonic stamp) or (None, None); every read is a new frame."""
+        frame = self.read()
+        return (frame, time.monotonic()) if frame is not None else (None, None)
+
     def jpeg(self) -> Optional[bytes]:
         frame = self.read()
         if frame is None:
@@ -92,6 +97,14 @@ class OpenCVCamera:
             if self._frame is None or time.monotonic() - self._frame_time > MAX_FRAME_AGE:
                 return None
             return self._frame.copy()
+
+    def read_stamped(self):
+        """(latest frame copy, its monotonic capture time) or (None, None);
+        callers judge the age themselves."""
+        with self._lock:
+            if self._frame is None:
+                return None, None
+            return self._frame.copy(), self._frame_time
 
     def jpeg(self) -> Optional[bytes]:
         frame = self.read()

@@ -23,6 +23,7 @@ from datetime import datetime
 from typing import Callable, Dict, Iterable, List, Optional, Set
 
 from .presence import READER_STALL_AFTER, PresenceEvent, PresenceMonitor
+from .rack_activity import WINDOW_BEFORE
 from .rfid_diagnostics import LossDiagnostics
 
 logger = logging.getLogger(__name__)
@@ -64,6 +65,7 @@ class ToolPresenceService:
         profile_path: Optional[str] = None,
         shadow=None,
         shadow_acts: bool = False,
+        gate=None,
     ):
         self.app = app
         self.database = database
@@ -94,6 +96,12 @@ class ToolPresenceService:
         self._pending: Dict[str, tuple] = {}
         self._left_at: Dict[str, float] = {}  # epc -> when it last left
         self._pending_return: Dict[str, float] = {}  # epc -> due
+        # Optional RackGate (utils/rack_activity.py): the camera's verdict on
+        # an unborrowed tool's "left". Quiet records wait here (epc -> (event,
+        # record)) for the tool back, activity, or the hold deadline.
+        self.gate = gate
+        self._held: Dict[str, tuple] = {}
+        self._last_read: Dict[str, float] = {}  # epc -> last round with it
         # Rounds of all readers update the monitor and enter the queue under
         # one lock, so the worker sees events in the order they were decided.
         self._ingest_lock = threading.Lock()
@@ -264,7 +272,8 @@ class ToolPresenceService:
             # Wake for the next pending alarm, not only every idle check.
             due = min(
                 [at for at, _ in list(self._pending.values())]
-                + list(self._pending_return.values()),
+                + list(self._pending_return.values())
+                + [r["due"] for _, r in list(self._held.values())],
                 default=None,
             )
             timeout = WORKER_IDLE_CHECK
@@ -295,6 +304,7 @@ class ToolPresenceService:
         if self._experiment_active():
             self._pending.clear()
             self._pending_return.clear()
+            self._drop_holds(now)
             return
         with self.app.app_context():
             if resume:
@@ -313,10 +323,13 @@ class ToolPresenceService:
                 finally:
                     self._diagnostics.record("event_handler", self._clock() - started)
             self._fire_due_alarms(self._clock())
+            self._check_holds(self._clock())
             self._fire_due_returns(self._clock())
             self._check_rf_context()
             self._save_profiles(now)
             if epcs is not None:
+                for epc in epcs:
+                    self._last_read[epc] = now
                 self._last_round_at = now
                 self._touch_last_seen(epcs, now)
                 self._boot_sweep(now, source)
@@ -349,6 +362,7 @@ class ToolPresenceService:
             self._last_write.clear()
         self._pending.clear()
         self._pending_return.clear()
+        self._drop_holds(self._clock())
         self._left_at.clear()
         self._boot_first.clear()
         self._boot_sweep_done = False
@@ -378,6 +392,7 @@ class ToolPresenceService:
             # Its reader stopped while others read on: unknown, no alarm.
             self._pending.pop(epc, None)
             self._pending_return.pop(epc, None)
+            self._drop_holds(now, [epc])
             with self._lock:
                 self._unknown.discard(epc)
                 self._last_write.pop(epc, None)
@@ -389,11 +404,16 @@ class ToolPresenceService:
         if event.kind in ("new", "back"):
             if self._pending.pop(epc, None) is not None:
                 self._diagnostics.increment("alarms_cancelled_total")
+            held = self._held.pop(epc, None)
+            if held is not None:
+                self.gate.finish(held[1], "back", now)
             info = self.database.get_tool_presence_info(epc)
             if info is None:
                 with self._lock:
                     self._unknown.add(epc)
                 return
+            if held is None and event.kind == "back" and self._in_session():
+                self._gate_self_test(epc, now)  # a return in a session: a real hand
             with self._lock:
                 self._unknown.discard(epc)
                 self._known[epc] = info["id"]
@@ -427,13 +447,16 @@ class ToolPresenceService:
         if info is None:
             return
         # Borrowed tools are meant to leave; in a session the station borrows it.
-        alarm = info["status"] == "available" and not self._station_handled(
-            "on_tool_left", info
-        )
+        available = info["status"] == "available"
+        alarm = available and not self._station_handled("on_tool_left", info)
+        if available and not alarm:
+            self._gate_self_test(epc, now)  # a borrow in a session: a real take
         if alarm and self.alarm_confirm_seconds > 0:
             # Stay "present" on the board until the alarm is confirmed, so the
             # tile turns red together with the alarm, not before it.
             self._pending[epc] = (event.at + self.alarm_confirm_seconds, event)
+            return
+        if alarm and self._gate_holds(epc, info, event, now):
             return
         self.database.set_tool_presence(info["id"], "missing")
         if alarm:
@@ -446,13 +469,77 @@ class ToolPresenceService:
             info = self.database.get_tool_presence_info(epc)
             if info is None:
                 continue
-            self.database.set_tool_presence(info["id"], "missing")
             if info["status"] != "available":
+                self.database.set_tool_presence(info["id"], "missing")
                 continue
             # A session may have started while we waited: it borrows the tool.
             if self._station_handled("on_tool_left", info):
+                self.database.set_tool_presence(info["id"], "missing")
                 continue
+            if self._gate_holds(epc, info, event, now):
+                continue
+            self.database.set_tool_presence(info["id"], "missing")
             self._raise_alarm(info, event)
+
+    def _gate_holds(
+        self, epc: str, info: Dict, event: PresenceEvent, now: float
+    ) -> bool:
+        """Ask the camera before an alarm. True: enforce mode saw nobody at
+        the rack, so the alarm waits (tile stays present) in _held."""
+        if self.gate is None or self.gate.mode == "off":
+            return False
+        last_seen = self._last_read.get(epc, event.at)
+        try:
+            verdict, record = self.gate.decide(info["id"], epc, last_seen, now)
+        except Exception:  # the gate must never cost an alarm
+            logger.exception("Rack gate decision failed; alarm goes ahead")
+            return False
+        if verdict != "quiet":
+            return False
+        self._held[epc] = (event, record)
+        return self.gate.enforce
+
+    def _check_holds(self, now: float) -> None:
+        """Resolve held "left"s: activity/unknown or the deadline raise the
+        alarm (enforce), a session borrows the tool; "back" is in _handle."""
+        for epc, (event, record) in list(self._held.items()):
+            verdict = "quiet" if now >= record["due"] else self.gate.check(record, now)
+            if verdict == "quiet" and now < record["due"]:
+                if record["mode"] != "enforce" or not self._in_session():
+                    continue
+            del self._held[epc]
+            if record["mode"] != "enforce":  # shadow: the alarm already went off
+                self.gate.finish(
+                    record, "timeout" if verdict == "quiet" else verdict, now
+                )
+                continue
+            info = self.database.get_tool_presence_info(epc)
+            if info is None:
+                continue
+            self.database.set_tool_presence(info["id"], "missing")
+            if info["status"] != "available":
+                self.gate.finish(record, "not_available", now)
+            elif self._station_handled("on_tool_left", info):
+                self.gate.finish(record, "session_borrow", now)
+            else:
+                self.gate.finish(
+                    record, "timeout" if verdict == "quiet" else verdict, now
+                )
+                self._raise_alarm(info, event)
+
+    def _drop_holds(self, now: float, epcs: Optional[Iterable[str]] = None) -> None:
+        for epc in list(self._held) if epcs is None else epcs:
+            held = self._held.pop(epc, None)
+            if held is not None:
+                self.gate.finish(held[1], "cleared", now)
+
+    def _in_session(self) -> bool:
+        in_session = getattr(self.station, "in_session", None)
+        return bool(in_session and in_session())
+
+    def _gate_self_test(self, epc: str, now: float) -> None:
+        if self.gate is not None and epc in self._last_read:
+            self.gate.self_test(self._last_read[epc] - WINDOW_BEFORE, now)
 
     def _fire_due_returns(self, now: float) -> None:
         for epc in [e for e, at in self._pending_return.items() if now >= at]:
@@ -555,4 +642,6 @@ class ToolPresenceService:
             with self._ingest_lock:  # _compare is written under it
                 compare = dict(self._compare)
             result["shadow"] = {**self.shadow.diagnostics(), **compare}
+        if self.gate is not None and self.gate.mode != "off":
+            result["rack_gate"] = dict(self.gate.diagnostics(), held=len(self._held))
         return result

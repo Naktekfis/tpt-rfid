@@ -96,3 +96,41 @@ def test_replay_runs_the_v2_engine_beside_legacy(tmp_path):
     variants = json.loads(out.read_text())["variants"]
     assert variants["old"]["left_total"] == variants["new"]["left_total"] == 1
     assert variants["new"]["engine"] == "v2"
+
+
+def test_replay_gate_holds_quiet_departures(tmp_path):
+    rec = tmp_path / "sesi.jsonl"
+    rounds = [round_(t / 20, ["T1", "T2"]) for t in range(1, 200)]  # 10 s seen
+    rounds += [round_(10 + t / 20, ["T2"]) for t in range(1, 200)]  # T1 gone
+    rounds += [round_(20 + t / 20, ["T1", "T2"]) for t in range(1, 40)]  # T1 back
+    activity = [
+        {
+            "type": "activity",
+            "t": t / 5,
+            "reach": 0.0,
+            "approach": 0.0,
+            "active": False,
+            "flags": [],
+        }
+        for t in range(0, 110)
+    ]
+    write(
+        rec,
+        [
+            {"type": "header", "recorder_version": 2, "readers": [{}]},
+            *rounds,
+            *activity,
+            {"type": "event", "kind": "marker", "t": 9.0, "text": "angkat"},
+            {"type": "event", "kind": "label", "t": 9.0, "label": "x"},
+        ],
+    )
+    out = tmp_path / "r.json"
+    main([str(rec), "--variant", "new=v2:1.5:4.5", "--gate", "--output", str(out)])
+    report = json.loads(out.read_text())
+    gate = report["variants"]["new"]["gate"]
+    assert gate["left_total"] == 1 and gate["suppressed"] == 1
+    assert gate["suppressed_back"] == 1 and gate["late_alarms"] == 0
+    assert gate["markers"] == [
+        {"t": 9.0, "text": "angkat", "verdict": "quiet", "activity": False}
+    ]
+    assert all(m.get("type") != "activity" for m in report["markers"])

@@ -354,3 +354,14 @@ def test_header_scan_mode_and_accepted_flag_come_from_the_readers(recorder):
     rec.start()
     assert rec._scan_mode() == "mixed"
     rec.stop()
+
+
+def test_recorder_writes_camera_activity_lines(recorder):
+    rec, _, tmp_path = recorder
+    sample = {"t": 1.0, "reach": 0.03, "approach": 0.0, "active": True, "flags": []}
+    rec.on_activity(sample)  # not recording: ignored
+    name = rec.start("gate")
+    rec.on_activity(sample)
+    rec.stop()
+    written = [line for line in lines(tmp_path / name) if line["type"] == "activity"]
+    assert written == [dict(sample, type="activity")]

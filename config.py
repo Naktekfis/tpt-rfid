@@ -134,6 +134,17 @@ class Config:
     )
     CAMERA_OBSTRUCTION_SECONDS = float(os.getenv("CAMERA_OBSTRUCTION_SECONDS", "5"))
     CAMERA_RECOVERY_SECONDS = float(os.getenv("CAMERA_RECOVERY_SECONDS", "3"))
+    # Camera rack-activity gate (utils/rack_activity.py) before a tool alarm:
+    # "off", "shadow" (verdict logged to instance/rack_gate.jsonl, alarm as
+    # before) or "enforce" (no hand at the rack: hold the alarm up to
+    # RACK_GATE_HOLD_SECONDS after the last read, waiting for the tool back).
+    RACK_GATE_MODE = os.getenv("RACK_GATE_MODE", "off").lower()
+    RACK_GATE_HOLD_SECONDS = float(os.getenv("RACK_GATE_HOLD_SECONDS", "60"))
+    RACK_GATE_ZONES = os.getenv("RACK_GATE_ZONES")  # unset: instance/rack_zones.json
+    # Keep a clip of every enforced hold (tuning).
+    RACK_GATE_AUDIT_CLIPS = (
+        os.getenv("RACK_GATE_AUDIT_CLIPS", "false").lower() == "true"
+    )
 
     # Loan period in days (Transaction.due_at = borrow_time + LOAN_DAYS).
     LOAN_DAYS = 1  # user decision 2026-11-29; reminders at H and H+1

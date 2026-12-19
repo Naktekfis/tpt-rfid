@@ -51,6 +51,7 @@ from utils.presence import PresenceMonitor
 from utils.presence_v2 import AdaptivePresence
 from utils.tool_presence import ToolPresenceService
 from utils.experiment_mode import ExperimentMode
+from utils.rack_activity import NullActivity, RackActivity, RackGate
 from utils.security import SecurityService
 from utils.loan_reminders import LoanReminderService, log_email
 from utils import roster
@@ -200,6 +201,27 @@ security_service = SecurityService(
 )
 security_service.experiment = experiment_mode
 presence_service.alarm_observer = security_service.record_tool_alarm
+_gate_mode = app.config.get("RACK_GATE_MODE", "off")
+rack_activity = (
+    RackActivity(
+        camera,
+        app.config.get("RACK_GATE_ZONES")
+        or os.path.join(app.instance_path, "rack_zones.json"),
+        condition=lambda: security_service.condition,
+    )
+    if _gate_mode != "off" and not camera.status().get("mock")
+    else NullActivity()
+)
+security_service.activity = rack_activity
+presence_service.gate = RackGate(
+    rack_activity,
+    _gate_mode,
+    hold_seconds=app.config.get("RACK_GATE_HOLD_SECONDS", 60.0),
+    log_path=os.path.join(app.instance_path, "rack_gate.jsonl"),
+    on_hold=security_service.record_gate_hold
+    if app.config.get("RACK_GATE_AUDIT_CLIPS")
+    else None,
+)
 # `python app.py` with debug runs a reloader parent that only watches files
 # and a child (WERKZEUG_RUN_MAIN) that serves; only the child may own the
 # serial port. gunicorn imports this module as "app" and always starts it.
@@ -301,7 +323,9 @@ from routes.security_routes import create_security_blueprint  # noqa: E402
 from routes.diagnostics_routes import create_diagnostics_blueprint  # noqa: E402
 
 app.register_blueprint(
-    create_security_blueprint(security_service, database, admin_required)
+    create_security_blueprint(
+        security_service, database, admin_required, presence_service.gate
+    )
 )
 app.register_blueprint(
     create_diagnostics_blueprint(rfid_reader, presence_service, admin_required)
@@ -330,6 +354,7 @@ uhf_recorder = UHFRecorder(
     database.get_tool_tags,
     _recording_meta,
 )
+rack_activity.add_listener(uhf_recorder.on_activity)
 app.register_blueprint(
     create_uhf_recording_blueprint(
         uhf_recorder,
