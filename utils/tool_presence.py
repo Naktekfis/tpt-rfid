@@ -242,7 +242,11 @@ class ToolPresenceService:
             events = self.monitor.update(epcs, source)
             if self.shadow is not None:
                 self._count("legacy", events)
-                adaptive = self.shadow.update(epcs, source)
+                # RMT01 keeps {epc: dBm} of the round it just emitted (same thread)
+                child = self._children[source] if source < len(self._children) else None
+                adaptive = self.shadow.update(
+                    epcs, source, rssi=getattr(child, "last_round_rssi", None)
+                )
                 self._count("shadow", adaptive)
                 if self.shadow_acts:
                     events = adaptive

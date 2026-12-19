@@ -104,3 +104,15 @@ def test_error_reply():
     frame = rmt01.parse_frame(h("BB01FF000115167E"))
     assert rmt01.error_code(frame) == rmt01.ERROR_NO_TAG
     assert rmt01.channel_mhz(11) == 922.875
+
+
+def test_select_epc_matches_the_vendor_example():
+    assert rmt01.select_epc_command("30751FEB705C5904E3D50D70") == h(
+        "BB000C0013 01 00000020 60 00 30751FEB705C5904E3D50D70 AD7E".replace(" ", "")
+    )
+
+
+@pytest.mark.parametrize("bad", ["", "XYZ", "ABC", "00" * 32, None])
+def test_select_epc_refuses_bad_masks(bad):
+    with pytest.raises(ValueError):
+        rmt01.select_epc_command(bad)

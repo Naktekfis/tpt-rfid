@@ -844,3 +844,31 @@ def test_gate_runs_after_the_confirm_delay(app, database, tmp_path):
     service.on_round([])
     assert activity.calls[0] == (-5.0, 11) and reader.beeps == 0
     assert db.session.get(Tool, int(t["tool_id"])).presence == "present"
+
+
+def test_shadow_gets_the_round_rssi_from_the_reader(app, database):
+    from utils.presence_v2 import AdaptivePresence
+
+    class Recording(AdaptivePresence):
+        def update(self, epcs, source=0, rssi=None):
+            calls.append(rssi)
+            return super().update(epcs, source, rssi=rssi)
+
+    calls = []
+    clock = Clock()
+    reader = FakeReader()  # no last_round_rssi: a VX6336 or the mock
+    for r in (reader, FakeReader()):
+        service = ToolPresenceService(
+            app,
+            database,
+            r,
+            PresenceMonitor(5.0, clock=clock),
+            True,
+            clock=clock,
+            shadow=Recording(1.5, 4.5, clock=clock),
+        )
+        if r is not reader:
+            r.last_round_rssi = {"T1": -50}
+        service.on_round(["T1"])
+        service.stop()
+    assert calls == [None, {"T1": -50}]

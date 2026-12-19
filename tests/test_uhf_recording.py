@@ -347,7 +347,7 @@ def test_header_scan_mode_and_accepted_flag_come_from_the_readers(recorder):
     rec.stop()
     out = lines(tmp_path / name)
     assert out[0]["scan_mode"] == "strict_alternate"
-    assert out[0]["recorder_version"] == 2
+    assert out[0]["recorder_version"] == 3
     rounds = [line for line in out if line["type"] == "round"]
     assert [r["accepted"] for r in rounds] == [True, False]
     readers[1].scan_mode = "single"
@@ -365,3 +365,21 @@ def test_recorder_writes_camera_activity_lines(recorder):
     rec.stop()
     written = [line for line in lines(tmp_path / name) if line["type"] == "activity"]
     assert written == [dict(sample, type="activity")]
+
+
+def test_recorder_keeps_rssi_and_confirms_of_registered_tags_only(recorder):
+    rec, readers, tmp_path = recorder
+    name = rec.start()
+    raw = {"t0": 1.0, "t1": 1.1, "epcs": ["KNOWN", "STRANGER"]}
+    readers[0]._emit_raw_round({**raw, "rssi": {"KNOWN": -50, "STRANGER": -40}})
+    for epc in ("KNOWN", "STRANGER"):
+        readers[0]._emit_raw_round(
+            {"kind": "confirm", "t0": 2.0, "t1": 3.0, "epc": epc, "seen": True}
+        )
+    rec.stop()
+    out = lines(tmp_path / name)
+    (round_line,) = [line for line in out if line["type"] == "round"]
+    assert round_line["rssi"] == {"KNOWN": -50}
+    confirms = [line for line in out if line["type"] == "confirm"]
+    assert confirms[0]["epc"] == "KNOWN" and "epc" not in confirms[1]
+    assert "STRANGER" not in (tmp_path / name).read_text()

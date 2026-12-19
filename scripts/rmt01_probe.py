@@ -4,7 +4,7 @@ Stop the app first; only one program can hold the serial port.
 
   .venv/bin/python scripts/rmt01_probe.py [port] [--raw]
       [--power DBM] [--query Q,S,T] [--hop 8,9,10,11] [--demod MIX,IF,TH]
-      [--select-reset] [--stats] [--duration S] [--json FILE]
+      [--select-reset] [--stats] [--confirm EPC] [--duration S] [--json FILE]
 
 Without options it only reads: module info, region, channel, power, Query,
 demodulator. --power/--query/--hop/--demod first switch the reader to volatile
@@ -15,6 +15,10 @@ each operation (0x0C + mode 0x12 00).
 --target-toggle S flips the Query target A/B every S seconds during --stats.
 --stats runs multi-poll inventory (0x27) for --duration seconds and prints,
 per EPC: reads/s, share of 100 ms windows with a read, longest gap, RSSI.
+--confirm EPC repeats the app's Select re-query (RFID_SELECT_CONFIRM_MODE) for
+--duration seconds: Select that EPC (0x0C, S0 flag only, nothing written),
+mode 0x12 00, single polls 0x22 for up to 2 s, then mode 0x12 01 again; prints
+P(hit within 0.25/0.5/1/2 s) and how many other tags answered (leak).
 """
 
 from __future__ import annotations
@@ -175,6 +179,60 @@ def run_stats(
     return result
 
 
+CONFIRM_STEPS = (0.25, 0.5, 1.0, 2.0)
+
+
+def run_confirm(ser, epc: str, duration: float, raw: bool) -> Dict[str, object]:
+    select = rmt01.select_epc_command(epc)  # validates the EPC first
+    latencies: List[Optional[float]] = []
+    leak = 0
+    end = time.monotonic() + duration
+    try:
+        while time.monotonic() < end:
+            if not checked(ser, select, raw, "select") or not checked(
+                ser, rmt01.select_mode_command(0), raw, "select mode 0"
+            ):
+                break
+            splitter = rmt01.FrameSplitter()
+            start = time.monotonic()
+            hit = None
+            while hit is None and time.monotonic() - start < CONFIRM_STEPS[-1]:
+                ser.write(rmt01.read_command(rmt01.CMD_INVENTORY))
+                quiet = time.monotonic()
+                done = False
+                while not done and time.monotonic() - quiet < 0.08:
+                    chunk = ser.read(ser.in_waiting or 1)
+                    if chunk:
+                        quiet = time.monotonic()
+                    for frame in splitter.feed(chunk):
+                        if frame.type == rmt01.TYPE_NOTICE:
+                            tag = rmt01.parse_tag(frame)
+                            if tag.epc == epc.upper():
+                                hit = time.monotonic() - start
+                            else:
+                                leak += 1
+                            done = True
+                        elif rmt01.error_code(frame) is not None:
+                            done = True
+            latencies.append(hit)
+            time.sleep(0.2)
+    finally:
+        checked(ser, rmt01.select_mode_command(1), raw, "select mode 1")
+    n = len(latencies)
+    return {
+        "trials": n,
+        "leak": leak,
+        **{
+            "p_hit_{}s".format(step): round(
+                sum(1 for t in latencies if t is not None and t <= step) / n, 3
+            )
+            if n
+            else None
+            for step in CONFIRM_STEPS
+        },
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[1])
     parser.add_argument("port", nargs="?", default="/dev/ttyUSB0")
@@ -190,10 +248,13 @@ def main() -> int:
         "--target-toggle", type=float, help="seconds between Query target A/B flips"
     )
     parser.add_argument("--stats", action="store_true", help="measure reads")
+    parser.add_argument("--confirm", metavar="EPC", help="Select re-query trials")
     parser.add_argument("--duration", type=float, default=40.0)
     parser.add_argument("--json", help="write settings and stats to this file")
     args = parser.parse_args()
 
+    if args.confirm:
+        rmt01.select_epc_command(args.confirm)  # bad EPC: fail before the port
     with serial.Serial(args.port, rmt01.BAUDRATE, timeout=0.05) as ser:
         if (
             any(v is not None for v in (args.power, args.query, args.hop, args.demod))
@@ -213,6 +274,13 @@ def main() -> int:
             if args.stats
             else {}
         )
+        confirm = (
+            run_confirm(ser, args.confirm, args.duration, args.raw)
+            if args.confirm
+            else None
+        )
+    if confirm is not None:
+        print(json.dumps({"confirm": confirm}, indent=2))
     for epc, s in stats.items():
         print(
             f"{epc}  {s['reads_per_s']:6.1f}/s  {s['window_pct']:5.1f}%  "
@@ -222,7 +290,9 @@ def main() -> int:
         print("no tags read")
     if args.json:
         Path(args.json).write_text(
-            json.dumps({"settings": settings, "stats": stats}, indent=2)
+            json.dumps(
+                {"settings": settings, "stats": stats, "confirm": confirm}, indent=2
+            )
         )
     return 0
 

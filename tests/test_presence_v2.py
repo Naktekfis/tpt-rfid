@@ -201,3 +201,201 @@ def test_gap_longer_than_max_missing_is_not_learned():
     clock.t += 20  # reader paused, no rounds
     e.update(["T1"])
     assert e.profiles()["T1"]["gaps"] == []
+
+
+# ---- RSSI (RFID_RSSI_MODE) ----
+
+STRONG, WEAK = -45, -66
+
+
+def engine14(**kw):
+    """The app's cap: 15 s alarm max - 0.5 s confirm."""
+    clock = Clock()
+    return AdaptivePresence(1.5, 14.5, clock=clock, utc=lambda: 1e9, **kw), clock
+
+
+def run_rssi(e, clock, until, rssi, step=0.05, reader=0):
+    """Like run(), every round reads the tags of `rssi` ({epc: dBm or [dBm,...]})."""
+    out = []
+    n = 0
+    while clock.t < until - 1e-9:
+        clock.t = round(clock.t + step, 6)
+        values = {
+            epc: v[n % len(v)] if isinstance(v, list) else v for epc, v in rssi.items()
+        }
+        n += 1
+        out += [(clock.t, ev) for ev in e.update(list(values), reader, rssi=values)]
+    return out
+
+
+def lefts(events, epc):
+    return [t for t, ev in events if ev.kind == "left" and ev.epc == epc]
+
+
+def weak_tag_leaves(mode, back_after=None):
+    e, clock = engine14(rssi_mode=mode)
+    run_rssi(e, clock, 10, {"S": STRONG, "W": WEAK})
+    last = clock.t
+    events = run_rssi(e, clock, last + (back_after or 20), {"S": STRONG})
+    if back_after:
+        events += run_rssi(e, clock, clock.t + 1, {"S": STRONG, "W": WEAK})
+    return e, last, events
+
+
+def test_rssi_absent_or_off_changes_nothing():
+    plain, c1 = engine14()
+    off, c2 = engine14()
+    enforce, c3 = engine14(rssi_mode="enforce")
+    rounds = [["A", "B"]] * 200 + [["A"]] * 100 + [["A", "B"]] * 40
+    out = [[], [], []]
+    for epcs in rounds:
+        for i, (e, c) in enumerate(((plain, c1), (off, c2), (enforce, c3))):
+            c.t = round(c.t + 0.05, 6)
+            rssi = {x: WEAK for x in epcs} if i == 1 else None
+            out[i] += [(ev.kind, ev.epc, ev.at) for ev in e.update(epcs, 0, rssi=rssi)]
+    assert out[0] == out[1] == out[2] and ("left", "B", 11.55) in out[0]
+
+
+def test_weak_margin_holds_to_the_cap_in_enforce_never_past_it():
+    e, last, events = weak_tag_leaves("off")
+    assert lefts(events, "W")[0] <= last + 1.6
+    e, last, events = weak_tag_leaves("enforce")
+    (t,) = lefts(events, "W")
+    assert last + 14.5 < t <= last + 14.5 + 0.05
+    d = e.diagnostics()
+    assert d["rssi_holds_weak_total"] == 1 and d["left_deadline_total"] == 1
+    assert d["rssi_hold_real_total"] == 1 and "rssi_hold_saved_total" not in d
+    # a weak tag back before the cap raises nothing
+    e, last, events = weak_tag_leaves("enforce", back_after=5)
+    assert lefts(events, "W") == []
+    assert e.diagnostics()["rssi_hold_saved_total"] == 1
+
+
+def test_rssi_shadow_only_counts():
+    _, _, off = weak_tag_leaves("off", back_after=5)
+    e, _, shadow = weak_tag_leaves("shadow", back_after=5)
+    assert [(t, ev.kind, ev.epc) for t, ev in shadow] == [
+        (t, ev.kind, ev.epc) for t, ev in off
+    ]
+    d = e.diagnostics()
+    assert d["rssi_would_hold_weak_total"] == 1 and d["rssi_hold_saved_total"] == 1
+
+
+def test_strong_abrupt_stop_keeps_its_timing_and_a_fade_is_held():
+    e, clock = engine14(rssi_mode="enforce")
+    run_rssi(e, clock, 10, {"S": STRONG, "W": WEAK})
+    last = clock.t
+    events = run_rssi(e, clock, 20, {"W": WEAK})
+    assert last + 1.5 < lefts(events, "S")[0] <= last + 1.6
+    assert e.diagnostics()["rssi_abrupt_total"] == 1
+    e, clock = engine14(rssi_mode="enforce")
+    run_rssi(e, clock, 10, {"S": STRONG, "W": WEAK})
+    run_rssi(e, clock, 10.15, {"S": STRONG - 8, "W": WEAK})  # fading, then gone
+    last = clock.t
+    events = run_rssi(e, clock, 30, {"W": WEAK})
+    assert last + 14.5 < lefts(events, "S")[0] <= last + 14.55
+    assert e.diagnostics()["rssi_holds_fade_total"] == 1
+
+
+def test_handling_is_counted_once_per_bout():
+    e, clock = engine14(rssi_mode="shadow")
+    run_rssi(e, clock, 10, {"S": STRONG})
+    run_rssi(e, clock, 11, {"S": [STRONG, STRONG - 10]})  # swinging for 1 s
+    run_rssi(e, clock, 12, {"S": STRONG})
+    assert e.diagnostics()["rssi_handling_total"] == 1
+    assert e.diagnostics().get("left_total", 0) == 0
+
+
+# ---- Select confirm (RFID_SELECT_CONFIRM_MODE) ----
+
+
+def confirm_engine(mode="enforce", confirmer=True, **kw):
+    e, clock = engine14(confirm_mode=mode, **kw)
+    e.confirmer = confirmer
+    return e, clock
+
+
+def gone_until_request(e, clock, epcs=("T",), keep=()):
+    run_rssi(e, clock, 10, {x: STRONG for x in [*epcs, *keep]})
+    last = clock.t
+    while e.next_confirm() is None and clock.t < last + 20:
+        run_rssi(e, clock, clock.t + 0.05, {x: STRONG for x in keep})
+    return last
+
+
+def test_confirm_defers_in_enforce_and_a_read_cancels():
+    e, clock = confirm_engine()
+    last = gone_until_request(e, clock)
+    assert last + 1.5 <= clock.t <= last + 1.6  # at the 1.5 s deadline
+    events = run_rssi(e, clock, last + 2.5, {})
+    assert events == []  # deferred while the re-query runs
+    e.confirm_result("T", True, STRONG, clock.t - 1.0, clock.t - 0.1)
+    events = run_rssi(e, clock, last + 3.0, {})
+    assert events == [] and e._tags["T"].state == "present"
+    assert e.diagnostics()["confirm_cancelled_total"] == 1
+
+
+def test_confirm_silence_lets_the_departure_go():
+    e, clock = confirm_engine()
+    last = gone_until_request(e, clock)
+    e.confirm_result("T", False, None, clock.t, clock.t + 1)
+    events = run_rssi(e, clock, last + 3, {})
+    (t,) = lefts(events, "T")
+    assert t <= last + 1.75
+    d = e.diagnostics()
+    assert d["confirm_confirmed_total"] == 1
+    assert d["left_verified_absence_total"] == 1
+
+
+def test_confirm_weak_read_does_not_cancel():
+    e, clock = confirm_engine()
+    last = gone_until_request(e, clock)
+    e.confirm_result("T", True, STRONG - 15, clock.t, clock.t + 1)  # carried off
+    assert lefts(run_rssi(e, clock, last + 3, {}), "T")
+    assert e.diagnostics()["confirm_weak_read_total"] == 1
+
+
+def test_confirm_without_result_times_out_at_the_cap():
+    e, clock = confirm_engine()
+    last = gone_until_request(e, clock)
+    (t,) = lefts(run_rssi(e, clock, last + 20, {}), "T")
+    assert last + 14.5 < t <= last + 14.55
+    assert e.diagnostics()["confirm_timeout_total"] == 1
+
+
+def test_no_confirmer_no_defer_and_shadow_only_counts():
+    e, clock = confirm_engine(confirmer=False)
+    run_rssi(e, clock, 10, {"T": STRONG})
+    assert lefts(run_rssi(e, clock, 12, {}), "T")[0] <= 11.6
+    assert e.next_confirm() is None
+    e, clock = confirm_engine("shadow")
+    last = gone_until_request(e, clock)
+    assert lefts(run_rssi(e, clock, last + 2, {}), "T")  # left as today
+    e.confirm_result("T", True, STRONG, clock.t, clock.t + 1)
+    run_rssi(e, clock, last + 2.5, {})
+    assert e.diagnostics()["confirm_would_cancel_total"] == 1
+    assert e._tags["T"].state == "missing"
+
+
+def test_confirm_order_refusal_and_stale_results():
+    e, clock = confirm_engine()
+    run_rssi(e, clock, 10, {"A": STRONG, "B": STRONG, "K": STRONG})
+    run_rssi(e, clock, 10.5, {"B": STRONG, "K": STRONG})  # A gone first
+    run_rssi(e, clock, 12.5, {"K": STRONG})  # then B; K stays
+    assert e.next_confirm() == "A"
+    assert e.next_confirm() == "B"
+    assert e.next_confirm() is None  # both handed out
+    # K missed a few rounds: its deadline falls inside the next re-query
+    e, clock = confirm_engine()
+    run_rssi(e, clock, 10, {"A": STRONG, "K": STRONG})
+    run_rssi(e, clock, 11.4, {"K": STRONG})
+    run_rssi(e, clock, 11.7, {})
+    assert e.next_confirm() is None
+    assert e.diagnostics()["confirm_skipped_cap_total"] == 1
+    # a result for a request that no longer exists is ignored
+    e, clock = confirm_engine()
+    gone_until_request(e, clock)
+    run_rssi(e, clock, clock.t + 0.1, {"T": STRONG})  # read normally: dropped
+    e.confirm_result("T", False, None, clock.t, clock.t + 1)
+    assert run_rssi(e, clock, clock.t + 0.5, {"T": STRONG}) == []
+    assert e.diagnostics()["confirm_stale_total"] == 1

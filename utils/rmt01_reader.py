@@ -13,7 +13,7 @@ import logging
 import queue
 import threading
 import time
-from typing import Callable, Dict, Optional, Sequence
+from typing import Callable, Dict, List, Optional, Sequence
 
 from . import rmt01, vx6336
 from .rfid_reader import ScanDebouncer, _ScanState
@@ -76,6 +76,8 @@ class RMT01Reader(_ScanState):
     WINDOW = 0.1  # s of stream that counts as one inventory round
     REARM_AFTER = 1.0  # s without any frame: restart multi-poll
     LOST_AFTER = 5.0  # s without any frame: reconnect
+    MIN_STREAM_BETWEEN = 2.0  # s of normal stream between two Select confirms
+    POLL_QUIET = 0.08  # s without bytes: a single poll (0x22) is over
 
     def __init__(
         self,
@@ -124,7 +126,29 @@ class RMT01Reader(_ScanState):
             "rearms_total": 0,
             "reconnects_total": 0,
             "dropped_bytes_total": 0,
+            "confirms_total": 0,
+            "confirm_hits_total": 0,
+            "select_leak_total": 0,
         }
+        # {epc: max dBm} of the last round, read by presence on this thread
+        # (the round listeners take only the EPC list).
+        self.last_round_rssi: Dict[str, int] = {}
+        self._confirm_source: Optional[Callable[[], Optional[str]]] = None
+        self._confirm_sink: Optional[Callable[..., None]] = None
+        self.confirm_seconds = 1.0
+        self._last_confirm = -float("inf")
+
+    def set_confirm(
+        self,
+        source: Callable[[], Optional[str]],
+        sink: Callable[..., None],
+        seconds: float = 1.0,
+    ) -> None:
+        """Targeted Select re-query (RFID_SELECT_CONFIRM_MODE): between rounds
+        `source()` names an EPC to look for; `sink(epc, seen, rssi, t0, t1)`
+        gets the answer."""
+        self._confirm_source, self._confirm_sink = source, sink
+        self.confirm_seconds = seconds
 
     # ---- public ----
 
@@ -276,9 +300,15 @@ class RMT01Reader(_ScanState):
                     continue
                 seen[tag.epc] = max(tag.rssi, seen.get(tag.epc, -128))
             if now - window_start >= self.WINDOW:
-                self._finish_round(window_start, now, list(seen))
+                self._finish_round(window_start, now, seen)
                 seen = {}
                 window_start = now
+                epc = self._next_confirm(now)
+                if epc:
+                    self._confirm(ser, epc)
+                    splitter.reset()
+                    # the stream restarts now: no rearm, no "silent" from the pause
+                    window_start = last_frame = last_arm = time.monotonic()
             if now - last_frame > self.LOST_AFTER:
                 raise OSError("RMT01 stream silent")
             if min(now - last_frame, now - last_arm) > self.REARM_AFTER:
@@ -289,8 +319,10 @@ class RMT01Reader(_ScanState):
                 last_arm = now
             self._counts["dropped_bytes_total"] = splitter.dropped
 
-    def _finish_round(self, t0: float, t1: float, epcs: list) -> None:
+    def _finish_round(self, t0: float, t1: float, seen: Dict[str, int]) -> None:
         self._counts["rounds_total"] += 1
+        epcs = list(seen)
+        self.last_round_rssi = dict(seen)
         self._emit_raw_round(
             {
                 "t0": t0,
@@ -299,9 +331,95 @@ class RMT01Reader(_ScanState):
                 "no_response": False,
                 "complete": True,
                 "valid": True,
+                "accepted_for_presence": True,  # every stream round feeds presence
                 "epcs": epcs,
+                "rssi": dict(seen),
             }
         )
         self._emit_round(epcs)
         for epc in self.debouncer.update(epcs):
             self.report(epc)
+
+    # ---- targeted Select confirm ----
+
+    def _next_confirm(self, now: float) -> Optional[str]:
+        if self._confirm_source is None:
+            return None
+        if now - self._last_confirm < self.MIN_STREAM_BETWEEN:
+            return None
+        try:
+            return self._confirm_source()
+        except Exception:  # callback boundary: keep streaming
+            logger.exception("RMT01 confirm source failed")
+            return None
+
+    def _confirm(self, ser, epc: str) -> None:
+        """Stop the stream, Select only `epc`, single-poll until it answers or
+        the budget ends, then restore Select mode 01 and the stream. A reply
+        error or lost port propagates: _run reconnects and _configure sends
+        mode 01 again."""
+        self._counts["confirms_total"] += 1
+        t0 = time.monotonic()
+        ser.write(rmt01.read_command(rmt01.CMD_STOP_MULTI))
+        time.sleep(0.1)
+        self._transact(ser, rmt01.select_epc_command(epc))
+        self._transact(ser, rmt01.select_mode_command(0))
+        splitter = rmt01.FrameSplitter()
+        best: Optional[int] = None
+        polls = leak = 0
+        deadline = time.monotonic() + self.confirm_seconds
+        while best is None and time.monotonic() < deadline:
+            polls += 1
+            for tag in self._poll(ser, splitter):
+                if tag.epc != epc:
+                    leak += 1
+                elif self.rssi_min is None or tag.rssi >= self.rssi_min:
+                    best = tag.rssi if best is None else max(best, tag.rssi)
+        self._transact(ser, rmt01.select_mode_command(1))
+        ser.write(rmt01.multi_inventory_command())
+        t1 = self._last_confirm = time.monotonic()
+        self._counts["select_leak_total"] += leak
+        if best is not None:
+            self._counts["confirm_hits_total"] += 1
+        if self._confirm_sink is not None:
+            try:
+                self._confirm_sink(epc, best is not None, best, t0, t1)
+            except Exception:  # callback boundary: keep streaming
+                logger.exception("RMT01 confirm sink failed")
+        self._emit_raw_round(
+            {
+                "kind": "confirm",
+                "t0": t0,
+                "t1": t1,
+                "epc": epc,
+                "seen": best is not None,
+                "rssi": best,
+                "polls": polls,
+                "leak": leak,
+            }
+        )
+
+    def _poll(self, ser, splitter: rmt01.FrameSplitter) -> List[rmt01.Tag]:
+        """One single poll (0x22): ends on a tag notice, FF 15 or a quiet line.
+        Not _transact: FF 15 (no tag) is an answer here, not an error."""
+        ser.write(rmt01.read_command(rmt01.CMD_INVENTORY))
+        tags: List[rmt01.Tag] = []
+        quiet_since = time.monotonic()
+        while True:
+            chunk = ser.read(ser.in_waiting or 1)
+            now = time.monotonic()
+            if chunk:
+                quiet_since = now
+            for frame in splitter.feed(chunk):
+                if frame.type == rmt01.TYPE_NOTICE:
+                    tags.append(rmt01.parse_tag(frame))
+                    continue
+                code = rmt01.error_code(frame)
+                if code == rmt01.ERROR_NO_TAG:
+                    return tags
+                if code is not None:
+                    raise rmt01.ProtocolError(
+                        "RMT01 0x22 failed: 0x{:02X}".format(code)
+                    )
+            if tags or now - quiet_since > self.POLL_QUIET:
+                return tags

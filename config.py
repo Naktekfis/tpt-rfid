@@ -108,6 +108,15 @@ class Config:
     # "strict" alternation, or "adaptive": the reader that best sees suspect
     # tags may keep the turn (2 in a row at most). Needs the shadow engine.
     RFID_SCHEDULER_MODE = os.getenv("RFID_SCHEDULER_MODE", "strict")
+    # RSSI in the v2 engine (RMT01 reports it): "off", "shadow" (counted in
+    # the presence diagnostics) or "enforce" (a tag read close to the reader
+    # floor, or fading, waits for RFID_ALARM_MAX_SECONDS instead of leaving early).
+    RFID_RSSI_MODE = os.getenv("RFID_RSSI_MODE", "off").lower()
+    # RMT01 only: before "left", re-query that one tag with a Select (EPC mask)
+    # for up to RFID_SELECT_CONFIRM_SECONDS. "off", "shadow" (left as before,
+    # outcome counted) or "enforce" (a read cancels the departure).
+    RFID_SELECT_CONFIRM_MODE = os.getenv("RFID_SELECT_CONFIRM_MODE", "off").lower()
+    RFID_SELECT_CONFIRM_SECONDS = float(os.getenv("RFID_SELECT_CONFIRM_SECONDS", "1.0"))
     # Beep the reader when an unborrowed tool leaves.
     RFID_ALARM_ENABLED = os.getenv("RFID_ALARM_ENABLED", "true").lower() == "true"
 
