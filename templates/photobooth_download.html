@@ -5,22 +5,30 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
     <title>Foto Photobooth · Teknik Fisika ITB</title>
-    <link rel="icon" type="image/png" href="{{ url_for('static', filename='icons/favicon-32.png') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/photobooth.css') }}">
+    {# Self-contained: Cloudflare Access bypasses only /pb/*, so nothing here may load from /static. #}
+    <link rel="icon" href="data:,">
+    <style>
+        body { margin: 0; background: #08373d; color: #fff; font-family: "Segoe UI", Roboto, Arial, sans-serif; }
+        main { max-width: 480px; margin: 0 auto; padding: 24px 20px 40px; display: flex; flex-direction: column; gap: 16px; text-align: center; }
+        h1 { margin: 8px 0 0; font-size: 24px; }
+        .photo { width: 100%; height: auto; border-radius: 8px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4); }
+        .btn { display: block; padding: 16px; border-radius: 8px; background: #eeb23a; color: #0b2a2e; font-weight: 700; font-size: 18px; text-decoration: none; }
+        .note { margin: 0; color: #f2ead3; font-size: 14px; }
+        .foot { margin: 16px 0 0; color: #a9bfbf; font-size: 12px; }
+    </style>
 </head>
-<body class="pbdl">
-    <main class="pbdl__main">
+<body>
+    <main>
         {% if token %}
         <h1>Fotomu dari photobooth</h1>
-        <img class="pbdl__photo" src="{{ url_for('photobooth.download_file', token=token) }}" alt="Foto photobooth" width="1080" height="1920">
-        <a class="pbdl__btn" href="{{ url_for('photobooth.download_file', token=token, dl=1) }}" download="photobooth-teknik-fisika-itb.jpg">Unduh foto</a>
-        <p class="pbdl__note">Di iPhone: tekan lama foto di atas, lalu pilih "Simpan ke Foto". Link ini berlaku {{ ttl_days }} hari sejak foto diambil.</p>
+        <img class="photo" src="{{ url_for('photobooth.download_file', token=token) }}" alt="Foto photobooth" width="1080" height="1920">
+        <a class="btn" href="{{ url_for('photobooth.download_file', token=token, dl=1) }}" download="photobooth-teknik-fisika-itb.jpg">Unduh foto</a>
+        <p class="note">Di iPhone: tekan lama foto di atas, lalu pilih "Simpan ke Foto". Link ini berlaku {{ ttl_days }} hari sejak foto diambil.</p>
         {% else %}
         <h1>Foto tidak ditemukan</h1>
-        <p class="pbdl__note">Link sudah kedaluwarsa atau foto sudah dihapus.</p>
+        <p class="note">Link sudah kedaluwarsa atau foto sudah dihapus.</p>
         {% endif %}
-        <p class="pbdl__foot">Lab Fabrikasi · Teknik Fisika ITB</p>
+        <p class="foot">Lab Fabrikasi · Teknik Fisika ITB</p>
     </main>
 </body>
 </html>
