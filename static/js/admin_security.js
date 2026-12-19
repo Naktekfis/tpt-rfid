@@ -197,7 +197,10 @@
     }
 
     let openedHash = false;
+    let refreshing = false;
     async function refresh() {
+        if (refreshing) return;
+        refreshing = true;
         try {
             const result = await UI.fetchJSON('/api/admin/security');
             if (!result.success) throw new Error(result.error || 'Data tidak dapat dimuat');
@@ -224,7 +227,7 @@
             const message = $('security-error');
             message.textContent = 'Data keamanan gagal dimuat. Periksa koneksi atau masuk kembali sebagai admin.';
             message.hidden = false;
-        }
+        } finally { refreshing = false; }
     }
     refresh();
     setInterval(refresh, 5000);

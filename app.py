@@ -109,12 +109,10 @@ limiter = Limiter(
     storage_uri="memory://",
 )
 
-# Initialize database handler with PostgreSQL
+# Initialize database handler
 database = DatabaseHandler(app)
 migrate = Migrate(app, db)
-logger.info("PostgreSQL database handler initialized successfully")
-
-CV_BENCHMARK_AVAILABLE = False
+logger.info("Database handler initialized successfully")
 
 # UHF handles tool presence only.
 rfid_reader = create_rfid_reader(
@@ -516,9 +514,8 @@ def _serialize_borrow_timestamps(tools_data):
 
 @app.context_processor
 def inject_cv_availability():
-    """CV_BENCHMARK_AVAILABLE, and on_station (the station screen, not a remote PC/phone)."""
+    """on_station (the station screen, not a remote PC/phone) and experiment_active."""
     return {
-        "cv_benchmark_available": CV_BENCHMARK_AVAILABLE,
         "on_station": is_station_request(request),
         "experiment_active": experiment_mode.is_active(),
     }
@@ -651,14 +648,6 @@ def admin_input_tool():
     """Admin tool registration page"""
     # Remote (admin PC): tags can also come from a reader plugged into that PC.
     return render_template("input_tool.html", remote=not is_station_request(request))
-
-
-@app.route("/admin/export_history")
-@admin_required
-def admin_export_history():
-    """Placeholder for export history"""
-    # Redirecting to new history page logic
-    return redirect(url_for("admin_history"))
 
 
 @app.route("/admin/history")
@@ -1253,10 +1242,6 @@ def add_tool():
         tool = database.create_tool(tool_data)
 
         # Handle photo upload if present (multipart/form-data)
-        if request.files.get("photo"):
-            # Placeholder for tool photo logic if needed later
-            pass
-
         # Clear RFID reader after successful registration
         rfid_reader.clear()
 

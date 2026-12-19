@@ -15,6 +15,7 @@ count as back.
 
 from __future__ import annotations
 
+import math
 import threading
 import time
 from collections import deque
@@ -178,6 +179,21 @@ class PresenceMonitor:
             self._covered.clear()
             self._reader_round.clear()
             self._returning.clear()
+
+    def prune(self, keep: Set[str], max_age: float) -> None:
+        """Forget absent EPCs outside `keep` unseen for `max_age` seconds."""
+        now = self._clock()
+        with self._lock:
+            for epc in set(self._last_seen) | set(self._bursts):
+                if epc in keep or self._state.get(epc) == PRESENT:
+                    continue
+                newest = max(
+                    self._last_seen.get(epc, -math.inf),
+                    self._bursts[epc][1] if epc in self._bursts else -math.inf,
+                )
+                if now - newest > max_age:
+                    self._forget(epc)
+                    self._bursts.pop(epc, None)
 
     def clear_profiles(self) -> None:
         """Drop the learned miss bursts (the RF context they describe changed)."""

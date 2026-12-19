@@ -52,8 +52,16 @@
         });
     }
 
+    let loginsLoading = false;
     async function loadLogins() {
-        const res = await UI.fetchJSON('/api/admin/login_events');
+        if (loginsLoading) return;
+        loginsLoading = true;
+        let res;
+        try {
+            res = await UI.fetchJSON('/api/admin/login_events');
+        } catch (e) {
+            res = { success: false };
+        } finally { loginsLoading = false; }
         const body = $('logins-body');
         body.textContent = '';
         const events = res.success ? res.events || [] : [];

@@ -49,28 +49,20 @@ def test_inventory_refuses_unsupported_fields(data):
         vx6436.build_command(1, data)
 
 
-def test_factory_profiles_and_hardware_lock(monkeypatch):
+def test_factory_rejects_vx6436_and_typos(monkeypatch):
     def forbidden(*args, **kwargs):
         pytest.fail("Hardware must never be opened")
 
     monkeypatch.setattr("serial.Serial", forbidden)
     assert isinstance(create_rfid_reader(enabled=True), VX6336Reader)
-    reader = create_rfid_reader(enabled=True, model="vx6436")
-    assert isinstance(reader, VX6436Reader)
-    assert reader.status()["transport"] == "blocked"
-    assert reader.status()["connected"] is False
-    with pytest.raises(RuntimeError, match="not validated"):
-        reader.start()
-    assert reader._thread is None
-    reader.beep()
-    reader.stop()
     for enabled in (True, False):
-        with pytest.raises(ValueError, match="Unknown RFID"):
-            create_rfid_reader(enabled=enabled, model="typo")
+        for model in ("typo", "vx6436"):
+            with pytest.raises(ValueError, match="Unknown RFID"):
+                create_rfid_reader(enabled=enabled, model=model)
 
 
-def test_disabled_vx6436_supports_app_mock_contract():
-    mock = create_rfid_reader(model="vx6436", scan_duration=12)
+def test_disabled_reader_supports_app_mock_contract():
+    mock = create_rfid_reader(scan_duration=12)
     assert isinstance(mock, RFIDReaderMock)
     assert mock.scan_duration == 12
     mock.simulate_scan(EPC_A)

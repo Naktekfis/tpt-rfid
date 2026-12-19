@@ -356,15 +356,15 @@ def test_buzzer_backlog_delays_inventory_by_only_one_transaction(monkeypatch):
         return responses
 
     monkeypatch.setattr(reader, "_transact", slow_buzzer_transaction)
-    for _ in range(100):
+    for _ in range(8):
         reader.beep()
 
     assert reader.poll_once(ser) == [EPC_A]
     assert inventory_started == [0.15]
-    assert reader._commands.qsize() == 99
+    assert reader._commands.qsize() == 7
     assert reader.diagnostics()["queued_commands"]["mean_ms"] == 150
     buzzer = reader.diagnostics()["buzzer"]
-    assert buzzer["enqueued_total"] == 100
+    assert buzzer["enqueued_total"] == 8
     assert buzzer["dequeued_total"] == 1
     assert buzzer["write_calls_total"] == buzzer["write_returns_total"] == 1
     assert buzzer["responses_total"] == buzzer["success_responses_total"] == 1
@@ -687,3 +687,32 @@ def test_beam_turns_priority_keeps_the_turn_at_most_twice_in_a_row():
         with turns.turn(nxt):
             order.append(nxt)
     assert order == [0, 1, 0, 1]
+
+
+def test_multi_reader_beam_turns_ignore_readers_without_beam():
+    class Child:
+        connected = True
+        _pending_response = None
+
+        def __init__(self, beam=False):
+            if beam:
+                self.beam = None
+
+        def add_round_listener(self, fn):
+            pass
+
+    plain, beamer = Child(), Child(beam=True)
+    MultiReader([plain, beamer])
+    t0 = time.monotonic()
+    with beamer.beam() as granted:
+        assert granted
+    with beamer.beam() as granted:  # second round: no 0.5 s skip wait
+        assert granted
+    assert time.monotonic() - t0 < 0.4
+
+
+def test_vx6336_beep_queue_is_bounded():
+    reader = VX6336Reader(port="/dev/null")
+    for _ in range(20):
+        reader.beep()
+    assert reader._commands.qsize() == 8

@@ -422,3 +422,13 @@ def test_quiet_tag_returns_on_one_read_and_the_flag_is_used_once():
     e.set_quiet("T2", True)
     e.reset()
     assert e._quiet == set()  # reset clears the flags
+
+
+def test_prune_drops_stale_unregistered_absent_tags():
+    e, clock = engine()
+    run(e, clock, 1.0, ["A", "B"])
+    run(e, clock, 20.0, [], step=1.0)  # both missing
+    clock.t = 25 * 3600.0
+    e.update([])
+    e.prune({"B"}, 24 * 3600.0)
+    assert set(e._tags) == {"B"}

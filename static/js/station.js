@@ -116,8 +116,11 @@
         } catch (e) {
             devices = null;
         }
-        renderBanners();
-        setTimeout(pollDevices, DEVICE_POLL_MS);
+        try {
+            renderBanners();
+        } finally {
+            setTimeout(pollDevices, DEVICE_POLL_MS);
+        }
     }
 
     // ---------- Tool photos and unit marks ----------

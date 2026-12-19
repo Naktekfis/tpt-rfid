@@ -300,7 +300,7 @@ class VX6336Reader(_ScanState):
         self._thread: Optional[threading.Thread] = None
         self.connected = False
         self.beam = nullcontext  # MultiReader swaps in its turn-taking
-        self._commands: "queue.Queue[tuple]" = queue.Queue()
+        self._commands: "queue.Queue[tuple]" = queue.Queue(maxsize=8)
         self.reader_info: Optional[vx6336.ReaderInfo] = None
         # +1 per successful handshake; the fingerprint of the last one.
         self.generation = 0
@@ -357,9 +357,12 @@ class VX6336Reader(_ScanState):
 
     def beep(self, active: int = 2, silent: int = 2, times: int = 3) -> None:
         """Queue a buzzer pattern; the reader thread sends it between rounds."""
-        self._commands.put(
-            (vx6336.buzzer_command(active, silent, times, self.addr), time.monotonic())
-        )
+        try:
+            self._commands.put_nowait(
+                (vx6336.buzzer_command(active, silent, times, self.addr), time.monotonic())
+            )
+        except queue.Full:  # unplugged: drop the newest, stale alarm beeps are worthless
+            return
         self._buzzer_diagnostics.increment("enqueued_total")
 
     def status(self) -> dict:
@@ -953,11 +956,15 @@ class MultiReader(_ScanState):
         self._clock = clock
         self._sightings = [ReaderSightings(clock=clock) for _ in self.readers]
         self._next_log = clock() + self.SIGHTINGS_LOG_INTERVAL
-        self._turns = turns = BeamTurns(self.readers)
+        # Only readers that take turns (VX6336) join; a reader without `beam`
+        # (RMT01) would leave the turn pointing at it and stall every round.
+        self._turns = turns = BeamTurns([r for r in self.readers if hasattr(r, "beam")])
+        turn_index = 0
         for index, reader in enumerate(self.readers):
             reader.add_round_listener(self._child_listener(index))
             if hasattr(reader, "beam"):
-                reader.beam = lambda index=index: turns.turn(index)
+                reader.beam = lambda turn_index=turn_index: turns.turn(turn_index)
+                turn_index += 1
                 reader.scan_mode = "strict_alternate"
 
     def _child_listener(self, index: int) -> Callable[[List[str]], None]:
@@ -1042,7 +1049,7 @@ def create_rfid_reader(
     Select a model explicitly; disabled hardware always uses the app mock.
     Two or more `ports` give a MultiReader of the same model.
     """
-    if model not in ("vx6336", "vx6436", "rmt01"):
+    if model not in ("vx6336", "rmt01"):
         raise ValueError("Unknown RFID reader model: {!r}".format(model))
     rmt01_options = kwargs.pop("rmt01", None) or {}
     beeper_port = kwargs.pop("beeper_port", None)
@@ -1081,12 +1088,7 @@ def create_rfid_reader(
         if vx6336_ports:
             primary = len(readers) - len(vx6336_ports)  # first VX6336: the buzzer
         return MultiReader(readers, primary=primary) if len(readers) > 1 else readers[0]
-    if model == "vx6436":
-        from .vx6436_reader import VX6436Reader as reader_class
-
-        kwargs.pop("port_fallback", None)
-    else:
-        reader_class = VX6336Reader
+    reader_class = VX6336Reader
     if ports and len(ports) > 1:
         kwargs.pop("port", None)
         return MultiReader(

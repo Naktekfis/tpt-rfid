@@ -233,14 +233,20 @@ class RackActivity:
         crop = self._prepare(frame, self._geometry(zones, frame.shape))
         directory = os.path.dirname(self.zones_path) or "."
         os.makedirs(directory, exist_ok=True)
-        if not cv2.imwrite(self._reference_path(), crop):
-            raise OSError("cannot write " + self._reference_path())
+        # Reference first, then the zones that name it; each fsynced and
+        # replaced atomically so a power cut leaves the old pair or the new.
+        reference = self._reference_path()
+        png_temp = reference + ".tmp.png"  # imwrite picks the codec by suffix
+        if not cv2.imwrite(png_temp, crop):
+            raise OSError("cannot write " + png_temp)
+        with open(png_temp, "rb") as handle:
+            os.fsync(handle.fileno())
+        os.replace(png_temp, reference)
         temp = self.zones_path + ".tmp"
         with open(temp, "w") as handle:
-            json.dump(
-                dict(zones, reference=os.path.basename(self._reference_path())),
-                handle,
-            )
+            json.dump(dict(zones, reference=os.path.basename(reference)), handle)
+            handle.flush()
+            os.fsync(handle.fileno())
         os.replace(temp, self.zones_path)
         with self._lock:
             self._selftest.clear()  # earlier results judged other zones

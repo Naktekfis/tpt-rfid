@@ -35,14 +35,16 @@ class VX6336Beeper:
         self._serial_factory = serial_factory or (lambda: _open(port, vx6336.BAUDRATE))
         self._queue: "queue.Queue[bytes]" = queue.Queue()
         self._thread: Optional[threading.Thread] = None
+        self._lock = threading.Lock()
 
     def beep(self, active: int = 2, silent: int = 2, times: int = 3) -> None:
         self._queue.put(vx6336.buzzer_command(active, silent, times, self.addr))
-        if self._thread is None:
-            self._thread = threading.Thread(
-                target=self._run, name="vx6336-beeper", daemon=True
-            )
-            self._thread.start()
+        with self._lock:
+            if self._thread is None:
+                self._thread = threading.Thread(
+                    target=self._run, name="vx6336-beeper", daemon=True
+                )
+                self._thread.start()
 
     def _run(self) -> None:
         ser = None
@@ -218,9 +220,13 @@ class RMT01Reader(_ScanState):
                 if ser is not None:
                     try:
                         ser.write(rmt01.read_command(rmt01.CMD_STOP_MULTI))
-                        ser.close()
                     except OSError:
                         pass
+                    finally:
+                        try:
+                            ser.close()
+                        except OSError:
+                            pass
             self._stop.wait(self.retry_delay)
 
     def _transact(self, ser, command: bytes) -> rmt01.Frame:

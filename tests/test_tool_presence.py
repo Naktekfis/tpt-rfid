@@ -1126,3 +1126,48 @@ def test_event_handler_error_does_not_skip_next_event(env, monkeypatch, always):
     assert handled == (["B"] if always else ["A", "B"])
     errors = service.diagnostics()["event_handler_errors_total"]
     assert errors == (1 if always else 0)
+
+
+def test_prune_forgets_stale_unknown_tags_but_keeps_registered(env, database):
+    service, _, clock = env
+    make_tool(database, "T1")
+    service.on_round(["T1", "FOREIGN"])
+    clock.t = 1.0
+    service.on_round([])  # no reads of either; both go missing later
+    clock.t = 25 * 3600
+    service.on_round([])
+    clock.t = 25 * 3600 + 3601
+    service.on_round([])
+    assert "FOREIGN" not in service._last_read
+    assert "FOREIGN" not in service.monitor.snapshot()
+    assert "T1" in service._last_read and "T1" in service.monitor.snapshot()
+
+
+def test_event_is_not_lost_when_the_ingress_queue_is_full(env, database):
+    import queue as queue_module
+    import threading
+
+    service, _, _ = env
+    work = queue_module.Queue(1)
+    work.put(([], None, 0.0))
+    service._queue = work
+    done = threading.Event()
+    thread = threading.Thread(
+        target=lambda: (service.on_round(["NEW1"]), done.set()), daemon=True
+    )
+    thread.start()
+    thread.join(0.3)
+    assert not done.is_set()  # waiting for room, not dropped
+    work.get()
+    assert done.wait(3)
+    events = work.get_nowait()[0]
+    assert [(e.kind, e.epc) for e in events] == [("new", "NEW1")]
+
+
+def test_reregistered_tag_in_the_field_takes_the_new_tool(env, database):
+    service, _, _ = env
+    old = make_tool(database, "T9")
+    service.on_round(["T9"])
+    assert service._known["T9"] == int(old["tool_id"])
+    service.tool_registered("T9", int(old["tool_id"]) + 100)
+    assert service._known["T9"] == int(old["tool_id"]) + 100

@@ -40,6 +40,8 @@ PROFILE_VERSION = 2
 # after blocking the reader thread at most INGRESS_PUT_TIMEOUT.
 INGRESS_QUEUE_SIZE = 512
 INGRESS_PUT_TIMEOUT = 1.0
+PRUNE_INTERVAL = 3600.0
+PRUNE_AGE = 24 * 3600.0  # unregistered, absent tags older than this are forgotten
 # Rounds waiting this long (s) with no item handled: the worker is stuck.
 WORKER_STUCK_AFTER = 5.0
 
@@ -99,6 +101,7 @@ class ToolPresenceService:
         self.gate = gate
         self._held: Dict[str, tuple] = {}
         self._last_read: Dict[str, float] = {}  # epc -> last round with it
+        self._next_prune = 0.0
         # Rounds of all readers update the monitor and enter the queue under
         # one lock, so the worker sees events in the order they were decided.
         self._ingest_lock = threading.Lock()
@@ -264,10 +267,20 @@ class ToolPresenceService:
             try:
                 work.put(item, timeout=INGRESS_PUT_TIMEOUT)
             except queue.Full:
-                # Never silent. A lost round only delays decisions: departures
-                # need later rounds, and a dropped hit is re-read next round.
+                # Never silent. An event-less round only delays decisions
+                # (departures need later rounds, a hit is re-read), but events
+                # are edge-triggered and never re-emitted: wait for room.
                 self._diagnostics.increment("ingress_overflow_total")
-                logger.error("Presence: worker backlog full; round dropped")
+                if not events:
+                    logger.error("Presence: worker backlog full; round dropped")
+                    return
+                logger.error("Presence: worker backlog full; waiting to queue events")
+                while self._queue is work:  # stop() swaps it: then give up
+                    try:
+                        work.put(item, timeout=INGRESS_PUT_TIMEOUT)
+                        break
+                    except queue.Full:
+                        continue
 
     def stop(self) -> None:
         """End the worker; later rounds are handled inline on the caller."""
@@ -336,6 +349,7 @@ class ToolPresenceService:
             self._check_holds(self._clock())
             self._check_rf_context()
             self._save_profiles(now)
+            self._prune(now)
             if epcs is not None:
                 for epc in epcs:
                     self._last_read[epc] = now
@@ -344,6 +358,22 @@ class ToolPresenceService:
                 self._boot_sweep(now, source)
             else:
                 self._check_stall(now)
+
+    def _prune(self, now: float) -> None:
+        """Hourly: forget foreign tags read once and unseen for a day (they
+        would be looped over every round and saved in the profiles forever).
+        Registered tools (`_known`) are never pruned."""
+        if now < self._next_prune:
+            return
+        self._next_prune = now + PRUNE_INTERVAL
+        with self._lock:
+            keep = set(self._known)
+        for epc in [e for e, at in self._last_read.items() if now - at > PRUNE_AGE]:
+            if epc not in keep:
+                del self._last_read[epc]
+        self.monitor.prune(keep, PRUNE_AGE)
+        if self.shadow is not None:
+            self.shadow.prune(keep, PRUNE_AGE)
 
     def _handle_guarded(self, event: PresenceEvent, now: float) -> None:
         """Events are never re-emitted: retry once, then count and move on."""
@@ -677,7 +707,8 @@ class ToolPresenceService:
         tag is in the field as "unknown", the monitor will not report it again,
         so take it over here: known, present now, not listed as unknown."""
         with self._lock:
-            if epc not in self._unknown:
+            # Also a freed tag re-registered as a new unit while in the field.
+            if epc not in self._unknown and self._known.get(epc, tool_id) == tool_id:
                 return
             self._unknown.discard(epc)
             self._known[epc] = tool_id

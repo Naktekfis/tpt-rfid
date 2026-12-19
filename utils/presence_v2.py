@@ -733,6 +733,21 @@ class AdaptivePresence:
                 if tag.gaps or tag.links:
                     self._tags[epc] = tag
 
+    def prune(self, keep: Set[str], max_age: float) -> None:
+        """Forget absent tags outside `keep` unseen for `max_age` seconds."""
+        now = self._clock()
+        with self._lock:
+            stale = [
+                epc
+                for epc, tag in self._tags.items()
+                if epc not in keep
+                and tag.state in (MISSING, CANDIDATE)
+                and now - tag.last_seen > max_age
+            ]
+            for epc in stale:
+                del self._tags[epc]
+                self._quiet.discard(epc)
+
     def diagnostics(self) -> dict:
         """Aggregates only; never EPCs."""
         with self._lock:
