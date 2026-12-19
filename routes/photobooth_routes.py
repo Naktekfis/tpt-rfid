@@ -5,6 +5,10 @@ Opening the booth (an admin page) grants this browser session a booth pass
 for PHOTOBOOTH_SESSION_HOURS, so an event outlives a 15-minute face-login
 session; the pass only allows the booth's own capture endpoints. /pb/<token>
 is public: read-only, a 128-bit token, rate-limited, gone after the TTL.
+
+The admin host sits behind Cloudflare Access, so the QR points at a second
+tunnel hostname without Access (PHOTOBOOTH_BASE_URL, foto.…). Requests for
+that host get /pb/* and nothing else: every other path is a 404 there.
 """
 
 from __future__ import annotations
@@ -12,6 +16,7 @@ from __future__ import annotations
 import base64
 import functools
 import time
+from urllib.parse import urlsplit
 
 from flask import Blueprint, abort, jsonify, redirect, render_template, request, send_file, session, url_for
 
@@ -20,9 +25,18 @@ from utils.photobooth import PhotoboothError
 BOOTH_KEY = "photobooth_until"
 
 
+def public_hostname(photobooth_url, admin_url):
+    """Host of PHOTOBOOTH_BASE_URL when it differs from the admin host, else None
+    (then nothing is locked: QR links go to the admin host)."""
+    host = (urlsplit(photobooth_url or "").hostname or "").lower()
+    admin = (urlsplit(admin_url or "").hostname or "").lower()
+    return host if host and host != admin else None
+
+
 def create_photobooth_blueprint(booth, admin_required, limiter, config, qr_png, ip_key=None):
     bp = Blueprint("photobooth", __name__)
-    base_url = (config.get("PHONE_BASE_URL") or "").rstrip("/")
+    base_url = (config.get("PHOTOBOOTH_BASE_URL") or config.get("PHONE_BASE_URL") or "").rstrip("/")
+    public_host = public_hostname(config.get("PHOTOBOOTH_BASE_URL"), config.get("PHONE_BASE_URL"))
     pass_seconds = float(config.get("PHOTOBOOTH_SESSION_HOURS", 12)) * 3600
     ttl_days = float(config.get("PHOTOBOOTH_TTL_DAYS", 7))
     public_limit = limiter.limit("30 per minute", key_func=ip_key) if ip_key else limiter.limit("30 per minute")
@@ -35,6 +49,14 @@ def create_photobooth_blueprint(booth, admin_required, limiter, config, qr_png, 
             return jsonify(success=False, error="Mode photobooth berakhir. Buka lagi dari menu admin."), 401
 
         return wrapped
+
+    @bp.before_app_request
+    def lock_public_host():
+        # The download host has no Cloudflare Access: only the visitor pages.
+        if public_host and request.host.split(":")[0].lower() == public_host:
+            if not request.path.startswith("/pb/"):
+                return "Not Found", 404, {"Content-Type": "text/plain; charset=utf-8"}
+        return None
 
     def _layouts():
         return sorted(

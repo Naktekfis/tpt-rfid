@@ -246,3 +246,48 @@ def test_booth_page_rejects_unknown_layout(client):
     admin_session(client)
     res = client.get("/admin/photobooth/booth?layout=../../x")
     assert res.status_code == 302
+
+
+# ---------- public foto host (no Cloudflare Access) ----------
+
+FOTO = "https://foto.labfabrikasi-itb.my.id"
+
+
+def test_public_hostname_only_when_it_differs_from_admin():
+    from routes.photobooth_routes import public_hostname
+
+    admin = "https://admin.labfabrikasi-itb.my.id"
+    assert public_hostname(FOTO, admin) == "foto.labfabrikasi-itb.my.id"
+    assert public_hostname(admin, admin) is None
+    assert public_hostname("", admin) is None
+
+
+def test_qr_points_at_the_foto_host(client, booth):
+    admin_session(client)
+    started = client.post("/api/photobooth/start", json={"layout": "orbit-teal_2-photos_band-top"}).get_json()
+    status = client.get("/api/photobooth/status/" + started["token"]).get_json()
+    assert status["download_url"] == FOTO + "/pb/" + status["photo_token"]
+    qr = client.get("/api/photobooth/photo/{}/qr".format(status["photo_token"])).get_json()
+    assert qr["url"] == status["download_url"]
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["/", "/admin", "/admin/photobooth", "/admin/login", "/station", "/api/photobooth/start",
+     "/camera/stream", "/static/css/ui.css", "/manifest.webmanifest", "/p/abc", "/pb", "/PB/x"],
+)
+def test_foto_host_serves_nothing_but_pb(client, path):
+    admin_session(client)  # even with an admin cookie
+    assert client.get(path, base_url=FOTO).status_code == 404
+    assert client.post(path, base_url=FOTO).status_code == 404
+
+
+def test_foto_host_serves_the_download(client, booth):
+    token = booth.store.save(b"\xff\xd8jpeg")
+    page = client.get("/pb/" + token, base_url=FOTO)
+    assert page.status_code == 200
+    img = client.get("/pb/{}/foto.jpg".format(token), base_url=FOTO + ":443")
+    assert img.status_code == 200
+    assert client.get("/pb/AAAAAAAAAAAAAAAAAAAAAA", base_url=FOTO).status_code == 404
+    # the admin host is untouched
+    assert client.get("/admin/login").status_code == 200
