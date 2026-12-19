@@ -132,6 +132,17 @@ def apply_settings(ser, args) -> None:
         print(f"  set 0x{command[2]:02X}: {'ok' if ok else 'FAILED'}")
 
 
+def drain(ser, quiet: float = 0.3, limit: float = 3.0) -> None:
+    """Swallow frames a stopping 0x27 still sends (late tags, 0x15 no-tag errors),
+    or the next command takes one of them as its reply."""
+    end = time.monotonic() + limit
+    last = time.monotonic()
+    while time.monotonic() < end and time.monotonic() - last < quiet:
+        if ser.read(ser.in_waiting or 1):
+            last = time.monotonic()
+    ser.reset_input_buffer()
+
+
 def run_stats(
     ser, duration: float, raw: bool, toggle: Optional[float] = None, query=None
 ) -> Dict[str, dict]:
@@ -170,6 +181,7 @@ def run_stats(
             ser.write(rmt01.multi_inventory_command())
             last_frame = now
     ser.write(rmt01.read_command(rmt01.CMD_STOP_MULTI))
+    drain(ser)
     windows = max(1, round(duration / WINDOW))
     result = {}
     for epc, times in sorted(reads.items()):
@@ -269,6 +281,7 @@ def run_matrix(ser, args, expected: List[str]) -> List[dict]:
             select_reset=False,
         )
         apply_settings(ser, ns)
+        applied = read_settings(ser, args.raw)
         stats = run_stats(ser, args.duration, args.raw, toggle, [q, session])
         stats, missing = with_expected(stats, expected, args.duration)
         results.append(
@@ -278,6 +291,7 @@ def run_matrix(ser, args, expected: List[str]) -> List[dict]:
                 "toggle_s": toggle,
                 "hop": hop,
                 "demod": demod,
+                "applied": {k: applied.get(k) for k in ("power_dbm", "query", "demod")},
                 "missing": missing,
                 "summary": summarize(stats, args.worst),
                 "stats": stats,
