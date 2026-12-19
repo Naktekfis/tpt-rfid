@@ -4,6 +4,7 @@ TTL, the capture loop with a fake clock, and the routes' access rules."""
 from __future__ import annotations
 
 import os
+import re
 import time
 
 import pytest
@@ -223,7 +224,11 @@ def test_booth_flow_and_public_download(client, booth):
 
     # the visitor's phone: no session at all
     phone = app_module.app.test_client()
-    assert phone.get("/pb/" + token).status_code == 200
+    page = phone.get("/pb/" + token)
+    assert page.status_code == 200
+    # Cloudflare Access bypasses only /pb/*: the page may not load anything else.
+    refs = re.findall(r'(?:src|href)="([^"]+)"', page.get_data(as_text=True))
+    assert refs and all(r.startswith("/pb/") or r.startswith("data:") for r in refs), refs
     img = phone.get("/pb/{}/foto.jpg?dl=1".format(token))
     assert img.status_code == 200 and img.mimetype == "image/jpeg"
     assert "attachment" in img.headers["Content-Disposition"]

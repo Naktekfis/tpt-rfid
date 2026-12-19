@@ -1,4 +1,4 @@
-/* Photobooth: admin setup (.pb-setup), station booth (.booth), public download (.pbdl). */
+/* Photobooth: admin setup (.pb-setup) and station booth (.booth). The public download page has its own inline CSS. */
 
 /* ---------- admin setup ---------- */
 .pb-setup { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-6, 24px); align-items: start; }
@@ -56,11 +56,3 @@
   .booth__exit { position: fixed; top: 12px; right: 12px; }
 }
 
-/* ---------- public download (visitor's phone) ---------- */
-.pbdl { margin: 0; background: var(--c-dark-2); color: var(--c-on-dark); font-family: var(--font-sans); }
-.pbdl__main { max-width: 480px; margin: 0 auto; padding: 24px 20px 40px; display: flex; flex-direction: column; gap: 16px; text-align: center; }
-.pbdl__main h1 { margin: 8px 0 0; font-size: 24px; }
-.pbdl__photo { width: 100%; height: auto; border-radius: 8px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4); }
-.pbdl__btn { display: block; padding: 16px; border-radius: 8px; background: var(--c-accent); color: var(--c-ink); font-weight: 700; font-size: 18px; text-decoration: none; }
-.pbdl__note { margin: 0; color: var(--c-on-dark-soft); font-size: 14px; }
-.pbdl__foot { margin: 16px 0 0; color: var(--c-on-dark-subtle); font-size: 12px; }
