@@ -11,7 +11,9 @@ ssh -o BatchMode=yes -o ConnectTimeout=10 "$HOST" "set -e
 cd tpt-rfid
 git fetch -q origin '$BRANCH'
 git checkout -q -f -B '$BRANCH' 'origin/$BRANCH'
-kill -HUP \$(systemctl show -p MainPID --value tpt-rfid)
+# TERM the worker (not HUP): two overlapping workers fight over the PN532.
+kill -TERM \$(pgrep -P \$(systemctl show -p MainPID --value tpt-rfid))
+sleep 3
 for _ in \$(seq 1 30); do
     sleep 2
     curl -fsS -o /dev/null --max-time 5 http://127.0.0.1:5000/api/devices/status \
