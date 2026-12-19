@@ -1,4 +1,5 @@
 import os
+import tempfile
 
 # Must be set before `app` is imported (config.py reads env at import time;
 # load_dotenv does not override variables that are already set).
@@ -7,6 +8,8 @@ os.environ["FLASK_ENV"] = "development"
 os.environ["SECRET_KEY"] = "test"
 os.environ["RFID_READER_ENABLED"] = "false"  # mock reader, whatever .env says
 os.environ["NFC_READER_ENABLED"] = "false"
+# Staging tests on the Jetson run beside the live app, which holds the real locks.
+os.environ["TPT_RFID_LOCK_DIR"] = tempfile.mkdtemp(prefix="tpt-rfid-test-locks-")
 os.environ["CAMERA_ENABLED"] = "false"  # mock camera, whatever .env says
 os.environ["RFID_PRESENCE_PROFILES"] = ""  # no learned-gap file from tests
 os.environ["LOAN_REMINDERS_ENABLED"] = "false"  # never mail real people from tests
