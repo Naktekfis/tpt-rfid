@@ -273,6 +273,9 @@
 
     const REASONS = { stop: 'Stop', size: 'otomatis (batas ukuran/waktu)', interrupted: 'terhenti (restart)', recording: 'sedang merekam' };
 
+    // The Android app's WebView refuses downloads.
+    const IN_APP = !!(window.TptNative && typeof window.TptNative.postMessage === 'function');
+
     async function loadSessions() {
         const body = $('sessions-body');
         let result;
@@ -283,7 +286,8 @@
             body.appendChild(h('tr', null, h('td', { text: f.file }), h('td', { text: f.label || '-' }), h('td', { text: wib(f.started_utc) }),
                 h('td', { class: 'num', text: f.duration_s === null ? '-' : clock(f.duration_s) }), h('td', { class: 'num', text: num(f.lines) }),
                 h('td', { class: 'num', text: size(f.size) }), h('td', { text: REASONS[f.stop_reason] || f.stop_reason }),
-                h('td', null, h('a', { href: API + '/sessions/' + encodeURIComponent(f.file), download: f.file, text: 'Unduh' }))));
+                h('td', null, IN_APP ? h('span', { class: 'muted', text: 'Unduh dari PC' })
+                    : h('a', { href: API + '/sessions/' + encodeURIComponent(f.file), download: f.file, text: 'Unduh' }))));
         });
         if (!body.children.length) body.appendChild(h('tr', null, h('td', { colspan: '8', class: 'empty', text: 'Belum ada sesi tersimpan.' })));
     }

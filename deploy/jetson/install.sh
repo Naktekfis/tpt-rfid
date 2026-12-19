@@ -50,6 +50,16 @@ if [ "$(uname -m)" != aarch64 ]; then
     echo "Warning: not aarch64 ($(uname -m)); this script targets the Jetson Nano." >&2
 fi
 
+case "${BIND%:*}" in
+    127.*|localhost|\[::1\]|::1) ;;
+    *)
+        if ! grep -qs '^ADMIN_PIN_HASH=' "$APP_DIR/.env"; then
+            echo "Refusing TPT_RFID_BIND=$BIND: it is not loopback and .env has no ADMIN_PIN_HASH" >&2
+            echo "(the default PIN 133133 would be open to the LAN). Run scripts/set_admin_pin.py first." >&2
+            exit 1
+        fi ;;
+esac
+
 step "System packages"
 run sudo apt-get update
 run sudo apt-get install -y "$PYTHON" "$PYTHON-venv" "$PYTHON-dev" curl unclutter

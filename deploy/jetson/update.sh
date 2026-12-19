@@ -11,16 +11,28 @@
 # keeps the modules it already imported); failed tests reinstall the old ones.
 # .env, instance/, uploads/, models/ and .venv/ are git-ignored and never touched.
 set -Eeuo pipefail
+# An ssh drop must not kill a half-done deploy (the ERR trap still rolls back).
+trap '' HUP
 
 TAG="${1:-}"
 APP_DIR="${APP_DIR:-$HOME/tpt-rfid}"
 DEPLOY_ROOT="${DEPLOY_ROOT:-$HOME/tpt-deploys}"
 SERVICE=tpt-rfid
-HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:5000/api/devices/status}"
+HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:5000/healthz}"
+# Deployed apps older than /healthz answer 404 there; fall back to this one.
+HEALTH_FALLBACK_URL="${HEALTH_FALLBACK_URL:-http://127.0.0.1:5000/api/devices/status}"
 PY="$APP_DIR/.venv/bin/python"
 
 say() { printf '\n== %s\n' "$*"; }
 die() { printf 'update.sh: %s\n' "$*" >&2; exit 1; }
+# Packages as they were before this deploy; the rollback reinstalls from it.
+pip_restore() { "$PY" -m pip install -q -r "$RUN/freeze-before.txt"; }
+healthy() {
+    local code
+    code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 "$HEALTH_URL" 2>/dev/null || true)"
+    [ "$code" = 404 ] && curl -fsS -o /dev/null --max-time 5 "$HEALTH_FALLBACK_URL" && return 0
+    [[ "$code" =~ ^2 ]]
+}
 pip_install() { (cd "$1" && "$PY" -m pip install -q -r requirements.txt -r requirements-cv.txt -r requirements-nfc.txt); }
 
 [[ "$TAG" =~ ^v[0-9]{4}\.[0-9]{2}\.[0-9]{2}(\.[0-9]+)?$ ]] || die "bad tag '$TAG' (want vYYYY.MM.DD[.N])"
@@ -45,23 +57,25 @@ say "tests in staging worktree"
 git worktree add --detach "$RUN/stage" "$NEW" >/dev/null 2>&1
 if [ "$REQS_CHANGED" = 1 ]; then
     say "requirements changed: pip install"
+    "$PY" -m pip freeze > "$RUN/freeze-before.txt"
     if ! pip_install "$RUN/stage"; then
-        pip_install "$APP_DIR" || true
+        pip_restore || true
         die "pip install failed for $TAG; old requirements reinstalled, code untouched"
     fi
 fi
 if ! (cd "$RUN/stage" && "$PY" -m pytest -q -p no:cacheprovider 2>&1 | tail -5; exit "${PIPESTATUS[0]}"); then
     if [ "$REQS_CHANGED" = 1 ]; then
         say "reinstall the old requirements"
-        pip_install "$APP_DIR" || echo "pip reinstall of the old requirements failed: check $PY"
+        pip_restore || echo "pip reinstall of the old requirements failed: check $PY"
     fi
     die "tests failed for $TAG; code untouched"
 fi
 rm -rf "$RUN/stage" && git worktree prune
 
 say "backup (code tree + DB)"
-tar -czf "$RUN/code-before.tgz" --exclude=.git --exclude=.venv --exclude=instance \
-    --exclude=uploads --exclude=models --exclude=__pycache__ .
+tar -czf "$RUN/code-before.tgz" --exclude=.git --exclude=.venv --exclude=venv --exclude=instance \
+    --exclude=uploads --exclude=models --exclude=__pycache__ --exclude=build \
+    --exclude=demo --exclude=desktop --exclude=android --exclude=node_modules .
 git status --short > "$RUN/status-before.txt"
 TPT_RFID_BACKUP_DIR="$RUN" TPT_RFID_BACKUP_KEEP=1 "$PY" deploy/jetson/backup_db.py
 
@@ -83,7 +97,7 @@ reload_and_check() {
     # The site is down until the new worker has imported the app (no overlap).
     for _ in $(seq 1 60); do
         sleep 2
-        if curl -fsS -o /dev/null --max-time 5 "$HEALTH_URL"; then
+        if healthy; then
             [ "$(systemctl is-active "$SERVICE")" = active ] || return 1
             [ "$(main_pid)" = "$pid" ] || { echo "master restarted"; return 1; }
             [ "$(restarts)" = "$before" ] || { echo "NRestarts changed"; return 1; }
@@ -92,7 +106,7 @@ reload_and_check() {
             return 0
         fi
     done
-    echo "no healthy response from $HEALTH_URL"
+    echo "no healthy response from $HEALTH_URL (fallback $HEALTH_FALLBACK_URL)"
     return 1
 }
 
@@ -103,9 +117,13 @@ rollback() {
     git checkout -q -f --detach "$PREV"
     tar -xzf "$RUN/code-before.tgz"
     if [ "$REQS_CHANGED" = 1 ]; then
-        pip_install "$APP_DIR" || true
+        # shortcut: packages new in $TAG stay installed (harmless), old ones return to their versions.
+        pip_restore || true
     fi
     reload_and_check || echo "ROLLBACK UNHEALTHY: check 'systemctl status $SERVICE'"
+    # The DB is not restored: rows written since the backup would be lost.
+    echo "DB backup (restore by hand only if the data is bad):"
+    echo "  sudo systemctl stop $SERVICE; cp \"$(ls -1 "$RUN"/tpt_rfid-*.db | tail -1)\" <path of instance/tpt_rfid.db>; sudo systemctl start $SERVICE"
     die "deploy of $TAG failed and was rolled back (log: $RUN/update.log)"
 }
 
@@ -123,4 +141,7 @@ if [ -n "$LEFT" ]; then
     echo "untracked/modified files left in the tree (not removed):"
     echo "$LEFT"
 fi
+# Keep the newest 10 deploy run dirs (never the current one; probe dirs and .bak/.db files stay).
+ls -1dt "$DEPLOY_ROOT"/*-v[0-9]*/ | grep -vxF "$RUN/" | tail -n +10 | xargs -r -d '\n' rm -rf -- || true
+
 say "deployed $TAG ($NEW). Station browser may need Ctrl+Shift+R for new JS/CSS."

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import zipfile
 
 import openpyxl
 
@@ -148,3 +149,32 @@ def test_register_rules(client, database):
     assert res.status_code == 200
     s = database.get_student_by_nim("13300001")
     assert (s["name"], s["email"], s["phone"]) == ("Ani Roster", "13300001@mahasiswa.itb.ac.id", "")
+
+
+def test_read_rows_row_cap():
+    rows = [[f"{13300000 + i}", "A"] for i in range(roster.MAX_ROWS)]
+    assert len(roster.read_rows("a.xlsx", xlsx(rows))) == roster.MAX_ROWS
+    for name, data in (
+        ("a.xlsx", xlsx(rows + [["13399999", "B"]])),
+        ("a.csv", "\n".join(f"{r[0]},A" for r in rows + [["13399999"]]).encode()),
+    ):
+        try:
+            roster.read_rows(name, data)
+        except ValueError:
+            continue
+        raise AssertionError(name)
+
+
+def test_upload_refuses_zip_bomb_and_no_sheet(client):
+    admin_session(client)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("big.xml", b"0" * (roster.MAX_UNZIPPED + 1))
+    assert len(buf.getvalue()) < 2 * 1024 * 1024
+    assert upload(client, buf.getvalue(), "r.xlsx").status_code == 400
+    wb = openpyxl.Workbook()
+    wb.remove(wb.active)
+    wb.create_chartsheet()
+    out = io.BytesIO()
+    wb.save(out)
+    assert upload(client, out.getvalue(), "r.xlsx").status_code == 400

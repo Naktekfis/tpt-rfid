@@ -26,6 +26,7 @@ from flask import (
     send_file,
 )
 from flask_mail import Mail, Message
+from sqlalchemy import text
 from flask_limiter import Limiter
 from flask_migrate import Migrate
 from flask_wtf.csrf import CSRFError, CSRFProtect
@@ -79,6 +80,26 @@ def static_cache_buster(endpoint, values):
             )
         except OSError:
             pass
+
+
+@app.after_request
+def frame_policy(resp):
+    """No page is framed by another origin (nothing in the app embeds frames either)."""
+    resp.headers.setdefault(
+        "Content-Security-Policy", "frame-src 'self'; frame-ancestors 'self'"
+    )
+    return resp
+
+
+@app.route("/healthz")
+def healthz():
+    """Liveness for the deploy health check: the DB answers."""
+    try:
+        db.session.execute(text("SELECT 1"))
+    except Exception:  # request boundary: report 503 instead of a 500 page
+        logger.exception("healthz: database check failed")
+        return jsonify(ok=False), 503
+    return jsonify(ok=True)
 
 
 # Configure Flask-Mail

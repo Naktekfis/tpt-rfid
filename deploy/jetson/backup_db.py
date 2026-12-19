@@ -43,6 +43,11 @@ def backup(
     try:
         source.backup(target)
         result = target.execute("PRAGMA quick_check").fetchone()[0]
+    except BaseException:
+        target.close()
+        source.close()
+        dest.unlink()  # never leave a partial copy for prune to count
+        raise
     finally:
         target.close()
         source.close()

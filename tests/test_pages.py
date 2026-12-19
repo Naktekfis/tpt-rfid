@@ -213,3 +213,20 @@ def test_old_kiosk_env_still_sets_the_station_session(monkeypatch):
     assert _station_env("SESSION_SECONDS", "60") == "45"
     monkeypatch.setenv("STATION_SESSION_SECONDS", "90")
     assert _station_env("SESSION_SECONDS", "60") == "90"
+
+
+def test_healthz_ok_and_503(client, monkeypatch):
+    import app as app_module
+
+    assert client.get("/healthz").get_json() == {"ok": True}
+
+    def boom(*a, **k):
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(app_module.db.session, "execute", boom)
+    assert client.get("/healthz").status_code == 503
+
+
+def test_pages_carry_frame_policy(client):
+    csp = client.get("/station").headers["Content-Security-Policy"]
+    assert "frame-ancestors 'self'" in csp

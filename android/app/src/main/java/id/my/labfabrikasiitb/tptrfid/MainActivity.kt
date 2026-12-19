@@ -18,6 +18,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -56,6 +57,8 @@ class MainActivity : ComponentActivity() {
         cameraRequest?.let { if (granted) it.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) else it.deny() }
         cameraRequest = null
     }
+
+    private var rendererGone = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -120,7 +123,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        web.saveState(outState)
+        if (!rendererGone) web.saveState(outState) // a dead renderer's state would restore a broken page
     }
 
     override fun onResume() {
@@ -193,8 +196,17 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
+            // Cloudflare 502/530 while the tunnel or the Jetson is down.
+            if (request.isForMainFrame && errorResponse.statusCode >= 500) {
+                bridge.onNavigation()
+                offline.visibility = View.VISIBLE
+            }
+        }
+
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
             bridge.onNavigation()
+            rendererGone = true
             recreate()
             return true
         }

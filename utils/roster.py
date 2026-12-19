@@ -41,17 +41,62 @@ def _text(value) -> str:
     return "" if value is None else str(value).strip()
 
 
+MAX_ROWS = 5000  # one department; also stops a sheet that declares millions of rows
+MAX_UNZIPPED = 20 * 1024 * 1024
+MAX_RATIO = 100
+
+
+def _check_zip(data: bytes) -> None:
+    """Refuse a decompression bomb before openpyxl inflates anything."""
+    try:
+        infos = zipfile.ZipFile(io.BytesIO(data)).infolist()
+    except zipfile.BadZipFile as exc:
+        raise ValueError("File Excel tidak dapat dibaca") from exc
+    if sum(i.file_size for i in infos) > MAX_UNZIPPED or any(
+        # small parts of a real workbook (empty styled rows) can compress far past 100x
+        i.file_size > 1024 * 1024 and i.file_size > MAX_RATIO * max(i.compress_size, 1)
+        for i in infos
+    ):
+        raise ValueError("File Excel tidak wajar (isi terlalu besar setelah dibuka)")
+
+
+def _capped(rows) -> list:
+    out = []
+    for row in rows:
+        if len(out) >= MAX_ROWS:
+            raise ValueError(f"Terlalu banyak baris (maks. {MAX_ROWS})")
+        out.append(row)
+    return out
+
+
 def read_rows(filename: str, data: bytes) -> list:
     """Cell text of every row. Raises ValueError for an unreadable file."""
     name = filename.lower()
     if name.endswith(".xlsx"):
+        _check_zip(data)
         try:
-            wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
-        except (zipfile.BadZipFile, InvalidFileException, KeyError, OSError) as exc:
+            wb = openpyxl.load_workbook(
+                io.BytesIO(data), read_only=True, data_only=True
+            )
+        except (
+            zipfile.BadZipFile,
+            InvalidFileException,
+            KeyError,
+            OSError,
+            AttributeError,
+        ) as exc:
             raise ValueError("File Excel tidak dapat dibaca") from exc
-        rows = [[_text(c) for c in row] for row in wb.active.iter_rows(values_only=True)]
-        wb.close()
-        return rows
+        try:
+            if wb.active is None:
+                raise ValueError("Sheet tidak ditemukan")
+            return _capped(
+                (
+                    [_text(c) for c in row]
+                    for row in wb.active.iter_rows(values_only=True)
+                )
+            )
+        finally:
+            wb.close()
     if name.endswith(".csv"):
         try:
             text = data.decode("utf-8-sig")
@@ -61,7 +106,9 @@ def read_rows(filename: str, data: bytes) -> list:
             dialect = csv.Sniffer().sniff(text[:2048], delimiters=",;\t")
         except csv.Error:
             dialect = csv.excel
-        return [[c.strip() for c in row] for row in csv.reader(io.StringIO(text), dialect)]
+        return _capped(
+            [c.strip() for c in row] for row in csv.reader(io.StringIO(text), dialect)
+        )
     raise ValueError("File harus .xlsx atau .csv")
 
 

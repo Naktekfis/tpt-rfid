@@ -222,6 +222,12 @@
     });
     $('btn-csv').addEventListener('click', function () { download('csv', $('btn-csv')); });
     $('btn-xlsx').addEventListener('click', function () { download('xlsx', $('btn-xlsx')); });
+    // The Android app's WebView refuses downloads: no CSV/Excel buttons there (use a PC).
+    if (window.TptNative && typeof window.TptNative.postMessage === 'function') {
+        document.querySelectorAll('#btn-csv, #btn-xlsx, [data-click="btn-csv"], [data-click="btn-xlsx"]').forEach(function (el) {
+            (el.parentElement && el.parentElement.tagName === 'LI' ? el.parentElement : el).hidden = true;
+        });
+    }
     $('btn-email').addEventListener('click', openEmail);
     $('email-form').addEventListener('submit', sendEmail);
     $('email-cancel').addEventListener('click', function () { $('email-dialog').close(); });
