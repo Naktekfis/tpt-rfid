@@ -40,6 +40,15 @@ let win = null;
 let lastBounce = 0;
 let cameraAsked = false;
 
+// Origin of a URL from Electron; a malformed one must deny, not throw inside a permission handler.
+function originOf(url) {
+  try {
+    return new URL(url || 'about:blank').origin;
+  } catch {
+    return 'null';
+  }
+}
+
 function isOurs(contents) {
   return !!win && !win.isDestroyed() && contents === win.webContents;
 }
@@ -48,7 +57,9 @@ function isOurs(contents) {
 function bounceHome() {
   const now = Date.now();
   if (now - lastBounce < 5000) {
-    dialog.showMessageBox(win, { type: 'warning', title: APP_NAME, message: 'Halaman ini tidak tersedia di aplikasi admin.' });
+    // Do not leave the denied page on screen: home again after the user saw why (user-paced, no loop).
+    dialog.showMessageBox(win, { type: 'warning', title: APP_NAME, message: 'Halaman ini tidak tersedia di aplikasi admin.' })
+      .then(() => { if (win && !win.isDestroyed()) win.loadURL(START_URL).catch(() => {}); });
     return;
   }
   lastBounce = now;
@@ -62,6 +73,10 @@ function guardNavigation(contents) {
     if (url.startsWith(cfg.ORIGIN + '/')) bounceHome();
   };
   contents.on('will-navigate', block);
+  // will-navigate/will-redirect cover the main frame only; an iframe must not load other sites.
+  contents.on('will-frame-navigate', (details) => {
+    if (!details.isMainFrame && policy.classify(details.url, cfg) === 'deny') details.preventDefault();
+  });
   contents.on('will-redirect', block);
   // History back/forward is not cancelable: check where it landed.
   contents.on('did-navigate', (event, url) => {
@@ -75,7 +90,7 @@ function guardSession(ses) {
   ses.setPermissionCheckHandler((contents, permission, origin, details) => {
     if (!contents || !isOurs(contents)) return false;
     return policy.canUse({
-      permission, origin: new URL(details.requestingUrl || origin || 'about:blank').origin,
+      permission, origin: originOf(details.requestingUrl || origin),
       isMainFrame: details.isMainFrame, pageUrl: contents.getURL(),
       mediaTypes: details.mediaType ? [details.mediaType] : [],
     }, cfg);
@@ -83,7 +98,7 @@ function guardSession(ses) {
 
   ses.setPermissionRequestHandler(async (contents, permission, callback, details) => {
     const ok = isOurs(contents) && policy.canUse({
-      permission, origin: new URL(details.requestingUrl || 'about:blank').origin,
+      permission, origin: originOf(details.requestingUrl),
       isMainFrame: details.isMainFrame, pageUrl: contents.getURL(), mediaTypes: details.mediaTypes,
     }, cfg);
     if (!ok) return callback(false);
@@ -107,7 +122,7 @@ function guardSession(ses) {
     const usb = ports.filter((p) => p.vendorId);
     if (usb.length) ports = usb;
     const ok = isOurs(contents) && policy.canUse({
-      permission: 'serial', origin: new URL(contents.getURL()).origin, isMainFrame: true, pageUrl: contents.getURL(),
+      permission: 'serial', origin: originOf(contents.getURL()), isMainFrame: true, pageUrl: contents.getURL(),
     }, cfg);
     if (!ok || !ports.length) {
       if (ok) dialog.showMessageBox(win, { type: 'info', title: APP_NAME, message: 'Reader USB tidak ditemukan. Periksa kabel dan driver.' });
