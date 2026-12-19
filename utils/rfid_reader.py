@@ -1053,8 +1053,11 @@ def create_rfid_reader(
         from .rmt01_reader import RMT01Reader, VX6336Beeper
 
         # One VX6336 beeps for every reader; MultiReader beeps the primary only.
+        # An inventorying VX6336 holds its port, so it beeps itself instead.
         beeper = (
-            VX6336Beeper(beeper_port, kwargs.get("addr", 0)) if beeper_port else None
+            VX6336Beeper(beeper_port, kwargs.get("addr", 0))
+            if beeper_port and not vx6336_ports
+            else None
         )
         options = dict(
             absent_timeout=kwargs.get("absent_timeout", 2.5),
@@ -1075,6 +1078,8 @@ def create_rfid_reader(
             )
             for p in vx6336_ports or []
         ]
+        if vx6336_ports:
+            primary = len(readers) - len(vx6336_ports)  # first VX6336: the buzzer
         return MultiReader(readers, primary=primary) if len(readers) > 1 else readers[0]
     if model == "vx6436":
         from .vx6436_reader import VX6436Reader as reader_class

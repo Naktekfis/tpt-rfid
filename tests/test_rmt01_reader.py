@@ -144,10 +144,16 @@ def test_factory(monkeypatch):
     )
     assert isinstance(two, MultiReader) and all(r.beeper is None for r in two.readers)
     dual = create_rfid_reader(
-        enabled=True, model="rmt01", port="/dev/a", vx6336_ports=["/dev/v"]
+        enabled=True,
+        model="rmt01",
+        port="/dev/a",
+        beeper_port="/dev/v",
+        vx6336_ports=["/dev/v"],
     )
     assert [r.mode for r in dual.readers][1] == "vx6336"
     assert dual.readers[1].port == "/dev/v" and not dual.readers[1].port_fallback
+    # The inventorying VX6336 beeps; no second handle on its port.
+    assert dual.primary is dual.readers[1] and dual.readers[0].beeper is None
     # Legacy models ignore the RMT01 options.
     assert (
         create_rfid_reader(
