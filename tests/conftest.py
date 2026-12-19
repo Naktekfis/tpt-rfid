@@ -11,6 +11,8 @@ os.environ["NFC_READER_ENABLED"] = "false"
 # Staging tests on the Jetson run beside the live app, which holds the real locks.
 os.environ["TPT_RFID_LOCK_DIR"] = tempfile.mkdtemp(prefix="tpt-rfid-test-locks-")
 os.environ["CAMERA_ENABLED"] = "false"  # mock camera, whatever .env says
+# A separate photobooth host keeps its /pb-only lock under test (the production default is the admin host).
+os.environ["PHOTOBOOTH_BASE_URL"] = "https://foto.labfabrikasi-itb.my.id"
 os.environ["RFID_PRESENCE_PROFILES"] = ""  # no learned-gap file from tests
 os.environ["LOAN_REMINDERS_ENABLED"] = "false"  # never mail real people from tests
 

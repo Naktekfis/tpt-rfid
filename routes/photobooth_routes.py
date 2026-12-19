@@ -39,7 +39,7 @@ def create_photobooth_blueprint(booth, admin_required, limiter, config, qr_png, 
     base_url = (config.get("PHOTOBOOTH_BASE_URL") or config.get("PHONE_BASE_URL") or "").rstrip("/")
     public_host = public_hostname(config.get("PHOTOBOOTH_BASE_URL"), config.get("PHONE_BASE_URL"))
     pass_seconds = float(config.get("PHOTOBOOTH_SESSION_HOURS", 12)) * 3600
-    ttl_days = float(config.get("PHOTOBOOTH_TTL_DAYS", 7))
+    ttl_days = float(config.get("PHOTOBOOTH_TTL_DAYS", 0))
     public_limit = limiter.limit("300 per minute", key_func=ip_key) if ip_key else limiter.limit("300 per minute")
 
     def booth_required(f):

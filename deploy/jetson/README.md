@@ -6,7 +6,7 @@ Files for running tpt-rfid on the Jetson Nano 4GB (JetPack 4.6.x, Ubuntu 18.04).
 |---|---|---|
 | `install.sh` | — | Runs everything below. `DRY_RUN=1` prints the commands and renders the files to `build/jetson-dry-run/` |
 | `99-tpt-rfid-reader.rules` | `/etc/udev/rules.d/` | Readers → `/dev/rfid-reader-1` (also `/dev/rfid-reader`) and `/dev/rfid-reader-2` by USB port, group `dialout` |
-| `tpt-rfid.service` | `/etc/systemd/system/` | gunicorn, 1 worker, 4 threads, binds `127.0.0.1:5000` |
+| `tpt-rfid.service` | `/etc/systemd/system/` | gunicorn, 1 worker, 8 threads, binds `127.0.0.1:5000` |
 | `tpt-rfid-backup.{service,timer}` | `/etc/systemd/system/` | Daily 03:00 SQLite backup via `backup_db.py`, keeps 14 |
 | `station.sh` + `tpt-rfid-station.desktop` | `~/.config/autostart/` | Waits for the app, then opens Chromium (or Firefox) in kiosk mode |
 

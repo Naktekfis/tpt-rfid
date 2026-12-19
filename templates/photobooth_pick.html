@@ -6,7 +6,7 @@
 {% block content %}
 <div class="pb-pick">
 <div class="page-head">
-    <div><h1>Photobooth</h1><p>Pilih tata letak, lalu mulai. Pengunjung mengunduh hasilnya dengan memindai QR. Foto disimpan {{ config.PHOTOBOOTH_TTL_DAYS|int }} hari.</p></div>
+    <div><h1>Photobooth</h1><p>Pilih tata letak, lalu mulai. Pengunjung mengunduh hasilnya dengan memindai QR.{% if config.PHOTOBOOTH_TTL_DAYS|int > 0 %} Foto disimpan {{ config.PHOTOBOOTH_TTL_DAYS|int }} hari.{% endif %}</p></div>
 </div>
 {% if not available %}
 <p class="status status--warn" role="status">Photobooth tidak bisa dipakai: {{ reason }}</p>

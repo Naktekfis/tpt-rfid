@@ -39,7 +39,7 @@
             {% endfor %}
         </div>
         {% endif %}
-        <p class="note">Di iPhone: tekan lama foto, lalu pilih "Simpan ke Foto". Link ini berlaku {{ ttl_days }} hari sejak foto diambil.</p>
+        <p class="note">Di iPhone: tekan lama foto, lalu pilih "Simpan ke Foto".{% if ttl_days > 0 %} Link ini berlaku {{ ttl_days }} hari sejak foto diambil.{% endif %}</p>
         {% else %}
         <h1>Foto tidak ditemukan</h1>
         <p class="note">Link sudah kedaluwarsa atau foto sudah dihapus.</p>

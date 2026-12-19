@@ -235,12 +235,11 @@ class Config:
     # Photobooth (Lainnya ▸ Photobooth, utils/photobooth.py): strips stay in
     # PHOTOBOOTH_DIR (unset: instance/photobooth) for the visitor's QR download.
     PHOTOBOOTH_DIR = os.getenv("PHOTOBOOTH_DIR")
-    # QR links point here: a tunnel hostname WITHOUT Cloudflare Access (the
-    # admin host requires an OTP login). On this host the app serves /pb/* only.
-    PHOTOBOOTH_BASE_URL = os.getenv(
-        "PHOTOBOOTH_BASE_URL", "https://foto.labfabrikasi-itb.my.id"
-    )
-    PHOTOBOOTH_TTL_DAYS = float(os.getenv("PHOTOBOOTH_TTL_DAYS", "7"))
+    # QR links point here; empty = PHONE_BASE_URL (the admin host, with a
+    # Cloudflare Access Bypass for /pb). A separate host is locked to /pb/*.
+    PHOTOBOOTH_BASE_URL = os.getenv("PHOTOBOOTH_BASE_URL", "")
+    # Days a link lives; 0 = never (only the size cap removes old sets).
+    PHOTOBOOTH_TTL_DAYS = float(os.getenv("PHOTOBOOTH_TTL_DAYS", "0"))
     PHOTOBOOTH_COUNTDOWN = int(os.getenv("PHOTOBOOTH_COUNTDOWN", "3"))
     # Each shot switches the camera to this size during its countdown (the
     # driver picks its nearest, usually the largest it has), then back to

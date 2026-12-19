@@ -198,9 +198,9 @@ class PhotoboothStore:
     """One set per token: the strip <token>.jpg and the plain shots
     <token>.1.jpg … <token>.N.jpg (tokens never hold a dot), N ≤ 49, and their
     thumbnails at <token>.51.jpg … (index 50 + n). A set is kept
-    ttl_days; the oldest sets go first when the folder passes max_bytes."""
+    ttl_days (0 = no expiry); the oldest sets go first when the folder passes max_bytes."""
 
-    def __init__(self, directory: str, ttl_days: float = 7.0, max_bytes: int = 1024**3, clock: Callable[[], float] = time.time):
+    def __init__(self, directory: str, ttl_days: float = 0.0, max_bytes: int = 1024**3, clock: Callable[[], float] = time.time):
         self.directory = directory
         self.ttl = ttl_days * 86400.0
         self.max_bytes = max_bytes
@@ -242,7 +242,7 @@ class PhotoboothStore:
             mtime = os.path.getmtime(strip)
         except OSError:
             return None
-        if self._clock() - mtime > self.ttl or not os.path.isfile(path):
+        if (self.ttl > 0 and self._clock() - mtime > self.ttl) or not os.path.isfile(path):
             return None
         return path
 
@@ -290,7 +290,7 @@ class PhotoboothStore:
             alive = []
             for files in sets.values():
                 newest = max(m for m, _, _ in files)
-                if now - newest > self.ttl:
+                if self.ttl > 0 and now - newest > self.ttl:
                     for _, _, path in files:
                         self._remove(path)
                 else:
@@ -586,7 +586,7 @@ def build_photobooth(app, camera, beep=None) -> Photobooth:
     overlay_dir = os.path.join(app.static_folder, "photobooth", "overlays")
     store = PhotoboothStore(
         cfg.get("PHOTOBOOTH_DIR") or os.path.join(app.instance_path, "photobooth"),
-        ttl_days=float(cfg.get("PHOTOBOOTH_TTL_DAYS", 7)),
+        ttl_days=float(cfg.get("PHOTOBOOTH_TTL_DAYS", 0)),
         max_bytes=int(cfg.get("PHOTOBOOTH_MAX_STORAGE_BYTES", 1024**3)),
     )
     unavailable = None

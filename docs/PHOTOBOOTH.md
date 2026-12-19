@@ -75,7 +75,7 @@ start(layout, shoot) ─▶ [waiting] ─shoot()─▶ [countdown 3-2-1] ─▶ 
 
 - Folder `PHOTOBOOTH_DIR` (default `instance/photobooth/`, tidak ikut git dan tidak dilayani `/static`).
 - Satu **set** per token: `<token>.jpg` (strip) dan `<token>.1.jpg` … `<token>.N.jpg` (polos) dan thumbnail `<token>.51.jpg` … (indeks 50 + n). Token berasal dari `secrets.token_urlsafe(16)` (128 bit, karakter `[A-Za-z0-9_-]`, tanpa titik). Strip ditulis terakhir sebagai penanda set lengkap. Setiap file ditulis lewat `.tmp` lalu `os.replace`.
-- `get(token, index)` memvalidasi token dengan `TOKEN_RE` dan index 0–99, lalu memeriksa umur strip ≤ `PHOTOBOOTH_TTL_DAYS`.
+- `get(token, index)` memvalidasi token dengan `TOKEN_RE` dan index 0–99, lalu memeriksa umur strip ≤ `PHOTOBOOTH_TTL_DAYS` (dilewati kalau 0).
 - `purge()` dipanggil setiap kali menyimpan: set yang lebih tua dari TTL dihapus, lalu set terlama dibuang sampai total ≤ `PHOTOBOOTH_MAX_STORAGE_BYTES` (dicatat sebagai warning di log). Rute `/pb/*` dibatasi 300 per menit per IP. Penghapusan selalu per set, tidak per file.
 - **Ulangi** memanggil `delete(token)`, yang menghapus seluruh set.
 
@@ -108,12 +108,12 @@ start(layout, shoot) ─▶ [waiting] ─shoot()─▶ [countdown 3-2-1] ─▶ 
 
 Membuka layar booth menyimpan `session["photobooth_until"] = now + PHOTOBOOTH_SESSION_HOURS` (default 12 jam). API booth menerima admin **atau** pass ini, sehingga acara tetap berjalan walaupun sesi login wajah (15 menit) sudah habis. Pass tidak membuka halaman admin lain. Pass dicabut lewat `/api/photobooth/exit` (tombol Keluar).
 
-## Akses publik: subdomain `foto`
+## Akses publik: link di host admin
 
-`admin.labfabrikasi-itb.my.id` ada di balik **Cloudflare Access** (OTP email), sehingga HP pengunjung tidak bisa membuka link di sana. Karena itu QR memakai host terpisah:
+`admin.labfabrikasi-itb.my.id` ada di balik **Cloudflare Access** (OTP email), sehingga HP pengunjung tidak bisa membuka link tanpa pengecualian. Link QR memakai host admin dengan **Access Bypass** untuk path `/pb` (seperti bypass `/p`):
 
-- `PHOTOBOOTH_BASE_URL` (default `https://foto.labfabrikasi-itb.my.id`) menjadi basis link QR. Kalau kosong, dipakai `PHONE_BASE_URL`.
-- **Cloudflare**: di tunnel `tpt-jetson`, tambahkan public hostname `foto.labfabrikasi-itb.my.id` → `http://localhost:5000` **tanpa** Access application. Ini subdomain dari domain yang sama, jadi tidak perlu domain atau sertifikat baru.
+- `PHOTOBOOTH_BASE_URL` (default kosong) menjadi basis link QR. Kalau kosong, dipakai `PHONE_BASE_URL`.
+- **Cloudflare**: di Access, tambahkan aplikasi Bypass untuk `admin.labfabrikasi-itb.my.id/pb`. Host terpisah (mis. `foto.*`) opsional dan bukan default.
 - **Kunci host** (`lock_public_host`, `before_app_request`): kalau `request.host` sama dengan host `foto`, semua path di luar `/pb/` mendapat 404, termasuk untuk browser yang punya cookie admin. Kunci ini hanya aktif kalau host `PHOTOBOOTH_BASE_URL` berbeda dengan host `PHONE_BASE_URL`.
 - Host diambil dari header `Host` yang diteruskan cloudflared. App tidak memakai ProxyFix.
 - Halaman `/pb/<token>` sengaja mandiri (CSS inline, favicon `data:`), sehingga tidak butuh `/static`.
@@ -122,9 +122,9 @@ Membuka layar booth menyimpan `session["photobooth_until"] = now + PHOTOBOOTH_SE
 
 | Variabel | Default | Arti |
 |---|---|---|
-| `PHOTOBOOTH_BASE_URL` | `https://foto.labfabrikasi-itb.my.id` | Basis link QR; host-nya dikunci ke `/pb/*` |
+| `PHOTOBOOTH_BASE_URL` | kosong (`PHONE_BASE_URL`) | Basis link QR; kalau host-nya berbeda, dikunci ke `/pb/*` |
 | `PHOTOBOOTH_DIR` | `instance/photobooth` | Folder penyimpanan |
-| `PHOTOBOOTH_TTL_DAYS` | `7` | Umur link dan file |
+| `PHOTOBOOTH_TTL_DAYS` | `0` | Umur link dan file; 0 = tanpa kedaluwarsa (hanya batas ukuran yang menghapus) |
 | `PHOTOBOOTH_MAX_STORAGE_BYTES` | 1 GiB | Batas folder; set terlama dihapus |
 | `PHOTOBOOTH_COUNTDOWN` | `3` | Detik hitung mundur per shot |
 | `PHOTOBOOTH_STILL_WIDTH` / `_HEIGHT` | `3840` / `2160` | Ukuran yang diminta ke kamera per shot; `0` = tanpa peralihan |

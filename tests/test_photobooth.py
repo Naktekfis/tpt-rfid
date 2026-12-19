@@ -528,3 +528,13 @@ def test_station_quick_entry_only_from_the_station(client, booth):
     assert remote.get("/api/photobooth/slots/orbit-teal_3-photos_band-top").status_code == 401
     remote2 = app_module.app.test_client()
     assert remote2.get("/photobooth", environ_base={"REMOTE_ADDR": "10.0.0.5"}).status_code == 404
+
+
+def test_store_ttl_zero_never_expires(tmp_path):
+    now = [time.time()]
+    store = PhotoboothStore(str(tmp_path), ttl_days=0, clock=lambda: now[0])
+    token = store.save(b"jpeg")
+    now[0] += 400 * 86400
+    assert store.get(token)
+    store.purge()
+    assert store.get(token)

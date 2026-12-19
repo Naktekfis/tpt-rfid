@@ -3,7 +3,7 @@
 {% block extra_head %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static', filename='css/photobooth.css') }}">{% endblock %}
 {% block page %}
 <div class="page-head">
-    <div><h1>Photobooth</h1><p>Pengunjung berfoto di layar station, lalu mengunduh hasilnya dengan memindai QR di HP masing-masing. Foto disimpan {{ config.PHOTOBOOTH_TTL_DAYS|int }} hari lalu terhapus otomatis.</p></div>
+    <div><h1>Photobooth</h1><p>Pengunjung berfoto di layar station, lalu mengunduh hasilnya dengan memindai QR di HP masing-masing.{% if config.PHOTOBOOTH_TTL_DAYS|int > 0 %} Foto disimpan {{ config.PHOTOBOOTH_TTL_DAYS|int }} hari lalu terhapus otomatis.{% else %} Foto disimpan sampai penyimpanan penuh, lalu yang terlama dihapus.{% endif %}</p></div>
 </div>
 {% if not available %}
 <p class="status status--warn" role="status">Photobooth tidak bisa dipakai: {{ reason }}</p>

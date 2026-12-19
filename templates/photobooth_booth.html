@@ -33,7 +33,7 @@
         <section class="booth__view" id="view-done" hidden>
             <h1>Fotomu sudah jadi!</h1>
             <img class="booth__qr" id="qr" alt="QR untuk mengunduh foto" width="280" height="280">
-            <p class="booth__lead">Pindai QR dengan kamera HP untuk mengunduh foto. Link berlaku {{ ttl_days }} hari.</p>
+            <p class="booth__lead">Pindai QR dengan kamera HP untuk mengunduh foto.{% if ttl_days > 0 %} Link berlaku {{ ttl_days }} hari.{% endif %}</p>
             <div class="booth__actions">
                 <button type="button" class="btn btn--secondary" id="retake">Ulangi</button>
                 <button type="button" class="btn btn--primary" id="done">Selesai</button>
