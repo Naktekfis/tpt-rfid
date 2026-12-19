@@ -16,7 +16,8 @@ from typing import Optional
 class DeviceLock:
     def __init__(self, name: str, directory: Optional[str] = None):
         self.path = os.path.join(
-            directory or tempfile.gettempdir(), "tpt-rfid-{}.lock".format(name)
+            directory or os.environ.get("TPT_RFID_LOCK_DIR") or tempfile.gettempdir(),
+            "tpt-rfid-{}.lock".format(name),
         )
         self._fd: Optional[int] = None
 
