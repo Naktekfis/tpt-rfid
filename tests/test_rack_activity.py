@@ -304,3 +304,77 @@ def test_min_reach_ignores_a_small_far_blob(tmp_path):
     rig.run(5)
     kind, _, stats = rig.verdict()
     assert kind == "quiet" and stats["max_reach"] > 0
+
+
+def test_moved_clears_after_three_passing_checks(tmp_path):
+    rig = Rig(tmp_path)
+    rig.run(40)
+    rig.activity.moved, rig.activity._move_ok = True, 0  # an earlier check failed
+    for _ in range(2):
+        rig.activity._check_moved(None)
+    assert rig.activity.moved
+    rig.activity._check_moved(None)
+    assert not rig.activity.moved
+    assert rig.verdict()[0] == "quiet"
+
+
+def dark_rig(tmp_path, dark_quiet):
+    rig = Rig(tmp_path)
+    rig.activity.dark_quiet = dark_quiet
+    rig.run(40)
+    rig.activity.condition = lambda: "suspected_obstruction"  # lights off
+    rig.run(320, rig.base // 12)  # past a move check on the dark background
+    return rig
+
+
+def test_dark_room_never_counts_as_a_moved_camera(tmp_path):
+    rig = dark_rig(tmp_path, dark_quiet=False)
+    assert not rig.activity.moved
+    assert rig.activity.move_check["reason"] == "dark"
+    assert rig.verdict()[:2] == ("unknown", "camera_suspected_obstruction")
+
+
+def test_dark_quiet_flag_judges_stable_darkness_from_the_samples(tmp_path):
+    rig = dark_rig(tmp_path, dark_quiet=True)
+    assert rig.verdict()[0] == "quiet"
+    rig.run(25, rig.base // 12, noisy=False)  # black repeats: frames still arrive
+    assert rig.verdict()[0] == "quiet"
+    rig.activity.condition = lambda: "unavailable"
+    assert rig.verdict()[0] == "unknown"
+
+
+def test_check_since_judges_only_new_samples_and_tolerates_short_unknown():
+    class Scripted:
+        kind = "quiet"
+        calls = []
+
+        def verdict(self, start, end):
+            self.calls.append((start, end))
+            stats = {"max_reach": 0.0, "active_s": 0.0, "coverage": 1.0, "flags": []}
+            return self.kind, "test", stats
+
+    activity = Scripted()
+    gate = RackGate(activity, "enforce", unknown_seconds=15)
+    _, record = gate.decide(1, "E1", 10.0, 12.0)
+    assert gate.check_since(record, 20.0) == "quiet"
+    assert activity.calls[-1] == (11.0, 20.0)
+    activity.kind = "unknown"
+    assert gate.check_since(record, 30.0) == "quiet"  # unknown since 19
+    assert gate.check_since(record, 34.0) == "unknown"
+    activity.kind = "activity"
+    assert gate.check_since(record, 35.0) == "activity"
+
+
+def test_check_since_window_floor_survives_frame_lag_and_still_sees_a_grab(tmp_path):
+    rig = Rig(tmp_path)
+    gate = RackGate(rig.activity, "enforce")
+    rig.run(25, stale=0.2)  # 5 Hz, every frame 0.2 s late
+    _, record = gate.decide(1, "E1", rig.clock.t - 1.0, rig.clock.t)
+    kinds = []
+    for _ in range(40):
+        rig.run(1, stale=0.2)
+        for now in (rig.clock.t, rig.clock.t + 0.1):  # check every 0.1 s
+            kinds.append(gate.check_since(record, now))
+    assert set(kinds) == {"quiet"}
+    rig.run(3, blob(rig.base, 240, 180), stale=0.2)  # a grab inside the window
+    assert gate.check_since(record, rig.clock.t) == "activity"

@@ -192,7 +192,7 @@ def test_experiment_pauses_presence_and_resumes_without_alarm(paused_env, databa
     mode.deactivate()
     clock.t = 13
     service.on_round([])  # resume: judged afresh, as on boot
-    clock.t = 20
+    clock.t = 29  # past the boot grace (15 s)
     service.on_round([])
     assert service.open_alarms() == [] and reader.beeps == 0
     from utils import Tool

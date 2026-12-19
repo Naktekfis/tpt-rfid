@@ -136,7 +136,8 @@
             present: ['Di rak', ''],
             borrowed: ['Dipinjam', ''],
             overdue: ['Terlambat', 'status--warn'],
-            missing: ['Hilang', 'status--danger'],
+            absent: ['Tidak ada', 'status--warn'],
+            missing: ['Diambil tanpa izin', 'status--danger'],
             unknown: ['Belum terbaca', 'status--muted'],
         }[kind];
         return h('span', { class: 'legend__item' },
@@ -254,7 +255,7 @@
         } else {
             const text = t.status === 'borrowed'
                 ? (t.is_overdue ? 'Terlambat. ' : '') + 'Dipinjam ' + t.borrower_name + ', batas ' + UI.formatWibDate(t.due_at, true) + '.'
-                : kind === 'present' ? 'Ada di rak.' : 'Belum terbaca di rak.';
+                : kind === 'present' ? 'Ada di rak.' : kind === 'absent' ? 'Tidak ada di rak.' : 'Belum terbaca di rak.';
             state.append(h('div', { class: 'ustate__t' }, h('span', { class: 'unit-mark unit-mark--' + kind, 'aria-hidden': 'true' }), B.labelOf(kind).replace(/^./, function (c) { return c.toUpperCase(); })),
                 h('p', { text: text }));
         }

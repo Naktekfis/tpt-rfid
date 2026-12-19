@@ -13,7 +13,8 @@
         ['present', 'di rak'],
         ['borrowed', 'dipinjam'],
         ['overdue', 'terlambat'],
-        ['missing', 'hilang'],
+        ['missing', 'diambil tanpa izin'],
+        ['absent', 'tidak ada'],
         ['unknown', 'belum terbaca'],
     ];
 
@@ -40,11 +41,18 @@
         return tile;
     }
 
-    function markOf(u) {
+    // {tool_id: true} for the units with an open alarm (state.alarms); only those read "diambil tanpa izin".
+    function alarmSet(alarms) {
+        const set = {};
+        (alarms || []).forEach(function (a) { set[String(a.tool_id)] = true; });
+        return set;
+    }
+
+    function markOf(u, alarmed) {
         if (u.status === 'borrowed') return u.is_overdue ? 'overdue' : 'borrowed';
         if (u.status === 'available') {
             if (u.presence === 'present') return 'present';
-            if (u.presence === 'missing') return 'missing';
+            if (u.presence === 'missing') return alarmed && alarmed[String(u.tool_id)] ? 'missing' : 'absent';
         }
         return 'unknown';
     }
@@ -54,10 +62,10 @@
         return m ? m[1] : kind;
     }
 
-    function unitsEl(units) {
+    function unitsEl(units, alarmed) {
         const row = h('div', { class: 'units' });
         units.forEach(function (u) {
-            const kind = markOf(u);
+            const kind = markOf(u, alarmed);
             let title = u.name + ': ' + labelOf(kind);
             if (u.borrower_name) title += ' (' + u.borrower_name + ')';
             row.appendChild(h('span', { class: 'unit-mark unit-mark--' + kind, title: title, role: 'img', 'aria-label': title }));
@@ -80,6 +88,7 @@
         initials: initials,
         toolPhoto: toolPhoto,
         markOf: markOf,
+        alarmSet: alarmSet,
         labelOf: labelOf,
         unitsEl: unitsEl,
         legendEl: legendEl,

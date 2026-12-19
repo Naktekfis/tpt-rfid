@@ -37,12 +37,14 @@
         ['borrowed', 'dipinjam'],
         ['overdue', 'terlambat'],
         ['missing', 'diambil tanpa izin'],
+        ['absent', 'tidak ada'],
         ['unknown', 'belum terbaca'],
     ];
 
     const $ = function (id) { return document.getElementById(id); };
 
     let lastState = null;
+    let alarmed = {}; // tool_id -> true for units with an open alarm
     let lastBoardKey = '';
     let lastListsKey = '';
     let reasonShownAt = 0;
@@ -150,7 +152,7 @@
         }
         if (u.status === 'available') {
             if (u.presence === 'present') return 'present';
-            if (u.presence === 'missing') return 'missing';
+            if (u.presence === 'missing') return alarmed[String(u.tool_id)] ? 'missing' : 'absent';
         }
         return 'unknown';
     }
@@ -230,6 +232,7 @@
         if (kind === 'borrowed') return ['Dipinjam', '', who()];
         if (kind === 'overdue') return ['Terlambat', ' status--warn', who()];
         if (kind === 'missing') return ['Diambil tanpa izin', ' status--danger', 'Tidak terbaca di rak'];
+        if (kind === 'absent') return ['Tidak ada', ' status--warn', 'Tidak terbaca di rak'];
         return ['Belum terbaca', ' status--muted', ''];
     }
 
@@ -280,10 +283,12 @@
 
     // ---------- Board (idle list + session grid) ----------
 
-    function renderBoard(board) {
-        const key = JSON.stringify(board);
+    function renderBoard(board, alarms) {
+        const key = JSON.stringify([board, alarms]);
         if (key === lastBoardKey) return;
         lastBoardKey = key;
+        alarmed = {};
+        (alarms || []).forEach(function (a) { alarmed[String(a.tool_id)] = true; });
 
         toolInfo = {};
         board.forEach(function (g) {
@@ -667,7 +672,7 @@
                 if (serverDown) serverDown = false;
                 experiment = !!s.experiment_mode;
                 renderBanners();
-                renderBoard(s.board || []);
+                renderBoard(s.board || [], s.alarms || []);
                 render(s);
                 if (timing) {
                     timing.failed = false;

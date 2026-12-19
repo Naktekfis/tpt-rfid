@@ -9,7 +9,9 @@ over [last_seen - WINDOW_BEFORE, decision time]:
 - "unknown": the camera cannot tell (off, stale, lights switched, moved,
   zones unset, self-test failing): alarm now, as without a camera.
 - "quiet": nobody was there, so the "left" is probably an RF read gap: the
-  alarm is held until the tool is back, activity shows up, or the hold ends.
+  alarm is held until the tool is back or activity shows up. Past the hold
+  the unit shows "unknown" (belum terbaca) and stays held (enforce); camera
+  "unknown" lasting RackGate.unknown_seconds also ends the hold in an alarm.
 
 `RackActivity` samples the camera at SAMPLE_HZ (ticked by the security clip
 thread) with MOG2 background subtraction on a small crop of the zones;
@@ -48,6 +50,10 @@ BUFFER_SECONDS = 600.0
 MOVE_CHECK_SECONDS = 60.0
 MOVE_MAX_SHIFT = 4.0  # px at SCALE
 MOVE_MIN_RESPONSE = 0.2
+MOVE_CLEAR_CHECKS = 3  # passing move checks in a row clear "camera moved"
+DARK_MEAN, FLAT_STD = 18.0, 3.0  # as security.frame_condition: no usable view
+CHECK_MIN_WINDOW = 3.0  # s a held record's check looks back at least
+CHECK_OVERLAP = 1.0  # s a held record's next check reaches back (frame lag)
 SELFTEST_SIZE = 20
 SELFTEST_MAX_MISSES = 2  # more misses than this in the last 20: zones are wrong
 UNKNOWN_FLAGS = ("global_change", "warmup", "frozen", "camera_moved")
@@ -172,8 +178,12 @@ class RackActivity:
         zones_path: str,
         clock: Callable[[], float] = time.monotonic,
         condition: Callable[[], str] = lambda: "healthy",
+        dark_quiet: bool = False,
     ):
         self.camera = camera
+        # RFID_RACK_GATE_DARK_QUIET: a dark view (suspected obstruction) with
+        # frames arriving is judged from the samples instead of "unknown".
+        self.dark_quiet = dark_quiet
         self.zones_path = zones_path
         self._clock = clock
         self.condition = condition  # SecurityService.condition
@@ -244,6 +254,8 @@ class RackActivity:
         self._warm_until = 0.0
         self._next_move_check = 0.0
         self.moved = False
+        self._move_ok = 0
+        self._dark = False
         self.move_check: Optional[dict] = None
         self._last_fg = None
 
@@ -338,11 +350,13 @@ class RackActivity:
             self._geo = self._geometry(self.zones, frame.shape)
         geo = self._geo
         gray = self._prepare(frame, geo)
+        self._dark = float(gray.mean()) < DARK_MEAN
         flags = []
         prev, self._prev = self._prev, gray
         if prev is not None and prev.shape == gray.shape:
             self._same = self._same + 1 if not cv2.absdiff(gray, prev).any() else 0
-        if self._same >= FROZEN_SAMPLES:
+        # A dark view repeats exactly; with dark_quiet a fresh stamp is enough.
+        if self._same >= FROZEN_SAMPLES and not (self.dark_quiet and self._dark):
             flags.append("frozen")
         if self._model is None:
             self._model = cv2.createBackgroundSubtractorMOG2(
@@ -408,6 +422,10 @@ class RackActivity:
             return
         if background.ndim == 3:
             background = cv2.cvtColor(background, cv2.COLOR_BGR2GRAY)
+        if float(background.mean()) < DARK_MEAN or float(background.std()) < FLAT_STD:
+            # Dark or flat: no texture to correlate; neither moved nor fine.
+            self.move_check = {"shift": None, "response": None, "reason": "dark"}
+            return
         if self._reference.shape != background.shape:
             self.moved = True
             self.move_check = {"shift": None, "response": None, "reason": "size"}
@@ -423,7 +441,13 @@ class RackActivity:
                     "Rack gate: camera moved (%s); save the zones again",
                     self.move_check,
                 )
-            self.moved = True  # until the zones are saved again
+            self.moved = True  # until the zones are saved or checks pass again
+            self._move_ok = 0
+            return
+        self._move_ok += 1
+        if self.moved and self._move_ok >= MOVE_CLEAR_CHECKS:
+            logger.info("Rack gate: camera view matches the zones again")
+            self.moved = False
 
     # ---- decisions ----
 
@@ -439,7 +463,10 @@ class RackActivity:
 
     def _health(self) -> Optional[str]:
         condition = self.condition()
-        if condition != "healthy":
+        dark_ok = (
+            self.dark_quiet and condition == "suspected_obstruction" and self._dark
+        )
+        if condition != "healthy" and not dark_ok:
             return "camera_" + str(condition)
         if self.zones is None:
             return "zones_unset"
@@ -534,6 +561,7 @@ class RackGate:
         hold_seconds: float = 60.0,
         log_path: Optional[str] = None,
         on_hold: Optional[Callable[[dict], Optional[str]]] = None,
+        unknown_seconds: float = 15.0,
     ):
         if mode not in MODES:
             logger.warning("RACK_GATE_MODE=%r unknown; gate off", mode)
@@ -543,6 +571,8 @@ class RackGate:
         self.hold_seconds = hold_seconds
         self.log_path = log_path
         self.on_hold = on_hold  # audit clip; returns the security event id
+        # A held record survives "unknown" (lights on, a warmup) this long (s).
+        self.unknown_seconds = unknown_seconds
         self._counts: Counter = Counter()
         self._lock = threading.Lock()
 
@@ -564,6 +594,7 @@ class RackGate:
             **stats,
             "mode": self.mode,
             "due": last_seen + self.hold_seconds,
+            "checked_to": now,
         }
         self._counts["verdict_" + kind] += 1
         if kind == "quiet" and self.enforce and self.on_hold is not None:
@@ -579,8 +610,26 @@ class RackGate:
         """Verdict of a held record so far: "quiet" keeps holding."""
         return self.activity.verdict(record["last_seen"] - WINDOW_BEFORE, now)[0]
 
+    def check_since(self, record: dict, now: float) -> str:
+        """Verdict of a held record since its last check, so one old gap or
+        an expired buffer cannot end a long hold. "unknown" only once it has
+        lasted `unknown_seconds`; until then it reads as "quiet"."""
+        # a floor on the window: one late or dropped frame must not read "unknown"
+        start = max(
+            record["last_seen"] - WINDOW_BEFORE,
+            min(record["checked_to"] - CHECK_OVERLAP, now - CHECK_MIN_WINDOW),
+        )
+        kind = self.activity.verdict(start, now)[0]
+        record["checked_to"] = now
+        if kind != "unknown":
+            record.pop("unknown_since", None)
+            return kind
+        since = record.setdefault("unknown_since", start)
+        return "unknown" if now - since >= self.unknown_seconds else "quiet"
+
     def finish(self, record: dict, outcome: str, at: float) -> None:
-        line = {k: v for k, v in record.items() if k != "due"}
+        skip = ("due", "checked_to", "unknown_since", "faded")
+        line = {k: v for k, v in record.items() if k not in skip}
         line.update(outcome=outcome, outcome_at=round(at, 3))
         self._counts["outcome_" + outcome] += 1
         if outcome == "back" and record["verdict"] == "quiet":

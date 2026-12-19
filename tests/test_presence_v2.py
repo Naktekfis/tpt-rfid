@@ -175,7 +175,8 @@ def test_reset_keeps_learning_and_rejudges_as_on_boot():
     assert kinds(run(e, clock, 10.5, ["T1"])) == [("new", "T1")]
 
 
-def test_limit_for_reports_the_learned_deadline():
+def test_limit_for_reports_the_learned_deadline(monkeypatch):
+    monkeypatch.setattr("utils.presence_v2.BLIND_AFTER", 1e9)  # no empty rounds here
     clock = Clock()
     e = AdaptivePresence(1.5, 4.5, clock=clock)
     assert e.limit_for("A") == (1.5, False)
@@ -399,3 +400,31 @@ def test_confirm_order_refusal_and_stale_results():
     e.confirm_result("T", False, None, clock.t, clock.t + 1)
     assert run_rssi(e, clock, clock.t + 0.5, {"T": STRONG}) == []
     assert e.diagnostics()["confirm_stale_total"] == 1
+
+
+def test_reader_pause_shifts_last_seen_of_the_tags_only_it_covers():
+    e, clock = engine()
+    run(e, clock, 10, ["T1"])
+    clock.t = 13.0  # no rounds for 3 s (reconnect): the reader was not looking
+    assert e.update([]) == []
+    assert e.diagnostics()["blind_shift_total"] == 1
+    events = run(e, clock, 16, [])
+    ((t, ev),) = [x for x in events if x[1].kind == "left"]
+    assert 14.4 < t <= 14.6  # 1.5 s of looking after the pause
+
+
+def test_quiet_tag_returns_on_one_read_and_the_flag_is_used_once():
+    e, clock = engine()
+    run(e, clock, 10, ["T1"])
+    run(e, clock, 13, [])  # left
+    e.set_quiet("T1", True)
+    clock.t = 13.05
+    assert kinds([(0, ev) for ev in e.update(["T1"])]) == [("back", "T1")]
+    run(e, clock, 16, [])  # left again, flag gone: two reads apart needed
+    clock.t = 16.05
+    assert e.update(["T1"]) == []
+    e.set_quiet("GHOST", False)  # unknown epc: no-op
+    e.set_quiet("T2", True)
+    e.reset()
+    clock.t = 16.1
+    assert e.update(["T2"]) == []  # reset clears the flags

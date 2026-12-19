@@ -31,6 +31,10 @@ Differences from PresenceMonitor:
   default): a suspect near its deadline is offered to the reader for one
   targeted re-query (next_confirm / confirm_result). In enforce a strong read
   cancels the departure; silence lets it go with its normal reason.
+- Quiet tags (set_quiet, ToolPresenceService: the rack camera saw nobody):
+  a missing or unconfirmed tag returns on one read.
+- A reader back after a pause longer than BLIND_AFTER shifts last_seen of the
+  tags only it covers by the pause: it was not looking (blind_shift_total).
 """
 
 from __future__ import annotations
@@ -90,6 +94,7 @@ CONFIRM_MARGIN = 0.5  # s added to the reader's confirm budget
 # read in the last round (limit >= 1.5 s) is not due inside the pause.
 CONFIRM_OVERHEAD = 0.3
 MODES = ("off", "shadow", "enforce")
+BLIND_AFTER = 1.0  # s between two rounds of one reader: it was not looking
 
 
 class _Link:
@@ -250,6 +255,7 @@ class AdaptivePresence:
         self._departure_delays = deque(maxlen=SAMPLE_LIMIT)
         self._floor: Dict[int, deque] = {}  # reader -> RSSI of all reads
         self._confirm_results: List[tuple] = []
+        self._quiet: Set[str] = set()  # epcs that return on one read
         # Reader that best sees the current suspects (sum of p), or None.
         # Read without a lock by the scheduler (one attribute assignment).
         self.hint: Optional[int] = None
@@ -294,8 +300,11 @@ class AdaptivePresence:
         seen = set(epcs)
         events: List[PresenceEvent] = []
         with self._lock:
+            previous = self._reader_round.get(source)
             self._reader_round[source] = now
             events.extend(self._drop_stalled(now))
+            if previous is not None and now - previous > BLIND_AFTER:
+                self._shift_blind(source, now - previous)
             self._apply_confirms(now)
             self._common_mode(source, seen, now)
             for epc, tag in self._tags.items():
@@ -312,6 +321,28 @@ class AdaptivePresence:
                 )
             self._update_hint(now)
         return events
+
+    def set_quiet(self, epc: str, on: bool) -> None:
+        """Quiet: the next single read of this missing/unconfirmed tag is a return."""
+        with self._lock:
+            if on:
+                self._quiet.add(epc)
+            else:
+                self._quiet.discard(epc)
+
+    def _shift_blind(self, source: int, pause: float) -> None:
+        shifted = False
+        for tag in self._tags.values():
+            # A tag in a Select confirm keeps its timing (the pause was the confirm).
+            if (
+                tag.state in (PRESENT, SUSPECT)
+                and tag.confirm_at is None
+                and self._required(tag) <= {source}
+            ):
+                tag.last_seen += pause
+                shifted = True
+        if shifted:
+            self._counts["blind_shift_total"] += 1
 
     def _settle(self, tag: _Tag, now: float) -> None:
         """Close RSSI-hold and shadow confirm bookkeeping that ran out."""
@@ -406,7 +437,10 @@ class AdaptivePresence:
         for other in tag.links.values():
             other.pending = 0
         tag.hits = [t for t in tag.hits if now - t <= RETURN_WINDOW] + [now]
-        if len(tag.hits) < RETURN_HITS or tag.hits[-1] - tag.hits[0] < RETURN_DWELL:
+        if epc in self._quiet:
+            self._quiet.discard(epc)
+            self._counts["quiet_returns_total"] += 1
+        elif len(tag.hits) < RETURN_HITS or tag.hits[-1] - tag.hits[0] < RETURN_DWELL:
             return
         kind = "new" if tag.first else "back"
         if tag.rssi_hold == "would":
@@ -537,6 +571,7 @@ class AdaptivePresence:
                     self._required(tag) & set(self._reader_round)
                 ):
                     tag.state, tag.first, tag.hits = CANDIDATE, True, []
+                    self._quiet.discard(epc)
                     self._counts["lost_total"] += 1
                     lost.append(PresenceEvent("lost", epc, now))
         return lost
@@ -644,6 +679,7 @@ class AdaptivePresence:
                 for link in tag.links.values():
                     link.pending = 0
             self._confirm_results.clear()
+            self._quiet.clear()
             self._reader_round.clear()
             self._dropout_until.clear()
             self.hint = None

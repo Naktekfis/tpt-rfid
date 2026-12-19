@@ -16,8 +16,8 @@
     let loaded = false;
     let serverDown = false;
 
-    function loanLine(u) {
-        const kind = B.markOf(u);
+    function loanLine(u, alarmed) {
+        const kind = B.markOf(u, alarmed);
         if (kind === 'borrowed' || kind === 'overdue') {
             const who = (u.borrower_name || '-') + (u.borrower_nim ? ' (' + u.borrower_nim + ')' : '');
             return h('li', { class: kind === 'overdue' ? 'is-overdue' : '' },
@@ -27,7 +27,7 @@
         }
         if (kind === 'missing') {
             return h('li', { class: 'is-missing' },
-                h('span', { text: u.name }), h('span', { text: 'tidak ada di rak, belum tercatat dipinjam' }), h('span'));
+                h('span', { text: u.name }), h('span', { text: 'diambil tanpa izin' }), h('span'));
         }
         return null;
     }
@@ -39,12 +39,13 @@
 
         const list = $('board');
         list.textContent = '';
+        const alarmed = B.alarmSet(alarms);
         const used = {};
         let present = 0;
         let total = 0;
         if (!board.length) list.appendChild(h('li', { class: 'empty board__type', text: 'Belum ada alat terdaftar.' }));
         board.forEach(function (g) {
-            const kinds = g.units.map(B.markOf);
+            const kinds = g.units.map(function (u) { return B.markOf(u, alarmed); });
             kinds.forEach(function (k) { used[k] = true; });
             const n = function (k) { return kinds.filter(function (x) { return x === k; }).length; };
             present += n('present');
@@ -52,11 +53,11 @@
             let count = n('present') + ' dari ' + kinds.length + ' di rak';
             let cls = 'board__count';
             if (n('overdue')) { count += ' · ' + n('overdue') + ' terlambat'; cls += ' board__count--warn'; }
-            if (n('missing')) { count += ' · ' + n('missing') + ' hilang'; cls = 'board__count board__count--danger'; }
+            if (n('missing')) { count += ' · ' + n('missing') + ' tanpa izin'; cls = 'board__count board__count--danger'; }
 
             const loans = h('ul', { class: 'board__loans' });
             g.units.forEach(function (u) {
-                const line = loanLine(u);
+                const line = loanLine(u, alarmed);
                 if (line) loans.appendChild(line);
             });
             list.appendChild(h('li', { class: 'board__type' },
@@ -65,7 +66,7 @@
                     h('div', { class: 'board__title' },
                         h('h2', { text: g.type_name }),
                         h('span', { class: cls, text: count })),
-                    B.unitsEl(g.units),
+                    B.unitsEl(g.units, alarmed),
                     loans.childElementCount ? loans : null)));
         });
         $('board-meta').textContent = present + ' dari ' + total + ' unit di rak';

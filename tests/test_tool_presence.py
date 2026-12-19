@@ -343,11 +343,14 @@ def test_start_resets_stale_presence_then_unseen_units_go_missing_without_alarm(
     clock.t = 3
     service.on_round(["BOOT-SEEN"])
     assert presence(gone) == "unknown"
-    clock.t = 6
+    clock.t = 15  # boot grace: a weak tag gets more than one deadline
+    service.on_round(["BOOT-SEEN"])
+    assert presence(gone) == "unknown"
+    clock.t = 16
     service.on_round(["BOOT-SEEN"])
     assert presence(seen) == "present" and presence(gone) == "missing"
     assert service.open_alarms() == [] and reader.beeps == 0
-    clock.t = 7
+    clock.t = 17
     service.on_round(["BOOT-SEEN", "BOOT-GONE"])
     assert presence(gone) == "present"
 
@@ -369,7 +372,7 @@ def test_reader_stall_sets_unknown_then_resumed_rounds_judge_afresh(env, databas
     service._process([], None, clock.t)
     assert presence(here) == "unknown" and presence(gone) == "unknown"
     # Reader back: one tag still there, the other left meanwhile -> no alarm.
-    for dt in (0, 3, 6):
+    for dt in (0, 8, 16):
         clock.t = READER_STALL_AFTER + 2 + dt
         service.on_round(["STALL-HERE"])
     assert presence(here) == "present" and presence(gone) == "missing"
@@ -482,7 +485,7 @@ def test_boot_sweep_waits_for_every_reader(app, database):
         top([])
     assert presence() == "unknown"  # the bottom reader has not looked yet
     bottom([])
-    clock.t = 15
+    clock.t = 25  # boot grace after the bottom reader's first round (9)
     top([])
     bottom([])
     assert presence() == "missing" and service.open_alarms() == []
@@ -644,7 +647,10 @@ class FakeActivity:
         return {}
 
 
-def gated_service(app, database, tmp_path, mode="enforce", confirm=0.0):
+def gated_service(
+    app, database, tmp_path, mode="enforce", confirm=0.0, v2=False, boot_grace=1e9
+):
+    from utils.presence_v2 import AdaptivePresence
     from utils.rack_activity import RackGate
 
     clock = Clock()
@@ -660,6 +666,9 @@ def gated_service(app, database, tmp_path, mode="enforce", confirm=0.0):
         clock=clock,
         alarm_confirm_seconds=confirm,
         gate=gate,
+        shadow=AdaptivePresence(1.5, 4.5, clock=clock, utc=lambda: 1e9) if v2 else None,
+        shadow_acts=v2,
+        boot_grace=boot_grace,
     )
     return service, reader, clock, activity, gate
 
@@ -696,21 +705,215 @@ def test_gate_quiet_then_back_holds_the_alarm(app, database, tmp_path):
     assert gate_log(tmp_path)[-1]["outcome"] == "back"
 
 
-def test_gate_hold_times_out_and_one_read_does_not_cancel_it(app, database, tmp_path):
-    service, reader, clock, _, gate = gated_service(app, database, tmp_path)
+def test_quiet_hold_greys_the_unit_at_the_deadline_then_activity_alarms(
+    app, database, tmp_path
+):
+    service, reader, clock, activity, gate = gated_service(app, database, tmp_path)
     t = make_tool(database, "T1")
+    presence = lambda: db.session.get(Tool, int(t["tool_id"])).presence  # noqa: E731
     leave(service, clock)
     clock.t = 10
-    service.on_round(["T1"])  # one stray read is no "back"
+    service.on_round(["T1"])  # one stray read is no "back" (legacy engine)
     clock.t = 59.9
     service.on_round([])
-    assert reader.beeps == 0
-    clock.t = 60  # last_seen 0 + 60 s
+    assert reader.beeps == 0 and presence() == "present"
+    clock.t = 60  # last_seen 0 + 60 s: probably an RF fade, unit on the rack
     service.on_round([])
-    assert reader.beeps == 1 and len(service.open_alarms()) == 1
-    assert db.session.get(Tool, int(t["tool_id"])).presence == "missing"
-    assert gate.diagnostics()["counts"]["gate_timeout"] == 1
-    assert gate_log(tmp_path)[-1]["outcome"] == "timeout"
+    assert reader.beeps == 0 and service.open_alarms() == []
+    assert presence() == "unknown" and "T1" in service._held
+    assert gate.diagnostics()["counts"]["outcome_faded"] == 1
+    assert gate_log(tmp_path)[-1]["outcome"] == "faded"
+    clock.t = 600  # the buffer is long past last_seen: only new samples count
+    service.on_round([])
+    assert activity.calls[-1] == (59.0, 600) and reader.beeps == 0
+    activity.kind = "activity"  # somebody at the rack 10 min later
+    clock.t = 601
+    service.on_round([])
+    assert reader.beeps == 1 and presence() == "missing"
+    assert gate_log(tmp_path)[-1]["outcome"] == "activity"
+
+
+def test_fade_skips_a_pre_session_hold_without_consuming_activity(
+    app, database, tmp_path
+):
+    service, reader, clock, activity, gate = gated_service(app, database, tmp_path)
+    make_tool(database, "T1")
+    leave(service, clock)  # last_seen 0
+    record = service._held["T1"][1]
+    service.station = type("S", (), {"session_started_at": lambda self: 100.0})()
+    clock.t = 150
+    service.on_round([])
+    assert record["checked_to"] == 6 and "T1" in service._held  # not advanced
+
+
+def test_faded_hold_shows_missing_once_after_fade_max_and_one_read_returns_it(
+    app, database, tmp_path
+):
+    service, reader, clock, activity, gate = gated_service(app, database, tmp_path)
+    service.fade_max = 1800
+    t = make_tool(database, "T1")
+    presence = lambda: db.session.get(Tool, int(t["tool_id"])).presence  # noqa: E731
+    leave(service, clock)
+    clock.t = 60
+    service.on_round([])
+    assert presence() == "unknown"
+    clock.t = 1799
+    service.on_round([])
+    assert presence() == "unknown"
+    clock.t = 1801
+    service.on_round([])
+    assert presence() == "missing" and "T1" in service._held
+    assert reader.beeps == 0 and service.open_alarms() == []
+    database.set_tool_presence(int(t["tool_id"]), "unknown")
+    clock.t = 1900
+    service.on_round([])
+    assert presence() == "unknown"  # set once, not every round
+    service.on_round(["T1"])
+    clock.t = 1900.5
+    service.on_round(["T1"])
+    assert "T1" not in service._held and presence() == "present"
+
+
+def test_fade_of_a_borrowed_unit_finishes_not_available(app, database, tmp_path):
+    service, reader, clock, activity, gate = gated_service(app, database, tmp_path)
+    t = make_tool(database, "T1")
+    leave(service, clock)
+    db.session.get(Tool, int(t["tool_id"])).status = "borrowed"
+    db.session.commit()
+    clock.t = 60
+    service.on_round([])
+    assert "T1" not in service._held
+    assert gate_log(tmp_path)[-1]["outcome"] == "not_available"
+    assert reader.beeps == 0
+
+
+def test_held_unit_survives_a_short_camera_unknown_not_a_lasting_one(
+    app, database, tmp_path
+):
+    service, reader, clock, activity, gate = gated_service(app, database, tmp_path)
+    make_tool(database, "T1")
+    leave(service, clock)
+    activity.kind = "unknown"  # lights switched on: 3 s warm-up
+    for t in (7, 8, 9):
+        clock.t = t
+        service.on_round([])
+    activity.kind = "quiet"
+    clock.t = 10
+    service.on_round([])
+    assert reader.beeps == 0 and "T1" in service._held
+    activity.kind = "unknown"  # camera gone for good
+    clock.t = 23.9  # unknown since 9 (checked to 10, minus the 1 s overlap)
+    service.on_round([])
+    assert reader.beeps == 0
+    clock.t = 24
+    service.on_round([])
+    assert reader.beeps == 1 and service._held == {}
+    assert gate_log(tmp_path)[-1]["outcome"] == "unknown"
+
+
+def rounds(service, clock, until, epcs, step=0.5):
+    while clock.t < until - 1e-9:
+        clock.t = round(clock.t + step, 6)
+        service.on_round(epcs)
+
+
+def test_one_read_return_only_for_quiet_available_units(app, database, tmp_path):
+    service, reader, clock, activity, _ = gated_service(
+        app, database, tmp_path, v2=True
+    )
+    t1 = make_tool(database, "T1")
+    t2 = make_tool(database, "T2", status="borrowed")
+    t3 = make_tool(database, "T3")
+    presence = lambda t: db.session.get(Tool, int(t["tool_id"])).presence  # noqa: E731
+    rounds(service, clock, 10, ["T1", "T2", "T3"])
+    activity.kind = "quiet"
+    rounds(service, clock, 20, ["T3"])  # T1 quiet hold, T2 borrowed away
+    assert "T1" in service._held and presence(t2) == "missing"
+    activity.kind = "activity"
+    rounds(service, clock, 30, [])  # T3 leaves with a hand at the rack: alarm
+    assert reader.beeps == 2  # T1's hold ends too: activity
+    activity.kind = "quiet"
+    leave_at = clock.t
+    rounds(service, clock, leave_at + 1, ["T1"])
+    rounds(service, clock, leave_at + 10, [])
+    assert "T1" in service._held
+    clock.t += 0.5
+    service.on_round(["T1", "T2", "T3"])  # one read each
+    assert presence(t1) == "present" and service._held == {}
+    assert presence(t2) == "missing" and presence(t3) == "missing"
+    assert [a["tool_id"] for a in service.open_alarms()] == [t3["tool_id"]]
+
+
+def test_pre_session_fade_is_not_borrowed_by_the_session(app, database, tmp_path):
+    service, reader, clock, _, _ = gated_service(app, database, tmp_path)
+
+    class SessionStation:
+        started = None
+        taken = []
+
+        def session_started_at(self):
+            return self.started
+
+        def on_tool_left(self, info):
+            if self.started is not None:
+                self.taken.append(info["id"])
+            return self.started is not None
+
+    station = SessionStation()
+    service.station = station
+    t = make_tool(database, "T1")
+    leave(service, clock)  # last read at 0
+    station.started = 20.0  # session long after the fade
+    clock.t = 21
+    service.on_round([])
+    assert station.taken == [] and "T1" in service._held and reader.beeps == 0
+    station.started = None
+    clock.t = 60
+    service.on_round([])
+    assert db.session.get(Tool, int(t["tool_id"])).presence == "unknown"
+    assert reader.beeps == 0
+    station.started = 3.0  # a session around the last read borrows it
+    clock.t = 61
+    service.on_round([])
+    assert station.taken and service._held == {}
+
+
+def test_boot_sweep_with_a_quiet_camera_lets_unseen_units_return_on_one_read(
+    app, database, tmp_path
+):
+    service, reader, clock, activity, _ = gated_service(
+        app, database, tmp_path, v2=True, boot_grace=15.0
+    )
+    quiet = make_tool(database, "BOOT-Q")
+    borrowed = make_tool(database, "BOOT-B", status="borrowed")
+    deleted = make_tool(database, "BOOT-D")
+    row = db.session.get(Tool, int(deleted["tool_id"]))
+    row.status = "deleted"
+    db.session.commit()
+    assert sorted(database.unseen_available_tags()) == ["BOOT-Q"]
+    presence = lambda t: db.session.get(Tool, int(t["tool_id"])).presence  # noqa: E731
+    rounds(service, clock, 15, [])
+    assert presence(quiet) == "unknown"  # grace
+    rounds(service, clock, 16, [])
+    assert presence(quiet) == "missing" and presence(borrowed) == "missing"
+    assert activity.calls[-1][0] == 0.5 - 5.0  # since the first round
+    clock.t += 0.5
+    service.on_round(["BOOT-Q", "BOOT-B", "UNREGISTERED"])
+    assert presence(quiet) == "present" and presence(borrowed) == "missing"
+    assert service.unknown_epcs() == []  # one read is not enough for unknown tags
+    assert reader.beeps == 0
+
+
+def test_boot_sweep_with_camera_activity_keeps_two_reads(app, database, tmp_path):
+    service, _, clock, activity, _ = gated_service(
+        app, database, tmp_path, v2=True, boot_grace=15.0
+    )
+    activity.kind = "activity"
+    unit = make_tool(database, "BOOT-Q")
+    rounds(service, clock, 16, [])
+    clock.t += 0.5
+    service.on_round(["BOOT-Q"])
+    assert db.session.get(Tool, int(unit["tool_id"])).presence == "missing"
 
 
 def test_gate_activity_during_hold_alarms_at_once(app, database, tmp_path):
