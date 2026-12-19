@@ -29,7 +29,7 @@ echo "Deploying $TAG ($LOCAL) to $HOST:$APP_DIR"
 # The script comes from the tag itself, so each deploy runs the reviewed version.
 ssh -o BatchMode=yes -o ConnectTimeout=10 "$HOST" "set -e
 cd '$APP_DIR'
-git fetch -q --tags origin
+git fetch -q --tags --force origin  # tags may be rewritten upstream
 f=\$(mktemp)
 git show 'refs/tags/$TAG:deploy/jetson/update.sh' > \"\$f\"
 rc=0
