@@ -143,6 +143,11 @@ def test_factory(monkeypatch):
         port_fallback=True,
     )
     assert isinstance(two, MultiReader) and all(r.beeper is None for r in two.readers)
+    dual = create_rfid_reader(
+        enabled=True, model="rmt01", port="/dev/a", vx6336_ports=["/dev/v"]
+    )
+    assert [r.mode for r in dual.readers][1] == "vx6336"
+    assert dual.readers[1].port == "/dev/v" and not dual.readers[1].port_fallback
     # Legacy models ignore the RMT01 options.
     assert (
         create_rfid_reader(
