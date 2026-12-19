@@ -622,3 +622,225 @@ def test_damaged_profile_falls_back_to_previous_checkpoint(app, database, tmp_pa
     path.unlink()  # crash between the two renames
     service = _profiled_service(app, database, str(path), FakeReader(), clock)
     assert service.monitor.limit_for("T1") == (4.5, True)
+
+
+class FakeActivity:
+    """Scripted camera verdicts for the rack gate."""
+
+    def __init__(self):
+        self.kind = "quiet"
+        self.calls = []
+        self.self_tests = []
+
+    def verdict(self, start, end):
+        self.calls.append((start, end))
+        stats = {"max_reach": 0.0, "active_s": 0.0, "coverage": 1.0, "flags": []}
+        return self.kind, "test", stats
+
+    def self_test(self, start, end):
+        self.self_tests.append((start, end))
+
+    def diagnostics(self):
+        return {}
+
+
+def gated_service(app, database, tmp_path, mode="enforce", confirm=0.0):
+    from utils.rack_activity import RackGate
+
+    clock = Clock()
+    reader = FakeReader()
+    activity = FakeActivity()
+    gate = RackGate(activity, mode, hold_seconds=60, log_path=str(tmp_path / "g.jsonl"))
+    service = ToolPresenceService(
+        app,
+        database,
+        reader,
+        PresenceMonitor(5.0, clock=clock),
+        True,
+        clock=clock,
+        alarm_confirm_seconds=confirm,
+        gate=gate,
+    )
+    return service, reader, clock, activity, gate
+
+
+def gate_log(tmp_path):
+    import json
+
+    return [
+        json.loads(line) for line in (tmp_path / "g.jsonl").read_text().splitlines()
+    ]
+
+
+def leave(service, clock, uid="T1", at=6):
+    service.on_round([uid])
+    clock.t = at
+    service.on_round([])
+
+
+def test_gate_quiet_then_back_holds_the_alarm(app, database, tmp_path):
+    service, reader, clock, activity, gate = gated_service(app, database, tmp_path)
+    t = make_tool(database, "T1")
+    leave(service, clock)
+    assert activity.calls[0] == (-5.0, 6)  # [last_seen - 5 s, decision]
+    assert db.session.get(Tool, int(t["tool_id"])).presence == "present"
+    assert reader.beeps == 0 and service.open_alarms() == []
+    clock.t = 10
+    service.on_round(["T1"])
+    clock.t = 10.5
+    service.on_round(["T1"])  # back
+    clock.t = 100
+    service.on_round(["T1"])
+    assert reader.beeps == 0 and service.open_alarms() == []
+    assert gate.diagnostics()["counts"]["gate_avoided"] == 1
+    assert gate_log(tmp_path)[-1]["outcome"] == "back"
+
+
+def test_gate_hold_times_out_and_one_read_does_not_cancel_it(app, database, tmp_path):
+    service, reader, clock, _, gate = gated_service(app, database, tmp_path)
+    t = make_tool(database, "T1")
+    leave(service, clock)
+    clock.t = 10
+    service.on_round(["T1"])  # one stray read is no "back"
+    clock.t = 59.9
+    service.on_round([])
+    assert reader.beeps == 0
+    clock.t = 60  # last_seen 0 + 60 s
+    service.on_round([])
+    assert reader.beeps == 1 and len(service.open_alarms()) == 1
+    assert db.session.get(Tool, int(t["tool_id"])).presence == "missing"
+    assert gate.diagnostics()["counts"]["gate_timeout"] == 1
+    assert gate_log(tmp_path)[-1]["outcome"] == "timeout"
+
+
+def test_gate_activity_during_hold_alarms_at_once(app, database, tmp_path):
+    service, reader, clock, activity, _ = gated_service(app, database, tmp_path)
+    make_tool(database, "T1")
+    leave(service, clock)
+    activity.kind = "activity"
+    clock.t = 7
+    service.on_round([])
+    assert reader.beeps == 1
+    assert gate_log(tmp_path)[-1]["outcome"] == "activity"
+
+
+def test_gate_unknown_alarms_at_once(app, database, tmp_path):
+    service, reader, clock, activity, _ = gated_service(app, database, tmp_path)
+    make_tool(database, "T1")
+    activity.kind = "unknown"
+    leave(service, clock)
+    assert reader.beeps == 1 and service._held == {}
+    line = gate_log(tmp_path)[-1]
+    assert line["verdict"] == "unknown" and line["outcome"] == "alarm"
+
+
+def test_gate_error_still_alarms(app, database, tmp_path):
+    service, reader, clock, _, gate = gated_service(app, database, tmp_path)
+    make_tool(database, "T1")
+
+    def broken(*args):
+        raise RuntimeError("camera exploded")
+
+    gate.decide = broken
+    leave(service, clock)
+    assert reader.beeps == 1 and service._held == {}
+
+
+def test_gate_shadow_alarms_as_before_and_logs(app, database, tmp_path):
+    service, reader, clock, _, gate = gated_service(
+        app, database, tmp_path, mode="shadow"
+    )
+    make_tool(database, "T1")
+    leave(service, clock)
+    assert reader.beeps == 1 and len(service.open_alarms()) == 1
+    clock.t = 10
+    service.on_round(["T1"])
+    service.on_round(["T1"])  # back closes the alarm as before
+    assert service.open_alarms() == []
+    line = gate_log(tmp_path)[-1]
+    assert line["mode"] == "shadow" and line["outcome"] == "back"
+    assert gate.diagnostics()["counts"]["shadow_would_avoid"] == 1
+
+
+def test_gate_skips_session_borrows_and_borrowed_tools(app, database, tmp_path):
+    service, reader, clock, activity, _ = gated_service(app, database, tmp_path)
+
+    class Session:
+        def on_tool_left(self, info):
+            return True
+
+    service.station = Session()
+    make_tool(database, "T1")
+    leave(service, clock)
+    assert activity.calls == [] and reader.beeps == 0
+    assert activity.self_tests == [(-5.0, 6)]  # a real take: checks the zones
+    service.station = None
+    make_tool(database, "T2", status="borrowed")
+    leave(service, clock, "T2", at=20)
+    assert activity.calls == [] and reader.beeps == 0
+
+
+def test_session_started_during_hold_borrows(app, database, tmp_path):
+    service, reader, clock, _, _ = gated_service(app, database, tmp_path)
+
+    class SessionStation:
+        active = False
+        taken = []
+
+        def in_session(self):
+            return self.active
+
+        def on_tool_left(self, info):
+            if self.active:
+                self.taken.append(info["id"])
+            return self.active
+
+    station = SessionStation()
+    service.station = station
+    make_tool(database, "T1")
+    leave(service, clock)
+    station.active = True
+    clock.t = 7
+    service.on_round([])
+    assert station.taken and reader.beeps == 0 and service._held == {}
+    assert gate_log(tmp_path)[-1]["outcome"] == "session_borrow"
+
+
+def test_holds_are_cleared_by_experiment_restart_and_lost(app, database, tmp_path):
+    from utils.presence import PresenceEvent
+
+    service, reader, clock, _, _ = gated_service(app, database, tmp_path)
+    make_tool(database, "T1")
+    leave(service, clock)
+    service._handle(PresenceEvent("lost", "T1", 7), 7)
+    assert service._held == {}
+    service._restart()
+    service.monitor.reset()
+    leave(service, clock, at=20)
+    assert service._held
+    service._restart()
+    assert service._held == {}
+
+    class Experiment:
+        def is_active(self):
+            return True
+
+    service.monitor.reset()
+    leave(service, clock, at=40)
+    service.experiment = Experiment()
+    service.on_round([])
+    assert service._held == {} and reader.beeps == 0
+    assert [line["outcome"] for line in gate_log(tmp_path)] == ["cleared"] * 3
+
+
+def test_gate_runs_after_the_confirm_delay(app, database, tmp_path):
+    service, reader, clock, activity, _ = gated_service(
+        app, database, tmp_path, confirm=5.0
+    )
+    t = make_tool(database, "T1")
+    leave(service, clock)  # left at 6, pending until 11
+    assert activity.calls == []
+    clock.t = 11
+    service.on_round([])
+    assert activity.calls[0] == (-5.0, 11) and reader.beeps == 0
+    assert db.session.get(Tool, int(t["tool_id"])).presence == "present"

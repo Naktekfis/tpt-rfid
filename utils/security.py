@@ -339,6 +339,7 @@ class SecurityService:
         self.condition = "disabled" if not enabled else "warming_up"
         self.detector = ObstructionDetector()
         self.clips = ClipRecorder(camera)
+        self.activity = None  # optional RackActivity, sampled with the clips
         self._clip_thread = None
 
     def start(self):
@@ -378,6 +379,11 @@ class SecurityService:
                 self._store_clips(self.clips.tick())
             except Exception:  # thread boundary: keep buffering after a bad frame
                 logger.exception("Security clip buffer failed")
+            if self.activity is not None:
+                try:
+                    self.activity.tick()
+                except Exception:  # thread boundary: a gate failure means "unknown"
+                    logger.exception("Rack activity sample failed")
 
     def _event(self, kind, **fields):
         event = {"event_id": uuid.uuid4().hex, "kind": kind,
@@ -405,6 +411,16 @@ class SecurityService:
             event["photo_status"] = "queue_full"
             self.store.save(event)
             logger.warning("Security evidence queue full")
+
+    def record_gate_hold(self, record):
+        """Audit clip of a rack-gate hold (tuning): kept like an alarm clip,
+        hidden from the Keamanan list. Returns the event id."""
+        event = self._event("rack_gate_hold", tool_id=record.get("tool_id"),
+                            photo_status="none")
+        event["recovered_at"] = event["started_at"]
+        self._begin_clip(event)
+        self.store.save(event)
+        return event["event_id"]
 
     def _capture(self, event, frame):
         self.store.save(event)

@@ -1,10 +1,10 @@
 """Admin-only security history and private camera evidence."""
 from __future__ import annotations
 
-from flask import Blueprint, jsonify, render_template, send_file
+from flask import Blueprint, Response, jsonify, render_template, request, send_file
 
 
-def create_security_blueprint(service, database, admin_required):
+def create_security_blueprint(service, database, admin_required, gate=None):
     bp = Blueprint("security", __name__)
 
     @bp.route("/admin/security")
@@ -16,7 +16,8 @@ def create_security_blueprint(service, database, admin_required):
     @admin_required
     def events():
         alarms = database.get_alarm_history(limit=100)
-        history = service.store.events()
+        # Rack-gate audit clips are found through instance/rack_gate.jsonl.
+        history = [e for e in service.store.events() if e["kind"] != "rack_gate_hold"]
         response = jsonify(success=True, condition=service.condition,
                            events=history, alarms=alarms,
                            evidence_storage_error=bool(service.storage_error),
@@ -72,6 +73,39 @@ def create_security_blueprint(service, database, admin_required):
     def acknowledge(event_id):
         if not service.store.acknowledge(event_id):
             return jsonify(success=False, error="Kejadian tidak ditemukan"), 404
+        return jsonify(success=True)
+
+    @bp.route("/api/admin/security/rack-gate")
+    @admin_required
+    def rack_gate():
+        if gate is None:
+            return jsonify(success=False, error="Gerbang kamera tidak aktif"), 404
+        zones = getattr(gate.activity, "zones", None)
+        response = jsonify(success=True, zones=zones, **gate.diagnostics())
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @bp.route("/api/admin/security/rack-gate/view.jpg")
+    @admin_required
+    def rack_gate_view():
+        jpeg = gate.activity.overlay_jpeg() if gate is not None else None
+        if jpeg is None:
+            return jsonify(success=False, error="Kamera tidak tersedia"), 404
+        response = Response(jpeg, mimetype="image/jpeg")
+        response.headers["Cache-Control"] = "no-store, private"
+        return response
+
+    @bp.route("/api/admin/security/rack-gate/zones", methods=["POST"])
+    @admin_required
+    def rack_gate_zones():
+        if gate is None or not gate.activity.enabled:
+            return jsonify(success=False, error="Gerbang kamera tidak aktif"), 409
+        try:
+            gate.activity.save_zones(request.get_json(silent=True))
+        except ValueError as exc:
+            return jsonify(success=False, error=str(exc)), 400
+        except RuntimeError as exc:
+            return jsonify(success=False, error=str(exc)), 409
         return jsonify(success=True)
 
     return bp
