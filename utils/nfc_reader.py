@@ -8,6 +8,7 @@ import threading
 import time
 from typing import Callable, Optional
 
+from .device_lock import DeviceLock
 from .rfid_reader import ScanDebouncer
 
 logger = logging.getLogger(__name__)
@@ -150,6 +151,7 @@ class PN532Reader(NFCReaderMock):
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
         self._lifecycle_lock = threading.Lock()
+        self._device_lock = DeviceLock("nfc")
 
     @staticmethod
     def _open_device():
@@ -209,6 +211,8 @@ class PN532Reader(NFCReaderMock):
         while not self._stop.is_set():
             bus = None
             try:
+                # Held while connected; busy (OSError) during a HUP overlap.
+                self._device_lock.acquire()
                 device, bus = self._device_factory()
                 firmware = self._setup(device)
                 with self._lock:
@@ -231,6 +235,7 @@ class PN532Reader(NFCReaderMock):
                         bus.deinit()
                     except Exception:  # driver cleanup boundary
                         logger.error("NFC bus cleanup failed")
+                self._device_lock.release()
             self._stop.wait(self.retry_delay)
 
 

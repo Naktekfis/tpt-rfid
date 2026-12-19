@@ -4,8 +4,9 @@
 #   deploy/jetson/update.sh <tag>        (normally via scripts/deploy_jetson.sh)
 #
 # Steps: fetch the tag -> pip install if requirements changed -> pytest in a
-# staging worktree -> back up code + DB -> check out the tag -> HUP gunicorn ->
-# health check. Any failure after the checkout restores the backup and HUPs again.
+# staging worktree -> back up code + DB -> check out the tag -> replace the gunicorn
+# worker -> health check. Any failure after the checkout restores the backup and
+# replaces the worker again.
 # There is one .venv, so new requirements go in before the tests (the running app
 # keeps the modules it already imported); failed tests reinstall the old ones.
 # .env, instance/, uploads/, models/ and .venv/ are git-ignored and never touched.
@@ -72,13 +73,21 @@ reload_and_check() {
     pid="$(main_pid)"
     [ "$pid" != "0" ] || { echo "service not running"; return 1; }
     before="$(restarts)"
-    kill -HUP "$pid"
-    for _ in $(seq 1 30); do
+    # Stop the worker and let the master fork a fresh one only after it exits.
+    # A HUP starts the new worker first, and the two overlapping on the PN532
+    # hung the I2C bus until a power cycle (utils/device_lock.py guards too).
+    local workers
+    workers="$(pgrep -P "$pid" || true)"
+    [ -n "$workers" ] || { echo "no worker under master $pid"; return 1; }
+    kill -TERM $workers
+    # The site is down until the new worker has imported the app (no overlap).
+    for _ in $(seq 1 60); do
         sleep 2
         if curl -fsS -o /dev/null --max-time 5 "$HEALTH_URL"; then
             [ "$(systemctl is-active "$SERVICE")" = active ] || return 1
             [ "$(main_pid)" = "$pid" ] || { echo "master restarted"; return 1; }
             [ "$(restarts)" = "$before" ] || { echo "NRestarts changed"; return 1; }
+            [ "$(pgrep -P "$pid" || true)" != "$workers" ] || continue  # old worker still up
             echo "healthy: master $pid, workers $(pgrep -P "$pid" | tr '\n' ' ')"
             return 0
         fi
