@@ -1,6 +1,5 @@
 """
-Download the face models into models/face/ (pinned SHA256, see
-.claude/knowledge/FACE_MODELS.md).
+Download the face models into models/face/ (pinned SHA256).
 
     .venv/bin/python scripts/fetch_face_models.py
 

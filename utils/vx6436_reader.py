@@ -67,7 +67,7 @@ class VX6436Reader(_ScanState):
         if self._serial_factory is None:
             raise RuntimeError(
                 "VX6436 hardware is not validated; only injected test transport "
-                "is supported. See docs/hardware/vx6436/README.md"
+                "is supported."
             )
         if self._thread and self._thread.is_alive():
             return

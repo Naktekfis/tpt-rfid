@@ -73,7 +73,7 @@ Thumbs.db
 cookies.txt
 # <<< agent-kit
 
-# Vendor RFID bundle (Windows SDKs/drivers); PDFs are copied to docs/hardware/vx6336/
+# Vendor RFID bundle (Windows SDKs/drivers); manuals are in docs/hardware/vx6336/
 RFID HW/
 
 # SQLite
@@ -87,3 +87,13 @@ build/
 # Downloaded face models (scripts/fetch_face_models.py)
 models/
 Scanner.zip
+
+# AI agent setup and notes (kept locally, not published)
+AGENTS.md
+CLAUDE.md
+CONTEXT.md
+.claude/
+.agents/
+.codex/
+.mcp.json
+.playwright-mcp/

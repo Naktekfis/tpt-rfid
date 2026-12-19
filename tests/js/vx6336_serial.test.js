@@ -1,5 +1,5 @@
 // Web Serial VX6336 reader (static/js/vx6336_serial.js) against the protocol
-// vectors in .claude/knowledge/RFID_VX6336.md and a fake serial port.
+// vectors from the protocol manual (docs/hardware/vx6336/) and a fake serial port.
 // Run: node --test tests/js/vx6336_serial.test.js
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

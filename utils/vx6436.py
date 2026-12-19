@@ -1,6 +1,5 @@
 """HW-VX6436 v1.10, read-only EPC inventory subset. No hardware IO.
 
-Source/provenance and SDK discrepancies: docs/hardware/vx6436/README.md.
 The framing matches VX6336, but inventory and reader-info payloads do not.
 """
 

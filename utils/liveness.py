@@ -11,7 +11,7 @@ threshold (FACE_LIVENESS_MODELS, e.g. "mn3:0.8,minifas_se:0.6").
   minifas_se  MiniFASNetV2-SE 128x128 (facenox/face-antispoof-onnx, Apache-2.0)
   mn3         anti-spoof-mn3 MobileNetV3 (OpenVINO model zoo, MIT; CelebA-Spoof)
 
-Files and hashes: scripts/fetch_face_models.py and .claude/knowledge/FACE_MODELS.md.
+Files and hashes: scripts/fetch_face_models.py.
 Fail closed: a missing model or cv2 raises LivenessUnavailable and face login
 stays off. No model is reliable on its own across cameras and lighting:
 calibrate the thresholds on site with scripts/face_spoof_bench.py.

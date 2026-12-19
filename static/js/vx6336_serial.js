@@ -2,7 +2,7 @@
  * HW-VX6336 UHF reader plugged into this computer, read through Web Serial
  * (Chrome/Edge desktop, HTTPS). Port of the read-only part of utils/vx6336.py:
  * only Inventory 0x01 is ever sent, nothing that changes the reader or a tag.
- * See .claude/knowledge/RFID_VX6336.md (57600 8N1; empty field answers in ~23 ms).
+ * 57600 8N1; an empty field answers in ~23 ms.
  *
  *   const link = await VX6336Serial.connect({ onEpcs, onState });  // user gesture
  *   link.close();

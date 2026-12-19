@@ -15,11 +15,11 @@
 
 </div>
 
-Orbit mencatat peminjaman alat tanpa petugas. Mahasiswa membuka sesi dengan menempelkan **KTM** di rak; setiap alat membawa tag UHF RFID yang dipantau terus oleh reader. Alat yang diambil saat sesi tercatat sebagai pinjaman, alat yang keluar tanpa sesi memicu alarm, dan admin mengelola semuanya dari layar rak, PC, atau HP.
+Orbit mencatat peminjaman alat Lab Fabrikasi Teknik Fisika ITB tanpa petugas. Peminjam membuka sesi di station dengan menempelkan **KTM** atau memindai QR dengan passkey HP; setiap alat membawa tag UHF RFID yang dipantau terus oleh reader. Alat yang diambil saat sesi tercatat sebagai pinjaman, alat yang dikembalikan ke rak langsung tercatat kembali tanpa login, dan alat yang keluar tanpa sesi memicu alarm. Admin mengelola semuanya dari layar station, PC, atau HP.
 
-| Layar rak (menunggu KTM) | Sesi peminjaman |
+| Layar station (menunggu KTM) | Sesi peminjaman |
 |---|---|
-| ![Layar rak menunggu KTM](docs/images/station-idle.jpg) | ![Sesi peminjaman](docs/images/station-session.jpg) |
+| ![Layar station menunggu KTM](docs/images/station-idle.jpg) | ![Sesi peminjaman](docs/images/station-session.jpg) |
 
 | Admin di PC | Admin di HP |
 |---|---|
@@ -29,43 +29,50 @@ Orbit mencatat peminjaman alat tanpa petugas. Mahasiswa membuka sesi dengan mene
 
 ## Fitur
 
-- **Sesi KTM.** Tempelkan KTM, ambil atau kembalikan alat, tekan Selesai. Sesi 60 detik, bertambah setiap ada alat bergerak.
-- **Pemantauan rak terus-menerus.** Satu atau dua reader UHF; batas waktu tiap tag dipelajari dari pola bacaannya, sehingga alarm cepat tanpa alarm palsu dari tag yang sesekali tak terbaca.
-- **Alarm.** Buzzer, overlay di layar, foto dan klip kamera (20 detik sebelum, 10 detik sesudah). KTM yang ditempel dalam 30 detik mengubah alarm jadi pinjaman.
+- **Sesi pinjam.** Tempelkan KTM atau pindai QR station dengan HP (passkey), ambil alat, tekan Selesai. Sesi 60 detik, bertambah setiap ada alat bergerak.
+- **Kembali tanpa login.** Alat yang terbaca lagi di rak langsung tercatat kembali, juga di tengah sesi orang lain.
+- **Pemantauan rak terus-menerus.** Dua reader UHF (Electron EL-UHF-RMT01 dan HW-VX6336) membaca bersamaan; batas waktu tiap tag dipelajari dari pola bacaannya, sehingga alarm cepat tanpa alarm palsu dari tag yang sesekali tak terbaca.
+- **Diambil tanpa izin.** Buzzer, overlay di layar, foto dan klip kamera (20 detik sebelum, 10 detik sesudah). Sesi yang dibuka dalam 60 detik mengubahnya jadi pinjaman; kalau tidak, alat ditandai sampai terbaca lagi di rak.
+- **Peminjam.** Mahasiswa (NIM harus ada di Daftar NIM) dan non-mahasiswa (dosen, tendik, lain-lain), didaftarkan admin dalam empat langkah: data diri, foto wajah, KTM, hubungkan HP.
 - **Pengingat email.** Batas pinjam 1 hari; email dikirim saat batas tiba dan sehari setelahnya.
-- **Admin di mana saja.** Layar rak, browser PC/HP (PWA), aplikasi Windows/Ubuntu, dan aplikasi Android yang bisa membaca KTM lewat NFC HP.
-- **Login admin.** PIN, atau wajah di layar rak (dengan cek keaslian wajah).
+- **Analitik.** Pemakaian per jam buka, alat yang habis di rak, statistik peminjam, ekspor PDF A4.
+- **Admin di mana saja.** Layar station, browser PC/HP (PWA), aplikasi Windows/Ubuntu, dan aplikasi Android yang bisa membaca KTM lewat NFC HP.
+- **Login admin.** PIN, atau wajah di layar station (dengan cek keaslian wajah).
+- **Photobooth.** Untuk pengunjung acara: kamera station, beberapa jepretan jadi satu strip, diunduh lewat QR. Detail di [docs/PHOTOBOOTH.md](docs/PHOTOBOOTH.md).
 - **Jalan tanpa perangkat keras.** Reader, NFC, dan kamera punya versi tiruan, jadi seluruh aplikasi bisa dicoba di laptop.
 
 ## Cara kerja
 
 ```mermaid
 flowchart LR
-    A[Tempelkan KTM] --> B{KTM terdaftar?}
-    B -- belum --> R[Admin mendaftarkan<br/>NIM + KTM]
+    A[KTM atau QR + passkey] --> B{Terdaftar?}
+    B -- belum --> R[Admin mendaftarkan<br/>peminjam]
     B -- ya --> S[Sesi 60 detik]
     S --> T[Ambil alat] --> P[Dipinjam<br/>batas 1 hari]
-    S --> K[Letakkan alat] --> Q[Dikembalikan]
     P --> E[Email saat batas tiba<br/>dan sehari setelahnya]
-    X[Alat keluar tanpa sesi] --> Y[Alarm: buzzer,<br/>layar, foto + klip]
-    Y -- KTM dalam 30 dtk --> P
-    Z[Alat kembali tanpa sesi] --> V[Dikembalikan,<br/>belum diverifikasi admin]
+    K[Alat terbaca lagi di rak] --> Q[Dikembalikan,<br/>tanpa login]
+    X[Alat keluar tanpa sesi] --> Y[Diambil tanpa izin:<br/>buzzer, layar, foto + klip]
+    Y -- sesi dalam 60 dtk --> P
+    Y -- kembali ke rak --> Q
 ```
 
 | Halaman | Isi |
 |---|---|
-| `/station` | Layar rak: papan alat di rak, siapa yang meminjam, mana yang terlambat atau hilang |
-| `/admin` | Ringkasan, Monitor Alat (alarm, verifikasi, kelola unit), Mahasiswa, Riwayat + ekspor CSV/Excel/email, Keamanan (foto alarm, kamera tertutup, wajah admin, log login), Perekaman UHF |
-| `/admin/register` | Daftar mahasiswa: NIM harus ada di Daftar NIM, lalu KTM dibaca lewat reader rak atau NFC HP (atau "Tidak punya KTM") |
+| `/` | Layar station: menunggu KTM/QR, sesi pinjam, alarm |
+| `/station` | Papan rak: alat di rak, siapa yang meminjam, mana yang terlambat atau hilang |
+| `/admin` | Ringkasan, Monitor Alat, Peminjam, Riwayat + ekspor CSV/Excel/email, Keamanan (foto dan klip alarm, kamera tertutup, wajah admin, log login), Analitik, Perekaman UHF, Photobooth |
+| `/admin/register` | Daftar mahasiswa (`/admin/register/non` untuk non-mahasiswa): data diri, foto wajah, KTM lewat reader station atau NFC HP, hubungkan HP |
+| `/p/<token>`, `/t/<token>` | Login dan pendaftaran passkey HP dari QR station |
+| `/photobooth`, `/pb/<token>` | Photobooth dan halaman unduh strip |
 
 ## Perangkat
 
 | Bagian | Model | Catatan |
 |---|---|---|
 | Komputer | NVIDIA Jetson Nano 4GB | JetPack 4.6.1, Ubuntu 18.04, Python 3.8 |
-| Reader alat | HW-VX6336 UHF RFID (USB) | Satu atau dua reader, `/dev/rfid-reader*` dari udev rule |
-| Reader KTM | RC522 NFC (SPI1, RST pin 22) | `NFC_READER_MODEL=pn532` untuk PN532 lama (I²C 0x24) |
-| Kamera | Webcam USB | Foto alat, foto dan klip alarm, login wajah admin |
+| Reader alat | Electron EL-UHF-RMT01 (M100, USB-TTL CP2102) + HW-VX6336 | Membaca bersamaan; RMT01 di 15 dBm, VX6336 sekaligus buzzer. Nama port tetap dari `deploy/jetson/99-tpt-rfid-reader.rules` |
+| Reader KTM | PN532 NFC (I²C 0x24) | `NFC_READER_MODEL=rc522` untuk RC522 (SPI1, RST pin 22) |
+| Kamera | Webcam USB | Foto alat, foto dan klip alarm, login wajah admin, photobooth |
 | Layar | Monitor sentuh | Chromium mode kiosk |
 
 Aplikasi berjalan di `127.0.0.1:5000` pada Jetson. Akses dari luar hanya lewat Cloudflare Tunnel di balik Cloudflare Access (OTP email): `https://admin.labfabrikasi-itb.my.id`.
@@ -83,7 +90,7 @@ Butuh Python 3.8 atau lebih baru.
 Opsional: `.venv/bin/pip install -r requirements-cv.txt` dan `.venv/bin/python scripts/fetch_face_models.py` untuk kamera dan login wajah.
 
 > [!TIP]
-> Tanpa reader dan kamera (bawaan `.env.example`), jalankan dengan `FLASK_ENV=development`, lalu `scripts/station_demo.sh` memutar semua keadaan layar rak: tag di rak, sesi, pinjam, selesai, alarm. PIN admin bawaan `133133`.
+> Tanpa reader dan kamera (bawaan `.env.example`), jalankan dengan `FLASK_ENV=development`, lalu `scripts/station_demo.sh` memutar semua keadaan layar station: tag di rak, sesi, pinjam, selesai, alarm. PIN admin bawaan `133133`.
 
 **Demo statis** tanpa backend: `.venv/bin/python scripts/build_demo.py` menulis `demo/dist/`. Push ke `main` yang menyentuh UI membangun dan men-deploy demo ini ke Vercel.
 
@@ -99,7 +106,7 @@ git push origin main v2026.12.17.5
 scripts/deploy_jetson.sh v2026.12.17.5
 ```
 
-`deploy_jetson.sh` masuk ke Jetson lewat SSH (host `tpt-jetson` melalui Cloudflare, tanpa kabel) dan menjalankan `deploy/jetson/update.sh` milik tag itu: pytest di salinan staging, backup kode dan database ke `~/tpt-deploys/`, checkout, reload gunicorn, cek kesehatan, rollback otomatis kalau gagal.
+`deploy_jetson.sh` masuk ke Jetson lewat SSH (host `tpt-jetson` melalui Cloudflare, tanpa kabel) dan menjalankan `deploy/jetson/update.sh` milik tag itu: pasang dependensi kalau berubah, pytest di salinan staging, backup kode dan database ke `~/tpt-deploys/`, checkout, ganti worker gunicorn, cek kesehatan, rollback otomatis kalau gagal.
 
 > [!IMPORTANT]
 > Jangan menyalin kode ke Jetson dengan rsync; selalu lewat tag. Lewat kabel LAN: `JETSON_HOST=tpt@10.42.0.14 scripts/deploy_jetson.sh <tag>`.
@@ -127,31 +134,40 @@ Semua di `.env`; daftar lengkap di [`.env.example`](.env.example). Yang paling s
 | `FLASK_ENV` / `SECRET_KEY` | `development` / – | `production` dan kunci acak di Jetson |
 | `ADMIN_PIN_HASH` | – | Diisi `scripts/set_admin_pin.py`; tanpa ini PIN `133133` berlaku |
 | `RFID_READER_ENABLED`, `NFC_READER_ENABLED`, `CAMERA_ENABLED` | `false` | `true` di Jetson; `false` memakai tiruan |
-| `RFID_READER_PORTS` | – | Dua reader di satu rak, mis. `/dev/rfid-reader-1,/dev/rfid-reader-2` |
+| `RFID_READER_MODEL` | `vx6336` | `rmt01` di Jetson |
+| `RFID_READER_PORT` / `RFID_VX6336_PORTS` | `/dev/ttyUSB0` / – | Port RMT01, dan VX6336 yang ikut membaca (mis. `/dev/rfid-reader-2`) |
+| `RFID_RMT01_POWER` | – | Daya RMT01 dalam dBm (Jetson: `15`) |
+| `NFC_READER_MODEL` | `pn532` | `rc522` untuk reader SPI |
 | `RFID_ALARM_MAX_SECONDS` | `15` | Batas atas jeda sebelum alat dianggap keluar rak |
 | `RFID_PRESENCE_ENGINE` | `v2` | Mesin pemantauan rak yang membunyikan alarm (`legacy`, `shadow`, `v2`) |
 | `STATION_SESSION_SECONDS` | `60` | Lama sesi KTM |
-| `ALARM_GRACE_SECONDS` | `30` | Batas waktu KTM mengubah alarm jadi pinjaman |
+| `ALARM_GRACE_SECONDS` | `60` | Batas waktu sesi mengubah alarm jadi pinjaman |
 | `MAIL_USERNAME` / `MAIL_PASSWORD` | – | Gmail lab + App Password |
 | `LOAN_REMINDERS_ENABLED` | `false` | Email pengingat otomatis |
-| `FACE_LOGIN_ENABLED` | `false` | Login wajah admin di layar rak |
+| `FACE_LOGIN_ENABLED` | `false` | Login wajah admin di layar station |
+| `WEBAUTHN_RP_ID` / `PHONE_BASE_URL` | domain admin | Passkey HP; harus sama dengan domain yang dibuka HP |
+| `PHOTOBOOTH_BASE_URL` | = `PHONE_BASE_URL` | Host link unduh photobooth |
 
 ## Arsitektur
 
-Flask 3 + SQLite (Flask-SQLAlchemy), template Jinja, CSS dan JavaScript tanpa framework, semua aset lokal sehingga layar rak jalan tanpa internet. Gunicorn di belakang systemd; tabel baru ditambahkan lewat `create_all`.
+Flask 3 + SQLite (Flask-SQLAlchemy), template Jinja, CSS dan JavaScript tanpa framework, semua aset lokal sehingga station jalan tanpa internet. Gunicorn di belakang systemd; tabel baru ditambahkan lewat `create_all`.
 
 | Path | Isi |
 |---|---|
 | `app.py` | Membangun app (config, reader, kamera, layanan) + route halaman dan API lama |
-| `routes/` | Blueprint: station, admin, NFC, foto, login wajah, keamanan, PWA |
+| `routes/` | Blueprint: station, admin, NFC, login HP, foto, login wajah, keamanan, analitik, photobooth, PWA |
 | `utils/models.py`, `utils/database_handler.py` | Tabel dan semua query |
-| `utils/vx6336.py`, `utils/rfid_reader.py` | Protokol dan reader UHF (tiruan/asli), buzzer |
-| `utils/presence_v2.py`, `utils/tool_presence.py` | Alat di rak atau keluar, alarm |
+| `utils/rmt01.py`, `utils/rmt01_reader.py` | Protokol dan reader EL-UHF-RMT01 |
+| `utils/vx6336.py`, `utils/rfid_reader.py` | Protokol VX6336, reader UHF (tiruan/asli), buzzer, pembagian waktu RF antar-reader |
+| `utils/presence_v2.py`, `utils/tool_presence.py` | Alat di rak atau keluar, alarm, pengembalian |
 | `utils/station.py` | State machine sesi station |
-| `utils/nfc_reader.py`, `utils/nfc_service.py` | Reader KTM (RC522 / PN532) |
+| `utils/phone_login.py` | Login passkey HP lewat QR |
+| `utils/nfc_reader.py`, `utils/nfc_service.py` | Reader KTM (PN532 / RC522) |
 | `utils/camera.py`, `utils/security.py` | Kamera, foto dan klip alarm, deteksi kamera tertutup |
 | `utils/admin_face.py`, `utils/liveness.py` | Login wajah admin |
-| `utils/loan_reminders.py`, `utils/roster.py` | Email pengingat, Daftar NIM |
+| `utils/loan_reminders.py`, `utils/roster.py`, `utils/borrowers.py` | Email pengingat, Daftar NIM, peminjam non-mahasiswa |
+| `utils/analytics.py`, `utils/analytics_pdf.py` | Analitik dan PDF-nya |
+| `utils/photobooth.py` | Photobooth |
 | `templates/`, `static/` | Halaman; `templates/<halaman>.html` berpasangan dengan `static/js/<halaman>.js`; warna dan font di `static/css/tokens.css` |
 | `android/`, `desktop/` | Aplikasi admin Android dan Windows/Ubuntu |
 | `deploy/jetson/`, `scripts/` | Instalasi, update, dan alat bantu |
@@ -169,20 +185,20 @@ cd ~/tpt-rfid && .venv/bin/python scripts/set_admin_pin.py
 kill -HUP $(systemctl show -p MainPID --value tpt-rfid)
 ```
 
-**Daftarkan wajah admin.** Di layar rak: Admin → login PIN → Keamanan → Wajah admin → isi nama → Daftarkan wajah → lihat kamera saat hitungan 3-2-1.
+**Daftarkan wajah admin.** Di layar station: Admin → login PIN → Keamanan → Wajah admin → isi nama → Daftarkan wajah → lihat kamera saat hitungan 3-2-1.
 
-**Alarm berbunyi.** Kembalikan alat ke rak, atau peminjam menempelkan KTM dalam 30 detik. Untuk alarm palsu, admin menekan **Matikan alarm** di Monitor Alat; foto dan klipnya ada di Keamanan.
+**Alarm berbunyi.** Kembalikan alat ke rak, atau peminjam membuka sesi dalam 60 detik. Alat yang tidak kembali tercatat "Diambil tanpa izin" sampai terbaca lagi di rak; foto dan klipnya ada di Keamanan.
 
-**Hapus mahasiswa atau alat.** Mahasiswa/Alat → Kelola ▾ → Hapus. Ditolak kalau masih ada pinjaman aktif.
+**Hapus peminjam atau alat.** Peminjam/Alat → Kelola ▾ → Hapus. Ditolak kalau masih ada pinjaman aktif.
 
 **Kirim email uji.** Di Jetson: `MAIL_LIVE_TO=alamat@contoh.com .venv/bin/python -m pytest -q tests/test_mail_live.py`.
 
-**Layar rak tertutup.** Klik dua kali ikon **Lab Fabrikasi** di desktop Jetson.
+**Layar station tertutup.** Klik dua kali ikon **Lab Fabrikasi** di desktop Jetson.
 
 ## Troubleshooting
 
 > [!TIP]
-> Tampilan layar rak tidak berubah setelah deploy? Tekan **Ctrl+Shift+R** di layar rak.
+> Tampilan station tidak berubah setelah deploy? Tekan **Ctrl+Shift+R** di layar station.
 
 **"Pembaca KTM tidak terhubung" atau alat tidak terbaca.** Di Jetson: `curl -s 127.0.0.1:5000/api/devices/status`, lalu cabut-pasang USB reader. Log: `journalctl -u tpt-rfid -n 100`.
 
@@ -194,9 +210,9 @@ kill -HUP $(systemctl show -p MainPID --value tpt-rfid)
 
 ## Dokumen terkait
 
-- [deploy/jetson/README.md](deploy/jetson/README.md): pemasangan perangkat, Cloudflare Tunnel dan SSH; [NFC_ROLLOUT.md](deploy/jetson/NFC_ROLLOUT.md): peralihan ke KTM
+- [deploy/jetson/README.md](deploy/jetson/README.md): pemasangan perangkat, Cloudflare Tunnel dan SSH
 - [android/README.md](android/README.md), [android/BRIDGE.md](android/BRIDGE.md), [desktop/README.md](desktop/README.md): aplikasi admin
-- [AGENTS.md](AGENTS.md): aturan kerja kode dan agen; `.claude/knowledge/`: platform target, reader VX6336, model wajah
-- [docs/hardware](docs/hardware): manual reader
+- [docs/PHOTOBOOTH.md](docs/PHOTOBOOTH.md): photobooth
+- [docs/hardware/vx6336](docs/hardware/vx6336): manual reader VX6336
 
 <div align="center"><sub>Dikembangkan bersama Lab Fabrikasi Teknik Fisika ITB.</sub></div>

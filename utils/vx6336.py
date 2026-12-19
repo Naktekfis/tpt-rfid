@@ -1,8 +1,7 @@
 """
 Serial protocol for the HW-VX6336 USB UHF reader (protocol manual v1.2).
 
-Pure functions only: no serial port, no threads. See
-.claude/knowledge/RFID_VX6336.md and docs/hardware/vx6336/.
+Pure functions only: no serial port, no threads. Manuals: docs/hardware/vx6336/.
 
 Command frame:  Len Adr Cmd Data[] CRC-LSB CRC-MSB   (Len = len(Data) + 4)
 Response frame: Len Adr reCmd Status Data[] CRC-LSB CRC-MSB   (Len = len(Data) + 5)

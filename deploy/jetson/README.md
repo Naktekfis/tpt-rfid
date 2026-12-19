@@ -1,6 +1,6 @@
 # Jetson Nano bring-up
 
-Files for running tpt-rfid on the Jetson Nano 4GB (JetPack 4.6.x, Ubuntu 18.04). Background: `.claude/knowledge/TARGET_PLATFORM.md`. `setup.sh` in the repo root is the laptop dev setup; the old Raspberry Pi + Postgres installer was removed (see git history before this commit).
+Files for running tpt-rfid on the Jetson Nano 4GB (JetPack 4.6.x, Ubuntu 18.04). `setup.sh` in the repo root is the laptop dev setup; the old Raspberry Pi + Postgres installer was removed (see git history before this commit).
 
 | File | Installed to | Does |
 |---|---|---|
@@ -25,7 +25,7 @@ Files for running tpt-rfid on the Jetson Nano 4GB (JetPack 4.6.x, Ubuntu 18.04).
 
 ## NFC transition
 
-See [NFC_ROLLOUT.md](NFC_ROLLOUT.md) for staging, backup, acceptance and rollback. The NFC binding table is additive; old RFID UIDs and biometric data are retained. Real NFC support is optional on laptops and enabled explicitly on the Jetson.
+The NFC binding table is additive; old RFID UIDs and biometric data are retained. Real NFC support is optional on laptops and enabled explicitly on the Jetson.
 
 ## Remote admin (Cloudflare Tunnel + Access)
 
