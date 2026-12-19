@@ -32,12 +32,8 @@ def kinds(events):
     return [(ev.kind, ev.epc) for _, ev in events]
 
 
-def test_first_sighting_needs_two_reads_apart():
+def test_first_sighting_on_one_read():
     e, clock = engine()
-    assert e.update(["T1"]) == []
-    clock.t = 0.1
-    assert e.update(["T1"]) == []  # two reads, but no dwell yet
-    clock.t = 0.35
     assert kinds([(0, ev) for ev in e.update(["T1"])]) == [("new", "T1")]
 
 
@@ -89,14 +85,13 @@ def test_weak_tag_waits_for_evidence_but_never_past_the_cap():
     assert last + 1.5 < t <= last + 4.5 + 0.05
 
 
-def test_pass_by_reads_are_not_a_return():
+def test_one_read_is_a_return():
     e, clock = engine()
     run(e, clock, 5, ["T1"])
     run(e, clock, 8, [])
     assert e._tags["T1"].state == "missing"
-    assert kinds(run(e, clock, 8.15, ["T1"])) == []  # 3 reads in 0.15 s
-    run(e, clock, 12, [])
-    assert kinds(run(e, clock, 12.5, ["T1"])) == [("back", "T1")]
+    clock.t = 8.05
+    assert kinds([(0, ev) for ev in e.update(["T1"])]) == [("back", "T1")]
 
 
 def test_stray_reader_is_not_required_and_its_stall_loses_nothing():
@@ -420,11 +415,10 @@ def test_quiet_tag_returns_on_one_read_and_the_flag_is_used_once():
     e.set_quiet("T1", True)
     clock.t = 13.05
     assert kinds([(0, ev) for ev in e.update(["T1"])]) == [("back", "T1")]
-    run(e, clock, 16, [])  # left again, flag gone: two reads apart needed
+    run(e, clock, 16, [])  # left again, flag gone: one read still returns
     clock.t = 16.05
-    assert e.update(["T1"]) == []
+    assert kinds([(0, ev) for ev in e.update(["T1"])]) == [("back", "T1")]
     e.set_quiet("GHOST", False)  # unknown epc: no-op
     e.set_quiet("T2", True)
     e.reset()
-    clock.t = 16.1
-    assert e.update(["T2"]) == []  # reset clears the flags
+    assert e._quiet == set()  # reset clears the flags

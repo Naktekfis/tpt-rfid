@@ -19,8 +19,8 @@ Differences from PresenceMonitor:
   Weak evidence holds a departure past the learned deadline, never past the
   legacy cap (max_missing_after): theft detection is never slower than legacy.
 - A return, and a first sighting, need RETURN_HITS reads at least
-  RETURN_DWELL apart within RETURN_WINDOW (a carried tool passing by is not
-  a return).
+  RETURN_DWELL apart within RETURN_WINDOW. Since 2026-12-20 one read is
+  enough (weak tags never got two in time); a tool carried past may count.
 - Common-mode dropout and drift (fast vs slow estimate) are detected and
   counted; drift restarts the tag's learning, never the alarm policy.
 - RSSI (rssi_mode, RFID_RSSI_MODE; off by default): a tag read only a few dB
@@ -69,7 +69,7 @@ COVER_ENTER, COVER_EXIT = 0.2, 0.1
 P_CAP = 0.95  # never treat a reader as certain
 BLOCK = 0.25  # s, evidence block
 E_MISSING = -math.log(0.01)
-RETURN_HITS, RETURN_DWELL, RETURN_WINDOW = 2, 0.3, 2.5
+RETURN_HITS, RETURN_DWELL, RETURN_WINDOW = 1, 0.0, 2.5  # one read is a return (2026-12-20)
 DRIFT_DELTA = 0.25
 DRIFT_PERSIST = 30.0  # s of sustained divergence
 PENDING_CAP = 2000

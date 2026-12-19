@@ -817,7 +817,7 @@ def rounds(service, clock, until, epcs, step=0.5):
         service.on_round(epcs)
 
 
-def test_one_read_return_only_for_quiet_available_units(app, database, tmp_path):
+def test_one_read_returns_every_unit(app, database, tmp_path):
     service, reader, clock, activity, _ = gated_service(
         app, database, tmp_path, v2=True
     )
@@ -840,8 +840,8 @@ def test_one_read_return_only_for_quiet_available_units(app, database, tmp_path)
     clock.t += 0.5
     service.on_round(["T1", "T2", "T3"])  # one read each
     assert presence(t1) == "present" and service._held == {}
-    assert presence(t2) == "missing" and presence(t3) == "missing"
-    assert [a["tool_id"] for a in service.open_alarms()] == [t3["tool_id"]]
+    assert presence(t2) == "present" and presence(t3) == "present"
+    assert service.open_alarms() == []
 
 
 def test_pre_session_fade_is_not_borrowed_by_the_session(app, database, tmp_path):
@@ -899,12 +899,12 @@ def test_boot_sweep_with_a_quiet_camera_lets_unseen_units_return_on_one_read(
     assert activity.calls[-1][0] == 0.5 - 5.0  # since the first round
     clock.t += 0.5
     service.on_round(["BOOT-Q", "BOOT-B", "UNREGISTERED"])
-    assert presence(quiet) == "present" and presence(borrowed) == "missing"
-    assert service.unknown_epcs() == []  # one read is not enough for unknown tags
+    assert presence(quiet) == "present" and presence(borrowed) == "present"
+    assert service.unknown_epcs() == ["UNREGISTERED"]
     assert reader.beeps == 0
 
 
-def test_boot_sweep_with_camera_activity_keeps_two_reads(app, database, tmp_path):
+def test_boot_sweep_with_camera_activity_returns_on_one_read(app, database, tmp_path):
     service, _, clock, activity, _ = gated_service(
         app, database, tmp_path, v2=True, boot_grace=15.0
     )
@@ -913,7 +913,7 @@ def test_boot_sweep_with_camera_activity_keeps_two_reads(app, database, tmp_path
     rounds(service, clock, 16, [])
     clock.t += 0.5
     service.on_round(["BOOT-Q"])
-    assert db.session.get(Tool, int(unit["tool_id"])).presence == "missing"
+    assert db.session.get(Tool, int(unit["tool_id"])).presence == "present"
 
 
 def test_gate_activity_during_hold_alarms_at_once(app, database, tmp_path):
