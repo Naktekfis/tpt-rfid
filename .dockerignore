@@ -1,0 +1,25 @@
+.git
+.venv
+venv
+instance
+uploads
+models
+.env*
+!.env.example
+serviceAccountKey.json
+Scanner.zip
+android
+desktop
+demo
+legacy
+RFID HW
+.claude
+.codex
+.agents
+.playwright-mcp
+.ruff_cache
+.pytest_cache
+__pycache__
+*.pyc
+node_modules
+build

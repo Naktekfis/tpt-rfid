@@ -1,0 +1,45 @@
+services:
+  app:
+    image: tpt-rfid:${TAG:-local}
+    build:
+      context: .
+      target: final
+    # Host network is required: utils/helpers.py trusts loopback (127.0.0.1) as
+    # the station; behind a bridge the station would look like a remote client.
+    network_mode: host
+    restart: unless-stopped
+    stop_grace_period: 20s
+    mem_limit: 1g
+    init: true
+    env_file: .env
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    group_add:
+      - "${GID_DIALOUT:-20}"
+      - "${GID_VIDEO:-44}"
+    volumes:
+      - ./instance:/app/instance
+      - ./uploads:/app/uploads
+      - ./models:/app/models:ro
+      - /dev:/dev
+    device_cgroup_rules:
+      - "c 188:* rmw" # ttyUSB
+      - "c 166:* rmw" # ttyACM
+      - "c 81:* rmw" # video
+    labels:
+      autoheal: "true"
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
+
+  autoheal:
+    image: willfarrell/autoheal
+    restart: unless-stopped
+    environment:
+      AUTOHEAL_CONTAINER_LABEL: autoheal
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro

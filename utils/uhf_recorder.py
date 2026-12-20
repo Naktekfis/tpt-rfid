@@ -65,7 +65,10 @@ def _utc(dt: datetime) -> str:
 
 
 def app_version(repo_dir: str) -> Optional[str]:
-    """`git describe` of the checkout, or None without git/tags."""
+    """APP_VERSION (set in the Docker image), else `git describe`, else None."""
+    baked = os.environ.get("APP_VERSION")
+    if baked and baked != "dev":
+        return baked
     try:
         out = subprocess.run(
             ["git", "describe", "--tags", "--always", "--dirty"],

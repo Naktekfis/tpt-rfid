@@ -134,8 +134,10 @@ class Config:
     RFID_ALARM_ENABLED = os.getenv("RFID_ALARM_ENABLED", "true").lower() == "true"
 
     NFC_READER_ENABLED = os.getenv("NFC_READER_ENABLED", "false").lower() == "true"
-    # "pn532" (I2C 0x24, the station reader) or "rc522" (SPI1, /dev/spidev0.0, RST pin 22).
+    # "pn532" (I2C 0x24, the station reader), "pn532_uart" (PN532 on a USB-serial
+    # adapter at NFC_READER_PORT) or "rc522" (SPI1, /dev/spidev0.0, RST pin 22).
     NFC_READER_MODEL = os.getenv("NFC_READER_MODEL", "pn532").lower()
+    NFC_READER_PORT = os.getenv("NFC_READER_PORT", "/dev/ttyUSB0")
     # true: only KTM chips may register or open a session (utils/nfc_policy.py).
     # Off since the RC522 switch (2026-12-10): any card is read.
     # The exempt card and its one NIM are HMAC digests keyed by the pepper

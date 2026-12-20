@@ -268,6 +268,12 @@ def test_unknown_reader_model_is_rejected():
         create_nfc_reader(enabled=True, model="acr122")
 
 
+def test_pn532_uart_model_is_selected_with_port():
+    reader = create_nfc_reader(enabled=True, model="pn532_uart", port="/dev/ttyUSB7")
+    assert reader.mode == "pn532_uart" and reader.port == "/dev/ttyUSB7"
+    assert create_nfc_reader(enabled=True, model="pn532").mode == "pn532"
+
+
 def test_rc522_writes_fifo_one_byte_per_transfer():
     from utils.nfc_reader import RC522
 

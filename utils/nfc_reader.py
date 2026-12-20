@@ -461,14 +461,49 @@ class RC522Reader(PN532Reader):
         return self.set_present(uid, card)
 
 
-NFC_READERS = {"rc522": RC522Reader, "pn532": PN532Reader}
+class PN532UARTReader(PN532Reader):
+    """PN532 on a USB-serial adapter (HSU); everything else as the I2C reader."""
+
+    mode = "pn532_uart"
+
+    def __init__(self, port: str = "/dev/ttyUSB0", **kwargs):
+        super().__init__(**kwargs)
+        self.port = port
+
+    def _open_device(self):
+        import serial
+        from adafruit_pn532.uart import PN532_UART
+
+        uart = serial.Serial(self.port, 115200, timeout=0.1)
+        try:
+            return PN532_UART(uart, debug=False), _Closer(uart)
+        except Exception:  # resource boundary: construction may fail in driver
+            uart.close()
+            raise
+
+
+class _Closer:
+    """Gives a serial port the deinit() that _run calls on an I2C bus."""
+
+    def __init__(self, port):
+        self.deinit = port.close
+
+
+NFC_READERS = {
+    "rc522": RC522Reader,
+    "pn532": PN532Reader,
+    "pn532_uart": PN532UARTReader,
+}
 
 
 def create_nfc_reader(enabled: bool = False, model: str = "pn532", **kwargs):
     """Construct a reader without starting any hardware access."""
+    port = kwargs.pop("port", None)
     if enabled:
         if model not in NFC_READERS:
-            raise ValueError("NFC_READER_MODEL must be rc522 or pn532")
+            raise ValueError("NFC_READER_MODEL must be rc522, pn532 or pn532_uart")
+        if model == "pn532_uart" and port:
+            kwargs["port"] = port
         return NFC_READERS[model](**kwargs)
     return NFCReaderMock(
         absent_timeout=kwargs.get("absent_timeout", 1.0),
