@@ -479,6 +479,7 @@
 .legend__items { display: contents; }
 .legend__hint { margin-left: auto; font-weight: 600; color: var(--c-ink); }
 .rack .legend { width: 100%; }
+.rack__details { display: flex; flex-direction: column; align-items: flex-end; gap: var(--sp-2); }
 .rack__help { display: inline-flex; align-items: center; gap: var(--sp-3); min-height: 3.5rem; padding: 0; border: 0; background: none; font: inherit; font-size: 1.25rem; color: var(--c-text-muted); cursor: pointer; touch-action: manipulation; }
 .rack__help-icon { display: inline-grid; place-items: center; width: 2.5rem; height: 2.5rem; background: var(--c-accent); color: var(--c-ink); font-weight: 700; font-size: 1.375rem; }
 .rack__help strong { color: var(--c-ink); font-weight: 700; text-decoration: underline; text-underline-offset: 0.2em; }
@@ -657,11 +658,10 @@
 .seg input:checked + span { position: relative; background: var(--c-ink); border-color: var(--c-ink); color: #fff; }
 .seg input:focus-visible + span { box-shadow: var(--focus-ring); }
 
-/* Station: gold edge tab under the reader cue (same build as .reader-cue). */
-.form-cue { border: 0; font: inherit; cursor: pointer; touch-action: manipulation; position: absolute; right: 0; top: calc(50% + 6.5rem); z-index: 6; display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); width: 3.5rem; padding: var(--sp-4) 0; background: var(--c-accent); color: var(--c-ink); text-decoration: none; }
+/* Station: gold form icon below the tool-detail hint, in the rack's flow. */
+.form-cue { border: 0; font: inherit; cursor: pointer; touch-action: manipulation; display: grid; place-items: center; flex: none; width: 3rem; height: 3rem; padding: 0; background: var(--c-accent); color: var(--c-ink); text-decoration: none; }
 .form-cue:hover { color: var(--c-ink); text-decoration: none; }
-.form-cue svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: square; }
-.form-cue span { writing-mode: vertical-rl; transform: rotate(180deg); font-size: var(--fs-md); font-weight: 700; white-space: nowrap; }
+.form-cue svg { width: 1.75rem; height: 1.75rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 /* Station popup: a .kdetail dialog (its ::backdrop is the scrim), QR from the QR-login screen. */
 .form-pop[open] { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-8); width: 56rem; max-width: calc(100% - 2rem); }
 .form-pop__text { display: flex; flex-direction: column; gap: var(--sp-5); min-width: 0; }

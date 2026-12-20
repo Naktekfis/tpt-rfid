@@ -69,9 +69,12 @@
             <ul class="rack-list" id="rack-list">
                 <li class="empty">Memuat data alat…</li>
             </ul>
-            <div class="legend">
-                <span class="legend__items" id="rack-legend"></span>
-                <span class="legend__hint">Ketuk alat untuk melihat detail</span>
+            <div class="rack__details">
+                <div class="legend">
+                    <span class="legend__items" id="rack-legend"></span>
+                    <span class="legend__hint">Ketuk alat untuk melihat detail</span>
+                </div>
+                <button type="button" class="form-cue" id="form-open" aria-haspopup="dialog" aria-label="Buka formulir penilaian" title="Buka formulir penilaian"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3H4v18h16v-8M8 7h3M8 11h2M8 17h3M13 11l7-7a1.4 1.4 0 0 1 2 2l-7 7-3 1 1-3ZM18 6l2 2"/></svg></button>
             </div>
             <div class="rack__foot">
                 <button type="button" class="rack__help" id="guide-open"><span class="rack__help-icon" aria-hidden="true">?</span><span>Bingung? <strong>Ketuk di sini</strong></span></button>
@@ -88,7 +91,6 @@
             </div>
         </div>
         <div class="reader-cue" id="reader-cue" aria-hidden="true"><span class="reader-cue__label">Pembaca kartu</span><svg viewBox="0 0 16 16"><path d="M5 3l5 5-5 5"/></svg></div>
-        <button type="button" class="form-cue" id="form-open" aria-haspopup="dialog" aria-label="Buka formulir penilaian"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17"/><path d="M9 4V2h6v2M8.5 10l1.5 1.5L13 8.5M15 10h1M8.5 16l1.5 1.5L13 14.5M15 16h1"/></svg><span>Form penilaian</span></button>
     </section>
 
     <!-- Cara pakai (client side only, opened from Home) -->
@@ -242,7 +244,7 @@
     <ul class="kdetail__list" id="kdetail-list"></ul>
     <button type="button" class="btn btn--primary btn--lg kdetail__close" id="kdetail-close">Tutup</button>
 </dialog>
-{# Formulir Critical Feature: static QR to /p/penilaian for the dosen/penilai (opened by the gold tab on Home). #}
+{# Formulir Critical Feature: static QR to /p/penilaian for the dosen/penilai (opened by the gold form icon on Home). #}
 {% set form_url, form_qr = feature_form_popup() %}
 <dialog class="kdetail form-pop" id="form-pop" aria-labelledby="fp-title">
     <div class="form-pop__text">
