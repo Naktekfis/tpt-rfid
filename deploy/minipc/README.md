@@ -23,8 +23,14 @@ The container runs as uid 1000, so `instance/` and `uploads/` must be owned by 1
   `NFC_READER_MODEL=pn532_uart`, `NFC_READER_PORT=/dev/ttyUSB0`, `RFID_READER_ENABLED=true`
   and `CAMERA_ENABLED=true` as each device is plugged in.
 - `read_only: true`: the app writes only to `instance/`, `uploads/` and the `/tmp` tmpfs.
-- Until CI pushes to GHCR on tags, ship the image with
-  `docker save tpt-rfid:<tag> | ssh minipc docker load`.
+- Releases: push a tag `vYYYY.MM.DD[.N]` on main; `.github/workflows/docker-image.yml`
+  runs the tests in the image and pushes `ghcr.io/naktekfis/tpt-rfid:<tag>`. Then
+  `scripts/deploy_minipc.sh <tag>` (ssh alias `minipc`): pulls, backs up the DB, swaps
+  `compose.yaml` and `TAG`/`IMAGE` in `.env`, restarts, waits for healthy, rolls back
+  to the previous tag otherwise. Logs in `~/tpt-deploys/` on the mini PC.
+- The GHCR package must be public (GitHub > Packages > tpt-rfid > settings) or the
+  mini PC needs `docker login ghcr.io` with a read:packages token.
+- Without a registry: `docker save tpt-rfid:local | ssh minipc docker load`.
 
 Host setup done on 2026-12-20 (outside Docker): Docker CE + compose plugin, log
 rotation in /etc/docker/daemon.json, GDM autologin for `server` with Wayland off

@@ -1,6 +1,6 @@
 services:
   app:
-    image: tpt-rfid:${TAG:-local}
+    image: ${IMAGE:-tpt-rfid}:${TAG:-local}
     build:
       context: .
       target: final
