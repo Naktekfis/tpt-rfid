@@ -703,30 +703,29 @@
         }
     }
 
-    // ---------- Formulir Critical Feature popup (static QR, closes itself) ----------
+    // ---------- Static QR popups ----------
 
-    const FORM_POP_MS = 120000;
-    let formTimer = null;
+    const STATIC_QR_POP_MS = 120000;
 
-    function closeForm() {
-        clearTimeout(formTimer);
-        const dlg = $('form-pop');
-        if (dlg && dlg.open) dlg.close();
-    }
-
-    function initFormPop() {
-        const dlg = $('form-pop');
+    function initStaticQrPopup(name) {
+        const dlg = $(name + '-pop');
         if (!dlg) return;
-        $('form-open').addEventListener('click', function () {
-            if (!dlg.open) dlg.showModal();
-            clearTimeout(formTimer);
-            formTimer = setTimeout(closeForm, FORM_POP_MS);
+        let timer;
+        function close() {
+            clearTimeout(timer);
+            if (dlg.open) dlg.close();
+        }
+        $(name + '-open').addEventListener('click', function () {
+            if (dlg.open) return;
+            dlg.showModal();
+            clearTimeout(timer);
+            timer = setTimeout(close, STATIC_QR_POP_MS);
         });
-        $('form-close').addEventListener('click', closeForm);
-        dlg.addEventListener('close', function () { clearTimeout(formTimer); });
+        $(name + '-close').addEventListener('click', close);
+        dlg.addEventListener('close', function () { if (!dlg.open) clearTimeout(timer); });
         dlg.addEventListener('click', function (e) {   // a tap outside the box
             const r = dlg.getBoundingClientRect();
-            if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeForm();
+            if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close();
         });
     }
 
@@ -767,7 +766,8 @@
             if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeDetail();
         });
         initBoothTaps();
-        initFormPop();
+        initStaticQrPopup('form');
+        initStaticQrPopup('guidebook');
         initQr();
         poll();
         pollDevices();

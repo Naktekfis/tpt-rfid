@@ -1,4 +1,5 @@
 import os
+import re
 import tempfile
 
 # Must be set before `app` is imported (config.py reads env at import time;
@@ -22,6 +23,13 @@ from werkzeug.security import generate_password_hash  # noqa: E402
 import app as app_module  # noqa: E402
 from utils import db  # noqa: E402
 from utils.models import RosterStudent  # noqa: E402
+
+# Anchor hrefs open only on navigation. Asset URLs must load locally.
+EXTERNAL_ASSET = re.compile(
+    r"""(?:\bsrc|<(?!a\s)[a-z][\w:-]*\s[^<>]*?\bhref)\s*=\s*["']\s*(?:https?:)?//"""
+    r"""|url\(\s*["']?\s*(?:https?:)?//|@import""",
+    re.I,
+)
 
 app_module.app.config["TESTING"] = True
 app_module.app.config["WTF_CSRF_ENABLED"] = False

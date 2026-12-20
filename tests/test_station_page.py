@@ -1,11 +1,8 @@
-import re
 from pathlib import Path
 
+from tests.conftest import EXTERNAL_ASSET
+
 STATIC = Path(__file__).resolve().parent.parent / "static"
-EXTERNAL = re.compile(
-    r"""(?:src|href)\s*=\s*["']\s*(?:https?:)?//|url\(\s*["']?\s*(?:https?:)?//|@import""",
-    re.I,
-)
 
 
 def test_station_page_renders_without_external_assets(client):
@@ -13,8 +10,17 @@ def test_station_page_renders_without_external_assets(client):
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
     assert 'name="csrf-token"' in html
-    assert not EXTERNAL.search(html)
+    assert not EXTERNAL_ASSET.search(html)
     assert "tailwind" not in html.lower()
+
+
+def test_station_guidebook_links_to_configured_public_index(client, app, monkeypatch):
+    url = "https://guides.example.test/index.html"
+    monkeypatch.setitem(app.config, "GUIDEBOOK_URL", url)
+    html = client.get("/station").get_data(as_text=True)
+    assert 'id="guidebook-open"' in html
+    assert f'<a href="{url}"' in html
+    assert f'alt="QR buku panduan Orbit" width="410" height="410" title="{url}"' in html
 
 
 def test_station_static_assets_are_local():
@@ -26,7 +32,7 @@ def test_station_static_assets_are_local():
         "js/station.js",
     ):
         text = (STATIC / rel).read_text(encoding="utf-8")
-        assert not EXTERNAL.search(text), rel
+        assert not EXTERNAL_ASSET.search(text), rel
         assert "http://" not in text and "https://" not in text, rel
     for weight in ("Regular", "SemiBold", "Bold"):
         assert (STATIC / "fonts" / f"Poppins-{weight}.woff2").stat().st_size > 5000

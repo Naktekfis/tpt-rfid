@@ -658,8 +658,9 @@
 .seg input:checked + span { position: relative; background: var(--c-ink); border-color: var(--c-ink); color: #fff; }
 .seg input:focus-visible + span { box-shadow: var(--focus-ring); }
 
-/* Station: gold overlay tab below the detail hint, flush with the screen's right edge. */
-.form-cue { position: absolute; right: calc(-1 * (var(--sp-8) + 1.5rem)); bottom: 0; z-index: 6; border: 0; font: inherit; cursor: pointer; touch-action: manipulation; display: grid; place-items: center; width: 3rem; height: 3rem; padding: 0; background: var(--c-accent); color: var(--c-ink); text-decoration: none; }
+/* Gold overlay tabs below the detail hint, flush with the station's right edge. */
+.rack__tabs { position: absolute; right: calc(-1 * (var(--sp-8) + 1.5rem)); top: calc(100% - 3rem); z-index: 6; display: grid; gap: var(--sp-2); }
+.form-cue { border: 0; font: inherit; cursor: pointer; touch-action: manipulation; display: grid; place-items: center; width: 3rem; height: 3rem; padding: 0; background: var(--c-accent); color: var(--c-ink); text-decoration: none; }
 .form-cue:hover { color: var(--c-ink); text-decoration: none; }
 .form-cue svg { width: 1.75rem; height: 1.75rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 /* Station popup: a .kdetail dialog (its ::backdrop is the scrim), QR from the QR-login screen. */
@@ -668,6 +669,12 @@
 .form-pop .qrl__qr { width: 19rem; }
 .form-pop .qrl__rotate { width: 19rem; }
 .form-pop .kdetail__close { margin-top: auto; text-decoration: none; }
+@media (max-width: 680px) {
+  .form-pop[open] { grid-template-columns: minmax(0, 1fr); gap: var(--sp-5); padding: var(--sp-4); max-height: calc(100% - 1rem); }
+  .form-pop .qrl__stage { gap: var(--sp-3); }
+  .form-pop .qrl__frame { width: min(15rem, 100%); padding: var(--sp-3); }
+  .form-pop .qrl__qr, .form-pop .qrl__rotate { width: 100%; }
+}
 /* Phone form page (.hp shell from phone_login.html). */
 .fq .hp__stage { padding-bottom: var(--sp-5); }
 .fq-sec { display: flex; flex-direction: column; gap: var(--sp-2); padding-top: var(--sp-4); border-top: 2px solid var(--c-ink); }

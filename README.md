@@ -96,6 +96,11 @@ Opsional: `.venv/bin/pip install -r requirements-cv.txt` dan `.venv/bin/python s
 
 **Tes:** `scripts/check.sh` (ruff + pytest). Kode harus tetap jalan di Python 3.8; `PY38=<python3.8> scripts/check.sh` juga menjalankan tes di 3.8.
 
+**Panduan booth Orbit** tersedia di [katalog publik](https://panduan-orbit-booth.rusticroot32.chatgpt.site).
+Ikon buku di bawah tombol **Review** menampilkan QR dan tautan langsung.
+Setel `GUIDEBOOK_URL` jika katalog dipindah. Katalog ini di-host di Sites dari
+[repo Orbit](https://github.com/masloveitb-blip/tpt-rfid-orbit).
+
 ## Deploy ke Jetson
 
 Setiap deploy lewat tag Git supaya tercatat:

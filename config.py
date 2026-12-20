@@ -234,6 +234,8 @@ class Config:
     )
     PHONE_BASE_URL = os.getenv("PHONE_BASE_URL", WEBAUTHN_ORIGIN)
 
+    GUIDEBOOK_URL = os.getenv("GUIDEBOOK_URL", "https://panduan-orbit-booth.rusticroot32.chatgpt.site").strip()
+
     # Photobooth (Lainnya ▸ Photobooth, utils/photobooth.py): strips stay in
     # PHOTOBOOTH_DIR (unset: instance/photobooth) for the visitor's QR download.
     PHOTOBOOTH_DIR = os.getenv("PHOTOBOOTH_DIR")

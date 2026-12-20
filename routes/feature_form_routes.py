@@ -11,6 +11,7 @@ import base64
 import csv
 import io
 from functools import lru_cache
+from urllib.parse import urlsplit
 
 from flask import Blueprint, Response, render_template, request
 
@@ -35,8 +36,21 @@ def create_feature_form_blueprint(database, admin_required, limiter, config) -> 
 
     @bp.app_context_processor
     def station_popup():
-        # Called by station.html only; the QR itself is cached per URL.
-        return {"feature_form_popup": lambda: (form_url(), _qr_uri(form_url()))}
+        def guidebook_popup():
+            url = config.get("GUIDEBOOK_URL", "")
+            try:
+                target = urlsplit(url)
+            except ValueError:
+                return "", ""
+            if target.scheme != "https" or not target.hostname:
+                return "", ""
+            return url, _qr_uri(url)
+
+        # Called by station.html only; the QR images are cached per URL.
+        return {
+            "feature_form_popup": lambda: (form_url(), _qr_uri(form_url())),
+            "guidebook_popup": guidebook_popup,
+        }
 
     def _page(answers=None, bad=()):
         return render_template(

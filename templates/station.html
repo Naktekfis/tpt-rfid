@@ -19,6 +19,22 @@
 </div>
 {%- endmacro %}
 
+{% macro qr_popup(name, title, subtitle, url, qr, alt, note) -%}
+<dialog class="kdetail form-pop" id="{{ name }}-pop" aria-labelledby="{{ name }}-title">
+    <div class="form-pop__text">
+        <div class="kdetail__head"><div><h2 id="{{ name }}-title">{{ title }}</h2><p>{{ subtitle }}</p></div></div>
+        {{ caller() }}
+        <p class="field__hint num">Tertutup sendiri dalam 2 menit.</p>
+        <button type="button" class="btn btn--primary btn--lg kdetail__close" id="{{ name }}-close">Tutup</button>
+    </div>
+    <div class="qrl__stage">
+        <div class="qrl__frame"><i></i><i></i><i></i><i></i><div class="qrl__qr"><img src="{{ qr }}" alt="{{ alt }}" width="410" height="410" title="{{ url }}"></div></div>
+        {% if note %}<p class="qrl__rotate"><span>{{ note }}</span></p>{% endif %}
+    </div>
+</dialog>
+{%- endmacro %}
+
+{% set guidebook_url, guidebook_qr = guidebook_popup() %}
 {% set loan_hours = config.get('LOAN_DAYS', 1) * 24 %}
 {% block content %}
 <div class="station" id="station" data-state="idle">
@@ -74,7 +90,12 @@
                     <span class="legend__items" id="rack-legend"></span>
                     <span class="legend__hint">Ketuk alat untuk melihat detail</span>
                 </div>
-                <button type="button" class="form-cue" id="form-open" aria-haspopup="dialog" aria-label="Buka formulir penilaian" title="Buka formulir penilaian"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3H4v18h16v-8M8 7h3M8 11h2M8 17h3M13 11l7-7a1.4 1.4 0 0 1 2 2l-7 7-3 1 1-3ZM18 6l2 2"/></svg></button>
+                <div class="rack__tabs">
+                    <button type="button" class="form-cue" id="form-open" aria-haspopup="dialog" aria-controls="form-pop" aria-label="Buka formulir penilaian" title="Buka formulir penilaian"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3H4v18h16v-8M8 7h3M8 11h2M8 17h3M13 11l7-7a1.4 1.4 0 0 1 2 2l-7 7-3 1 1-3ZM18 6l2 2"/></svg></button>
+                    {% if guidebook_url %}
+                    <button type="button" class="form-cue" id="guidebook-open" aria-haspopup="dialog" aria-controls="guidebook-pop" aria-label="Buka buku panduan" title="Buka buku panduan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7c-2-2-5-2-9-2v14c4 0 7 0 9 2 2-2 5-2 9-2V5c-4 0-7 0-9 2Zm0 0v14M6 9h2m-2 4h2m8-4h2m-2 4h2"/></svg></button>
+                    {% endif %}
+                </div>
             </div>
             <div class="rack__foot">
                 <button type="button" class="rack__help" id="guide-open"><span class="rack__help-icon" aria-hidden="true">?</span><span>Bingung? <strong>Ketuk di sini</strong></span></button>
@@ -246,22 +267,22 @@
 </dialog>
 {# Formulir Critical Feature: static QR to /p/penilaian for the dosen/penilai (opened by the gold form icon on Home). #}
 {% set form_url, form_qr = feature_form_popup() %}
-<dialog class="kdetail form-pop" id="form-pop" aria-labelledby="fp-title">
-    <div class="form-pop__text">
-        <div class="kdetail__head"><div><h2 id="fp-title">Formulir Critical Feature</h2><p>Untuk dosen dan penilai</p></div></div>
-        <ol class="hp__steps">
-            <li><span>1</span><p>Buka kamera HP, arahkan ke QR di sebelah kanan.</p></li>
-            <li><span>2</span><p>Ketuk link yang muncul. Formulir terbuka di HP, tanpa login.</p></li>
-            <li><span>3</span><p>Isi semua pertanyaan, lalu tekan <strong>Kirim</strong>.</p></li>
-        </ol>
-        <p class="field__hint num">Tertutup sendiri dalam 2 menit.</p>
-        <button type="button" class="btn btn--primary btn--lg kdetail__close" id="form-close">Tutup</button>
-    </div>
-    <div class="qrl__stage">
-        <div class="qrl__frame"><i></i><i></i><i></i><i></i><div class="qrl__qr"><img src="{{ form_qr }}" alt="QR formulir penilaian" width="410" height="410" title="{{ form_url }}"></div></div>
-        <p class="qrl__rotate"><span>QR ini tetap. Beberapa penilai boleh scan bergantian.</span></p>
-    </div>
-</dialog>
+{% call qr_popup('form', 'Formulir Critical Feature', 'Untuk dosen dan penilai', form_url, form_qr, 'QR formulir penilaian', 'QR ini tetap. Beberapa penilai boleh scan bergantian.') %}
+    <ol class="hp__steps">
+        <li><span>1</span><p>Buka kamera HP, lalu arahkan ke kode QR.</p></li>
+        <li><span>2</span><p>Ketuk link yang muncul. Formulir terbuka di HP, tanpa login.</p></li>
+        <li><span>3</span><p>Isi semua pertanyaan, lalu tekan <strong>Kirim</strong>.</p></li>
+    </ol>
+{% endcall %}
+{% if guidebook_url %}
+{% call qr_popup('guidebook', 'Buku panduan Orbit', 'Untuk pengunjung booth', guidebook_url, guidebook_qr, 'QR buku panduan Orbit', '') %}
+    <ol class="hp__steps">
+        <li><span>1</span><p>Buka kamera HP, lalu arahkan ke kode QR.</p></li>
+        <li><span>2</span><p>Ketuk link yang muncul, lalu pilih buku panduan yang ingin dibaca.</p></li>
+    </ol>
+    <a href="{{ guidebook_url }}" target="_blank" rel="noopener">Buka buku panduan di tab baru</a>
+{% endcall %}
+{% endif %}
 {% endblock %}
 
 {% block scripts %}

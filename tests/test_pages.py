@@ -1,13 +1,6 @@
-import re
-
 import pytest
 
-from tests.conftest import TEST_PIN
-
-EXTERNAL = re.compile(
-    r"""(?:src|href)\s*=\s*["']\s*(?:https?:)?//|url\(\s*["']?\s*(?:https?:)?//|@import""",
-    re.I,
-)
+from tests.conftest import EXTERNAL_ASSET, TEST_PIN
 
 PUBLIC = [
     "/monitor",
@@ -124,7 +117,7 @@ def test_phone_variant_b_is_default_and_c_is_gone(admin_client):
 
 def _assert_local(html, path):
     assert 'name="csrf-token"' in html, path
-    assert not EXTERNAL.search(html), path
+    assert not EXTERNAL_ASSET.search(html), path
     lower = html.lower()
     assert "tailwind" not in lower, path
     assert "googleapis" not in lower, path
@@ -158,7 +151,7 @@ def test_static_css_js_are_local():
     static = Path(__file__).resolve().parent.parent / "static"
     for f in list(static.glob("css/*.css")) + list(static.glob("js/*.js")):
         text = f.read_text(encoding="utf-8")
-        assert not EXTERNAL.search(text), f.name
+        assert not EXTERNAL_ASSET.search(text), f.name
         assert "http://" not in text and "https://" not in text, f.name
         assert "tailwind" not in text.lower(), f.name
 
