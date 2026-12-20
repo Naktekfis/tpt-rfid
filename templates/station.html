@@ -88,6 +88,7 @@
             </div>
         </div>
         <div class="reader-cue" id="reader-cue" aria-hidden="true"><span class="reader-cue__label">Pembaca kartu</span><svg viewBox="0 0 16 16"><path d="M5 3l5 5-5 5"/></svg></div>
+        <button type="button" class="form-cue" id="form-open" aria-haspopup="dialog" aria-label="Buka formulir penilaian"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17"/><path d="M9 4V2h6v2M8.5 10l1.5 1.5L13 8.5M15 10h1M8.5 16l1.5 1.5L13 14.5M15 16h1"/></svg><span>Form penilaian</span></button>
     </section>
 
     <!-- Cara pakai (client side only, opened from Home) -->
@@ -240,6 +241,24 @@
     <div class="kdetail__head" id="kdetail-head"></div>
     <ul class="kdetail__list" id="kdetail-list"></ul>
     <button type="button" class="btn btn--primary btn--lg kdetail__close" id="kdetail-close">Tutup</button>
+</dialog>
+{# Formulir Critical Feature: static QR to /p/penilaian for the dosen/penilai (opened by the gold tab on Home). #}
+{% set form_url, form_qr = feature_form_popup() %}
+<dialog class="kdetail form-pop" id="form-pop" aria-labelledby="fp-title">
+    <div class="form-pop__text">
+        <div class="kdetail__head"><div><h2 id="fp-title">Formulir Critical Feature</h2><p>Untuk dosen dan penilai</p></div></div>
+        <ol class="hp__steps">
+            <li><span>1</span><p>Buka kamera HP, arahkan ke QR di sebelah kanan.</p></li>
+            <li><span>2</span><p>Ketuk link yang muncul. Formulir terbuka di HP, tanpa login.</p></li>
+            <li><span>3</span><p>Isi semua pertanyaan, lalu tekan <strong>Kirim</strong>.</p></li>
+        </ol>
+        <p class="field__hint num">Tertutup sendiri dalam 2 menit.</p>
+        <button type="button" class="btn btn--primary btn--lg kdetail__close" id="form-close">Tutup</button>
+    </div>
+    <div class="qrl__stage">
+        <div class="qrl__frame"><i></i><i></i><i></i><i></i><div class="qrl__qr"><img src="{{ form_qr }}" alt="QR formulir penilaian" width="410" height="410" title="{{ form_url }}"></div></div>
+        <p class="qrl__rotate"><span>QR ini tetap. Beberapa penilai boleh scan bergantian.</span></p>
+    </div>
 </dialog>
 {% endblock %}
 

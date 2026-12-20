@@ -25,6 +25,7 @@ from .models import (
     BorrowerProfile,
     DeletedStudent,
     FaceEmbedding,
+    FeatureFeedback,
     NFCCardProfile,
     PhoneCredential,
 )
@@ -1508,3 +1509,16 @@ class DatabaseHandler:
         except Exception:
             logger.exception("Error getting filtered transactions")
             raise
+
+    # ---- Formulir Critical Feature ----
+
+    def add_feature_feedback(self, nama, nip, answers_json, user_agent=None):
+        row = FeatureFeedback(
+            nama=nama, nip=nip, answers=answers_json, user_agent=(user_agent or "")[:300]
+        )
+        db.session.add(row)
+        db.session.commit()
+        return row
+
+    def list_feature_feedback(self):
+        return FeatureFeedback.query.order_by(FeatureFeedback.id).all()

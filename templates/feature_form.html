@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='icons/favicon-32.png') }}">
+    <title>{{ ff.TITLE }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/ui.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/station.css') }}">
+</head>
+
+<body>
+{% from "_brand.html" import orbit, credit %}
+{% macro question(q) %}
+{% set qid, kind, label, hint = q %}
+{% set err = qid in bad %}
+{% set val = answers.get(qid, '') %}
+<div class="field fq-q{% if err %} fq-q--error{% endif %}">
+    {% if kind in ('text', 'par') %}
+    <label class="field__label" for="q{{ qid }}">{{ label }} <span class="fq-req" aria-hidden="true">*</span></label>
+    {% else %}
+    <span class="field__label" id="q{{ qid }}-l">{{ label }} <span class="fq-req" aria-hidden="true">*</span></span>
+    {% endif %}
+    {% if hint %}<span class="field__hint">{{ hint }}</span>{% endif %}
+    {% if kind == 'text' %}
+    <input class="input" id="q{{ qid }}" name="q{{ qid }}" type="text" required maxlength="{{ ff.SHORT_MAX }}" value="{{ val }}" placeholder="Jawaban Anda"{% if err %} aria-invalid="true"{% endif %}>
+    {% elif kind == 'par' %}
+    <textarea class="input" id="q{{ qid }}" name="q{{ qid }}" rows="4" required maxlength="{{ ff.PAR_MAX }}" placeholder="Jawaban Anda"{% if err %} aria-invalid="true"{% endif %}>{{ val }}</textarea>
+    {% else %}
+    <div class="seg" role="radiogroup" aria-labelledby="q{{ qid }}-l" aria-required="true">
+        {% for o in (['Ya', 'Tidak'] if kind == 'yt' else ['1', '2', '3', '4', '5', '6']) %}
+        <label><input class="visually-hidden" type="radio" name="q{{ qid }}" value="{{ o }}"{% if val == o %} checked{% endif %}><span>{{ o }}</span></label>
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% if err %}<span class="field__error" role="alert">Pertanyaan ini wajib diisi.</span>{% endif %}
+</div>
+{% endmacro %}
+
+<main class="hp fq">
+    <div class="hp__stage">{{ orbit() }}</div>
+    <form class="hp__body" method="post" action="{{ url_for('feature_form.form_submit') }}" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if bad %}
+        <p class="hp__msg" role="alert">Masih ada {{ bad|length }} pertanyaan wajib yang belum diisi. Pertanyaan itu ditandai merah.</p>
+        {% endif %}
+        <span class="hp__tag hp__tag--ok">Formulir penilaian</span>
+        <h1>{{ ff.TITLE }}</h1>
+        <p class="hp__lead">{{ ff.LEAD }}</p>
+        <ol class="hp__steps">
+            {% for item in ff.OVERVIEW %}<li><span>{{ loop.index }}</span><p>{{ item }}</p></li>{% endfor %}
+        </ol>
+        <p class="field__hint"><span class="fq-req">*</span> Menandakan pertanyaan wajib</p>
+        <section class="fq-sec"><h2>Identitas penilai</h2></section>
+        {% for q in ff.IDENTITY %}{{ question(q) }}{% endfor %}
+        {% for sec in ff.SECTIONS %}
+        <section class="fq-sec">
+            <h2>{{ sec.title }}</h2>
+            {% if sec.note %}<p class="fq-sec__note">{{ sec.note }}</p>{% endif %}
+            <p>{{ sec.intro }}</p>
+            <ol>{% for item in sec['items'] %}<li>{{ item }}</li>{% endfor %}</ol>
+        </section>
+        {% for q in sec.questions %}{{ question(q) }}{% endfor %}
+        {% endfor %}
+        <button type="submit" class="hp__btn">Kirim</button>
+        <p class="hp__close">Satu kali kirim untuk setiap penilai.</p>
+        {{ credit(false) }}
+    </form>
+</main>
+</body>
+
+</html>

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='icons/favicon-32.png') }}">
+    <title>Terima Kasih</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/ui.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/station.css') }}">
+</head>
+
+<body>
+{% from "_brand.html" import orbit, credit %}
+{% from "_phone_art.html" import art %}
+<main class="hp fq">
+    <div class="hp__stage">{{ orbit() }}{{ art('mulai') }}</div>
+    <div class="hp__body">
+        <span class="hp__tag hp__tag--ok">Terkirim</span>
+        <h1>Terima Kasih</h1>
+        <p class="hp__lead">Terima kasih sudah mengisi formulir ini</p>
+        <div class="hp__who"><strong>{{ nama }}</strong><span>NIP {{ nip }}</span></div>
+        <p class="hp__close">Halaman ini boleh ditutup.</p>
+        {{ credit(false) }}
+    </div>
+</main>
+</body>
+
+</html>

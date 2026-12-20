@@ -531,6 +531,7 @@
         // The guide is a Home overlay: any other state (a card, a QR) ends it.
         if (!home || (guideEndsAt && Date.now() >= guideEndsAt)) guideEndsAt = 0;
         const guide = guideEndsAt > 0;
+        if (!home) closeForm();   // a card or QR login takes over the screen
         showScreen(guide ? 'guide' : state);
         if (guide) {
             $('guide-left').textContent = Math.ceil((guideEndsAt - Date.now()) / 1000) + ' detik';
@@ -702,6 +703,33 @@
         }
     }
 
+    // ---------- Formulir Critical Feature popup (static QR, closes itself) ----------
+
+    const FORM_POP_MS = 120000;
+    let formTimer = null;
+
+    function closeForm() {
+        clearTimeout(formTimer);
+        const dlg = $('form-pop');
+        if (dlg && dlg.open) dlg.close();
+    }
+
+    function initFormPop() {
+        const dlg = $('form-pop');
+        if (!dlg) return;
+        $('form-open').addEventListener('click', function () {
+            if (!dlg.open) dlg.showModal();
+            clearTimeout(formTimer);
+            formTimer = setTimeout(closeForm, FORM_POP_MS);
+        });
+        $('form-close').addEventListener('click', closeForm);
+        dlg.addEventListener('close', function () { clearTimeout(formTimer); });
+        dlg.addEventListener('click', function (e) {   // a tap outside the box
+            const r = dlg.getBoundingClientRect();
+            if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeForm();
+        });
+    }
+
     // ---------- Hidden photobooth entry: 5 quick taps on the reader tab ----------
 
     const BOOTH_TAPS = 5;
@@ -739,6 +767,7 @@
             if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeDetail();
         });
         initBoothTaps();
+        initFormPop();
         initQr();
         poll();
         pollDevices();

@@ -483,6 +483,12 @@ app.register_blueprint(
     )
 )
 
+from routes.feature_form_routes import create_feature_form_blueprint  # noqa: E402
+
+app.register_blueprint(
+    create_feature_form_blueprint(database, admin_required, limiter, app.config)
+)
+
 from routes.admin_routes import create_admin_blueprint  # noqa: E402
 from routes.pwa_routes import create_pwa_blueprint  # noqa: E402
 

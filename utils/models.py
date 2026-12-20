@@ -416,3 +416,16 @@ class PhoneCredential(db.Model):
     aaguid = db.Column(db.String(64), nullable=True)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     revoked_at = db.Column(db.DateTime, nullable=True)
+
+
+class FeatureFeedback(db.Model):
+    """One submitted Formulir Critical Feature (utils/feature_form.py)."""
+
+    __tablename__ = "feature_feedback"
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    nama = db.Column(db.String(200), nullable=False)
+    nip = db.Column(db.String(200), nullable=False)
+    answers = db.Column(db.Text, nullable=False)  # JSON {"3": "Ya", ...}
+    user_agent = db.Column(db.String(300), nullable=True)
