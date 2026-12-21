@@ -267,7 +267,7 @@
 </dialog>
 {# Formulir Critical Feature: static QR to /p/penilaian for the dosen/penilai (opened by the gold form icon on Home). #}
 {% set form_url, form_qr = feature_form_popup() %}
-{% call qr_popup('form', 'Formulir Critical Feature', 'Untuk dosen dan penilai', form_url, form_qr, 'QR formulir penilaian', 'QR ini tetap. Beberapa penilai boleh scan bergantian.') %}
+{% call qr_popup('form', 'Formulir Penilaian K-102', 'Untuk dosen dan penilai', form_url, form_qr, 'QR formulir penilaian', 'QR ini tetap. Beberapa penilai boleh scan bergantian.') %}
     <ol class="hp__steps">
         <li><span>1</span><p>Buka kamera HP, lalu arahkan ke kode QR.</p></li>
         <li><span>2</span><p>Ketuk link yang muncul. Formulir terbuka di HP, tanpa login.</p></li>

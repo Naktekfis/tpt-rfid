@@ -27,7 +27,9 @@ def _qr_uri(url: str) -> str:
     return "data:image/png;base64," + base64.b64encode(qr_png(url)).decode("ascii")
 
 
-def create_feature_form_blueprint(database, admin_required, limiter, config) -> Blueprint:
+def create_feature_form_blueprint(
+    database, admin_required, limiter, config
+) -> Blueprint:
     bp = Blueprint("feature_form", __name__)
     base_url = (config.get("PHONE_BASE_URL") or "").rstrip("/")
 
@@ -82,9 +84,15 @@ def create_feature_form_blueprint(database, admin_required, limiter, config) -> 
     def results_csv():
         out = io.StringIO()
         w = csv.writer(out)
-        w.writerow(ff.csv_header())
-        for r in database.list_feature_feedback():
-            w.writerow(ff.csv_row(utc_to_wib(r.created_at), r.nama, r.nip, r.answers))
+        results = database.list_feature_feedback()
+        include_legacy = any(ff.is_legacy(r.answers) for r in results)
+        w.writerow(ff.csv_header(include_legacy))
+        for r in results:
+            w.writerow(
+                ff.csv_row(
+                    utc_to_wib(r.created_at), r.nama, r.nip, r.answers, include_legacy
+                )
+            )
         return Response(
             "\ufeff" + out.getvalue(),  # BOM so Excel reads UTF-8
             mimetype="text/csv",

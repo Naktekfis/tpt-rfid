@@ -17,26 +17,30 @@
 {% macro question(q) %}
 {% set qid, kind, label, hint = q %}
 {% set err = qid in bad %}
+{% set required = qid not in ff.OPTIONAL %}
 {% set val = answers.get(qid, '') %}
 <div class="field fq-q{% if err %} fq-q--error{% endif %}">
     {% if kind in ('text', 'par') %}
-    <label class="field__label" for="q{{ qid }}">{{ label }} <span class="fq-req" aria-hidden="true">*</span></label>
+    <label class="field__label" for="q{{ qid }}">{{ label }} {% if required %}<span class="fq-req" aria-hidden="true">*</span>{% endif %}</label>
     {% else %}
-    <span class="field__label" id="q{{ qid }}-l">{{ label }} <span class="fq-req" aria-hidden="true">*</span></span>
+    <span class="field__label" id="q{{ qid }}-l">{{ label }} {% if required %}<span class="fq-req" aria-hidden="true">*</span>{% endif %}</span>
     {% endif %}
     {% if hint %}<span class="field__hint">{{ hint }}</span>{% endif %}
     {% if kind == 'text' %}
-    <input class="input" id="q{{ qid }}" name="q{{ qid }}" type="text" required maxlength="{{ ff.SHORT_MAX }}" value="{{ val }}" placeholder="Jawaban Anda"{% if err %} aria-invalid="true"{% endif %}>
+    <input class="input" id="q{{ qid }}" name="q{{ qid }}" type="text" {% if required %}required{% endif %} maxlength="{{ ff.SHORT_MAX }}" value="{{ val }}" placeholder="Jawaban Anda"{% if err %} aria-invalid="true"{% endif %}>
     {% elif kind == 'par' %}
-    <textarea class="input" id="q{{ qid }}" name="q{{ qid }}" rows="4" required maxlength="{{ ff.PAR_MAX }}" placeholder="Jawaban Anda"{% if err %} aria-invalid="true"{% endif %}>{{ val }}</textarea>
+    <textarea class="input" id="q{{ qid }}" name="q{{ qid }}" rows="4" {% if required %}required{% endif %} maxlength="{{ ff.PAR_MAX }}" placeholder="Jawaban Anda"{% if err %} aria-invalid="true"{% endif %}>{{ val }}</textarea>
     {% else %}
-    <div class="seg" role="radiogroup" aria-labelledby="q{{ qid }}-l" aria-required="true">
-        {% for o in (['Ya', 'Tidak'] if kind == 'yt' else ['1', '2', '3', '4', '5', '6']) %}
+    <div class="seg" role="radiogroup" aria-labelledby="q{{ qid }}-l" aria-required="{{ 'true' if required else 'false' }}">
+        {% for o in ff.CHOICES[kind] %}
         <label><input class="visually-hidden" type="radio" name="q{{ qid }}" value="{{ o }}"{% if val == o %} checked{% endif %}><span>{{ o }}</span></label>
         {% endfor %}
+        {% if not required %}
+        <label><input class="visually-hidden" type="radio" name="q{{ qid }}" value=""{% if not val %} checked{% endif %}><span>Tidak diuji</span></label>
+        {% endif %}
     </div>
     {% endif %}
-    {% if err %}<span class="field__error" role="alert">Pertanyaan ini wajib diisi.</span>{% endif %}
+    {% if err %}<span class="field__error" role="alert">Isi jawaban yang valid untuk pertanyaan ini.</span>{% endif %}
 </div>
 {% endmacro %}
 
@@ -45,7 +49,7 @@
     <form class="hp__body" method="post" action="{{ url_for('feature_form.form_submit') }}" novalidate>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         {% if bad %}
-        <p class="hp__msg" role="alert">Masih ada {{ bad|length }} pertanyaan wajib yang belum diisi. Pertanyaan itu ditandai merah.</p>
+        <p class="hp__msg" role="alert">Masih ada {{ bad|length }} pertanyaan yang belum diisi atau jawabannya tidak valid. Pertanyaan itu ditandai merah.</p>
         {% endif %}
         <span class="hp__tag hp__tag--ok">Formulir penilaian</span>
         <h1>{{ ff.TITLE }}</h1>
