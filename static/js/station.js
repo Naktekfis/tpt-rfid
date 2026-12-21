@@ -531,7 +531,7 @@
         // The guide is a Home overlay: any other state (a card, a QR) ends it.
         if (!home || (guideEndsAt && Date.now() >= guideEndsAt)) guideEndsAt = 0;
         const guide = guideEndsAt > 0;
-        if (!home) closeForm();   // a card or QR login takes over the screen
+        if (!home) closeStaticQrPopups();   // a card or QR login takes over the screen
         showScreen(guide ? 'guide' : state);
         if (guide) {
             $('guide-left').textContent = Math.ceil((guideEndsAt - Date.now()) / 1000) + ' detik';
@@ -706,6 +706,11 @@
     // ---------- Static QR popups ----------
 
     const STATIC_QR_POP_MS = 120000;
+    const staticQrClosers = [];
+
+    function closeStaticQrPopups() {
+        staticQrClosers.forEach(function (close) { close(); });
+    }
 
     function initStaticQrPopup(name) {
         const dlg = $(name + '-pop');
@@ -715,6 +720,7 @@
             clearTimeout(timer);
             if (dlg.open) dlg.close();
         }
+        staticQrClosers.push(close);
         $(name + '-open').addEventListener('click', function () {
             if (dlg.open) return;
             dlg.showModal();
