@@ -8,15 +8,23 @@ only the "overdue" one. Each (transaction, kind) is claimed in loan_reminders
 before sending, so a reminder is never sent twice; a failed send drops the
 claim and is retried on the next check.
 
-The mail itself goes through a `send(recipient, subject, body)` callable from
-app.py, so this module does not import Flask-Mail and tests use a fake.
+A claim starts as UNSENT and is marked (sent_at NULL) right before the message
+goes to the server. A process killed before the mark leaves a claim the next
+check takes over; killed after it, the reminder is skipped, because a second
+email is worse than a missed one.
+
+The mail itself goes through a `send(recipient, subject, body, handover)`
+callable from app.py, so this module does not import Flask-Mail and tests use a
+fake. It calls `handover()` once connected, immediately before sending.
 """
 
 from __future__ import annotations
 
 import logging
+import smtplib
 import threading
 from datetime import datetime, timedelta
+from functools import partial
 from typing import Callable, List, Optional, Tuple
 
 from sqlalchemy.exc import IntegrityError
@@ -28,8 +36,13 @@ logger = logging.getLogger(__name__)
 
 DUE = "due"
 OVERDUE = "overdue"
+UNSENT = datetime(1970, 1, 1)  # sent_at of a claim not yet handed to the server
 
-SendMail = Callable[[str, str, str], None]
+SendMail = Callable[[str, str, str, Callable[[], None]], None]
+
+
+class _TakenOver(Exception):
+    """Another sender holds this claim now."""
 
 
 def pending_reminders(
@@ -38,7 +51,10 @@ def pending_reminders(
     """Borrowed transactions that need a reminder now, with the kind to send."""
     sent = {
         (r.transaction_id, r.kind)
-        for r in db.session.query(LoanReminder.transaction_id, LoanReminder.kind)
+        for r in db.session.query(
+            LoanReminder.transaction_id, LoanReminder.kind, LoanReminder.sent_at
+        )
+        if r.sent_at != UNSENT
     }
     rows = (
         db.session.query(Transaction, Student)
@@ -142,34 +158,76 @@ def email_history(limit: int = 100) -> List[dict]:
     return [row.to_dict() for row in rows]
 
 
+def _claim(transaction_id: int, kind: str) -> Optional[int]:
+    """Id of the claim to send under, or None if the reminder is not ours."""
+    row = LoanReminder.query.filter_by(
+        transaction_id=transaction_id, kind=kind
+    ).first()
+    if row is not None:
+        return row.id if row.sent_at == UNSENT else None
+    row = LoanReminder(transaction_id=transaction_id, kind=kind, sent_at=UNSENT)
+    db.session.add(row)
+    try:
+        db.session.commit()
+    except IntegrityError:  # claimed elsewhere meanwhile
+        db.session.rollback()
+        return None
+    return row.id
+
+
+def _hand_over(claim, handed: list) -> None:
+    """Mark the claim as given to the mail server, unless another sender has it."""
+    taken = claim.filter_by(sent_at=UNSENT).update({"sent_at": None})
+    db.session.commit()
+    if not taken:
+        raise _TakenOver
+    handed.append(True)
+
+
 def send_due_reminders(
     send: SendMail, now: Optional[datetime] = None, overdue_days: int = 2
 ) -> int:
     """Send every reminder that is due now; returns how many went out.
-    Needs an app context. Stops at the first mail failure (usually bad
-    credentials or no network) and leaves the rest for the next check."""
+    Needs an app context. A refused recipient is skipped; any other mail
+    failure (usually bad credentials or no network) ends the round and leaves
+    the rest for the next check."""
     now = now or datetime.utcnow()
     sent = 0
     for txn, student, kind in pending_reminders(now, overdue_days):
-        claim = LoanReminder(transaction_id=txn.id, kind=kind)
-        db.session.add(claim)
-        try:
-            db.session.commit()
-        except IntegrityError:  # claimed elsewhere meanwhile
-            db.session.rollback()
+        db.session.refresh(txn)  # may have been returned while we were sending
+        if txn.status != "borrowed":
             continue
+        claim_id = _claim(txn.id, kind)
+        if claim_id is None:
+            continue
+        # Not the id alone: SQLite gives the id of a dropped claim to the next.
+        claim = LoanReminder.query.filter_by(
+            id=claim_id, transaction_id=txn.id, kind=kind
+        )
         subject, body = build_message(txn, student, kind, now)
+        handed = []
         try:
-            send(student.email, subject, body)
-        except (
-            Exception
-        ) as exc:  # SMTP/network errors vary; drop the claim, retry later
+            send(student.email, subject, body, partial(_hand_over, claim, handed))
+        except _TakenOver:
+            continue
+        except Exception as exc:  # SMTP/network errors vary
             logger.exception("Loan reminder %s for transaction %s failed", kind, txn.id)
-            db.session.delete(claim)
-            db.session.commit()
+            db.session.rollback()
+            # Drop the claim (retry later) only if the mail surely did not go
+            # out: never handed over, or the server answered with a refusal.
+            if not handed or isinstance(
+                exc, (smtplib.SMTPRecipientsRefused, smtplib.SMTPResponseException)
+            ):
+                claim.filter_by(sent_at=None if handed else UNSENT).delete()
+                db.session.commit()
             log_email(kind, student.email, student.name, txn.tool_name, exc)
+            # 421 is the server closing on everyone, not a bad address.
+            if isinstance(exc, smtplib.SMTPRecipientsRefused) and all(
+                code != 421 for code, _ in exc.recipients.values()
+            ):
+                continue
             break
-        claim.sent_at = datetime.utcnow()
+        claim.filter_by(sent_at=None).update({"sent_at": datetime.utcnow()})
         db.session.commit()
         log_email(kind, student.email, student.name, txn.tool_name)
         sent += 1

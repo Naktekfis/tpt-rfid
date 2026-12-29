@@ -297,15 +297,28 @@ card_policy = CardPolicy(
 nfc_service = NFCService(app, nfc_reader, station, policy=card_policy)
 
 
-def send_reminder_mail(recipient: str, subject: str, body: str) -> None:
-    mail.send(
-        Message(
-            subject=subject,
-            sender=("Lab Fabrikasi Teknik Fisika ITB", app.config["MAIL_USERNAME"]),
-            recipients=[recipient],
-            body=body,
-        )
+def send_reminder_mail(recipient: str, subject: str, body: str, handover) -> None:
+    message = Message(
+        subject=subject,
+        sender=("Lab Fabrikasi Teknik Fisika ITB", app.config["MAIL_USERNAME"]),
+        recipients=[recipient],
+        body=body,
     )
+    failure = None
+    try:
+        with mail.connect() as connection:
+            try:
+                handover()
+                connection.send(message)
+            except Exception as exc:
+                failure = exc
+                raise
+    except Exception:
+        # Closing a connection the server already dropped fails as well; the
+        # caller needs the answer to the message, not that second error.
+        if failure is not None:
+            raise failure from None
+        raise
 
 
 loan_reminders = LoanReminderService(
