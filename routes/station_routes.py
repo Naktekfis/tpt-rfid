@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import subprocess
 
-from flask import Blueprint, Response, jsonify, request
+from flask import Blueprint, Response, jsonify, request, session
 
 from utils.helpers import is_station_request
 
@@ -24,11 +24,24 @@ def create_station_blueprint(
 
     @bp.route("/api/station/state", methods=["GET"])
     def api_station_state():
+        state = station.state_dict()
+        board = database.get_board()
+        if is_station_request(request) or session.get("admin_logged_in"):
+            student = state.get("student")
+            if student:
+                state["student"] = {"name": student["name"], "nim": student["nim"]}
+        else:
+            # The public /monitor page polls this too: tools and counts only.
+            state["student"] = None
+            state.pop("borrowed", None)
+            for tool_type in board:
+                for unit in tool_type["units"]:
+                    unit["borrower_name"] = unit["borrower_nim"] = None
         return jsonify(
             {
                 "success": True,
-                **station.state_dict(),
-                "board": database.get_board(),
+                **state,
+                "board": board,
                 "alarms": database.get_open_alarms(),
                 "alarm_overlay_seconds": alarm_overlay_seconds,
             }

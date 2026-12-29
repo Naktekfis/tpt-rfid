@@ -135,3 +135,17 @@ def test_optional_ui_and_rating_hints(client):
     assert html.count("Tidak diuji") == 4
     assert html.count("1 = tidak berjalan, 6 = berjalan sangat baik") == 7
     assert "SHOULD" in html and "NICE to have" in html
+
+
+def test_csv_cells_cannot_be_read_as_formulas(client):
+    data = full_form()
+    data["q1"] = "=1+1"
+    data["q2"] = "+62"
+    data["q39"] = "@SUM(A1)"
+    client.post("/p/penilaian", data=data)
+    admin_session(client)
+    text = client.get("/admin/penilaian.csv").get_data(as_text=True).lstrip("\ufeff")
+    header, row = list(csv.reader(io.StringIO(text)))
+    assert row[1:3] == ["'=1+1", "'+62"]
+    assert "'@SUM(A1)" in row
+    assert not any(cell.startswith(("=", "+", "-", "@", "\t", "\r")) for cell in row)

@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 import pytest
 
 import app as app_module
-from tests.conftest import TEST_PIN
+from tests.conftest import TEST_PIN, admin_session
 from utils import AlarmEvent, Tool, Transaction, db
 from utils.station import Station
 from utils.presence import PresenceMonitor
@@ -430,6 +430,30 @@ def test_unit_history_merges_loans_and_markers(client, app_station, alice, datab
     assert history[1]["ended_at"]
     storage = client.get("/api/admin/security").get_json()["storage"]
     assert storage["used"] >= 0 and storage["limit"] > 0
+
+
+def test_state_keeps_borrowers_from_other_clients(client, app_station, alice, database):
+    t = make_tool(database, "T1")
+    app_station.start_session(alice)
+    assert app_station.on_tool_left({"id": int(t["tool_id"]), "status": "available"})
+
+    local = client.get("/api/station/state").get_json()
+    assert set(local["student"]) == {"name", "nim"}
+    assert local["board"][0]["units"][0]["borrower_name"] == "S1"
+
+    remote = {"REMOTE_ADDR": "10.42.0.1"}
+    res = client.get("/api/station/state", environ_base=remote)
+    data = res.get_json()
+    assert data["state"] == "session" and data["student"] is None
+    assert "borrowed" not in data
+    unit = data["board"][0]["units"][0]
+    assert unit["borrower_name"] is None and unit["borrower_nim"] is None
+    assert alice["nim"] not in res.get_data(as_text=True)
+
+    admin_session(client)
+    data = client.get("/api/station/state", environ_base=remote).get_json()
+    assert data["student"]["name"] == "S1"
+    assert data["board"][0]["units"][0]["borrower_nim"] == alice["nim"]
 
 
 def test_exit_desktop_only_from_station_screen(client, monkeypatch):

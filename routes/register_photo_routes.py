@@ -28,6 +28,7 @@ def create_register_photo_blueprint(capture, limiter, admin_required) -> Bluepri
 
     @bp.route("/api/register/photo/start", methods=["POST"])
     @limiter.limit("10 per minute")
+    @admin_required
     def start():
         try:
             c = capture.start(capture_owner())
@@ -36,6 +37,7 @@ def create_register_photo_blueprint(capture, limiter, admin_required) -> Bluepri
         return jsonify(success=True, **c.to_dict())
 
     @bp.route("/api/register/photo", methods=["GET"])
+    @admin_required
     def get():
         c = capture.get(capture_owner(), _token())
         if c is None:
@@ -43,6 +45,7 @@ def create_register_photo_blueprint(capture, limiter, admin_required) -> Bluepri
         return jsonify(success=True, **c.to_dict())
 
     @bp.route("/api/register/photo/preview", methods=["GET"])
+    @admin_required
     def preview():
         jpeg = capture.preview(capture_owner(), _token())
         if jpeg is None:
@@ -68,6 +71,7 @@ def create_register_photo_blueprint(capture, limiter, admin_required) -> Bluepri
         return jsonify(success=True, **c.to_dict())
 
     @bp.route("/api/register/photo/cancel", methods=["POST"])
+    @admin_required
     def cancel():
         capture.cancel(capture_owner(), _token())
         return jsonify(success=True)

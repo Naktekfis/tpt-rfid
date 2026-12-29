@@ -12,6 +12,8 @@ services:
     mem_limit: 1g
     init: true
     env_file: .env
+    environment:
+      FLASK_ENV: production
     read_only: true
     tmpfs:
       - /tmp

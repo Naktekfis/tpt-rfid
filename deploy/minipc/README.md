@@ -6,6 +6,18 @@ Layout on the host, `/home/server/tpt-rfid/`:
     .env           (secrets; see .env.example)
     instance/  uploads/  models/   (models/ is mounted read-only)
 
+`.env` needs a private `SECRET_KEY`, or the app refuses to start (`compose.yaml` sets
+`FLASK_ENV=production`). Generate one with `python3 -c 'import secrets; print(secrets.token_hex(32))'`.
+Changing the key signs everyone out.
+
+`.env` also needs `ADMIN_PIN_HASH`, or the app refuses to start. Set it from the image:
+
+    docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/work" \
+        ghcr.io/naktekfis/tpt-rfid:<tag> python scripts/set_admin_pin.py /work/.env
+
+The PIN is exactly 6 digits (the station keypad sends it after the sixth). A longer
+PIN set earlier cannot be typed on the station: set a new one.
+
 Run:
 
     cd /home/server/tpt-rfid

@@ -19,17 +19,8 @@ def _station_env(name, default):
 class Config:
     """Base configuration"""
 
-    # SECRET_KEY is required - fail if not set in production
-    SECRET_KEY = os.getenv("SECRET_KEY")
-    if not SECRET_KEY:
-        # Allow default only in development
-        if os.getenv("FLASK_ENV", "development") == "production":
-            print("ERROR: SECRET_KEY must be set in production environment!")
-            print(
-                "Generate a secure key with: python -c 'import secrets; print(secrets.token_hex(32))'"
-            )
-            sys.exit(1)
-        SECRET_KEY = "dev-secret-key-change-in-production"
+    # get_config() refuses the default (and other public keys) in production.
+    SECRET_KEY = os.getenv("SECRET_KEY") or "dev-secret-key-change-in-production"
 
     # Default: SQLite file under <repo>/instance. Set DATABASE_URL to override
     # (e.g. postgresql://... if psycopg2 is installed manually).
@@ -45,7 +36,7 @@ class Config:
     ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "gif"}
 
     # werkzeug hash of the admin PIN; written by scripts/set_admin_pin.py.
-    # Unset means DEFAULT_ADMIN_PIN.
+    # Required in production; unset in development means DEFAULT_ADMIN_PIN.
     ADMIN_PIN_HASH = os.getenv("ADMIN_PIN_HASH")
     DEFAULT_ADMIN_PIN = "133133"
 
@@ -197,7 +188,7 @@ class Config:
     # Passive liveness models and their real-face thresholds; a frame must pass
     # all of them (utils/liveness.py). Calibrate with scripts/face_spoof_bench.py.
     FACE_LIVENESS_MODELS = os.getenv("FACE_LIVENESS_MODELS", "mn3:0.3")
-    # Remote login (phone/PC camera): mn3 rejected 7 of 13 real phone frames,
+    # Remote enrolment (phone/PC camera; remote login is refused): mn3 rejected 7 of 13 real phone frames,
     # minifas_se 3 (2026-11-24), so remote frames use their own models.
     FACE_LIVENESS_MODELS_REMOTE = os.getenv(
         "FACE_LIVENESS_MODELS_REMOTE", "minifas_se:0.5"
@@ -280,11 +271,32 @@ class ProductionConfig(Config):
 config = {
     "development": DevelopmentConfig,
     "production": ProductionConfig,
-    "default": DevelopmentConfig,
+}
+
+# Keys anyone can read in this repo: a session cookie signed with one can be forged.
+PUBLIC_SECRET_KEYS = {
+    "",
+    "dev-secret-key-change-in-production",
+    "your-secret-key-here-generate-with-secrets.token_hex(32)",
+    "synthetic-nfc-acceptance-key",
+    "test",
+    "demo",
 }
 
 
 def get_config():
-    """Get configuration based on environment"""
-    env = os.getenv("FLASK_ENV", "development")
-    return config.get(env, config["default"])
+    """Configuration for FLASK_ENV; exits rather than guess an unsafe one."""
+    env = os.getenv("FLASK_ENV")
+    if env not in config:
+        sys.exit("ERROR: FLASK_ENV must be 'development' or 'production' (see .env.example).")
+    if env == "production" and os.getenv("SECRET_KEY", "") in PUBLIC_SECRET_KEYS:
+        sys.exit(
+            "ERROR: SECRET_KEY must be a private random value in production. Generate one with: "
+            "python -c 'import secrets; print(secrets.token_hex(32))'"
+        )
+    if env == "production" and not os.getenv("ADMIN_PIN_HASH"):
+        sys.exit(
+            "ERROR: ADMIN_PIN_HASH must be set in production. "
+            "Set it with: python scripts/set_admin_pin.py"
+        )
+    return config[env]

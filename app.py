@@ -41,7 +41,8 @@ from utils import (
 )
 from utils.camera import create_camera
 from utils.borrowers import parse_non_student
-from utils.helpers import client_ip, is_station_request
+from utils.feature_form import csv_safe
+from utils.helpers import client_ip, end_admin_session, is_station_request
 from utils.station import Station
 from utils.nfc_policy import CardPolicy
 from utils.nfc_reader import create_nfc_reader
@@ -375,6 +376,37 @@ def admin_required(f):
     return decorated
 
 
+# Every route that takes the PIN shares these, so guesses cannot be spread
+# across routes. The hourly total counts wrong PINs from all clients together;
+# the station screen is exempt so nobody remote can lock it out.
+# shortcut: in memory, a restart resets the counts; store them if that matters.
+# The station also has its own per-minute count: remote admins behind a local
+# proxy (tailscale serve) reach the app from the same loopback address.
+_pin_limit_per_ip = limiter.shared_limit(
+    "5 per minute",
+    scope="admin-pin",
+    key_func=lambda: "%s %s" % (client_ip(), is_station_request(request)),
+)
+_pin_limit_total = limiter.shared_limit(
+    "30 per hour",
+    scope="admin-pin-wrong",
+    key_func=lambda: "all",
+    exempt_when=lambda: is_station_request(request),
+    deduct_when=lambda response: response.status_code == 401,
+)
+
+
+def pin_limited(f):
+    return _pin_limit_per_ip(_pin_limit_total(f))
+
+
+def check_admin_pin(pin) -> bool:
+    """Check a submitted admin PIN and record the attempt."""
+    ok = isinstance(pin, str) and check_password_hash(ADMIN_PIN_HASH, pin)
+    log_pin_login(ok)
+    return ok
+
+
 from routes.presence_routes import create_presence_blueprint  # noqa: E402
 
 app.register_blueprint(
@@ -473,8 +505,7 @@ def expire_face_admin_session():
             "FACE_SESSION_MINUTES", 15
         )
     elif until is not None and time.time() > until:
-        for key in ("admin_logged_in", "admin_name", "admin_until"):
-            session.pop(key, None)
+        end_admin_session(session)
 
 
 from routes.station_routes import create_station_blueprint  # noqa: E402
@@ -671,9 +702,7 @@ def admin_login():
 @app.route("/admin/logout")
 def admin_logout():
     """Admin logout: back to the station on the station screen, else to the login."""
-    session.pop("admin_logged_in", None)
-    session.pop("admin_name", None)
-    session.pop("admin_until", None)
+    end_admin_session(session)
     if is_station_request(request):
         return redirect(url_for("station_page"))
     return redirect(url_for("admin_login"))
@@ -918,7 +947,7 @@ else:
 
 
 @app.route("/api/admin/login", methods=["POST"])
-@limiter.limit("5 per minute")
+@pin_limited
 def api_admin_login():
     """Verify admin PIN and create session"""
     try:
@@ -927,15 +956,13 @@ def api_admin_login():
             return jsonify({"success": False, "error": "Payload JSON tidak valid"}), 400
         pin = data.get("pin", "")
 
-        if isinstance(pin, str) and check_password_hash(ADMIN_PIN_HASH, pin):
-            log_pin_login(True)
+        if check_admin_pin(pin):
             session["admin_logged_in"] = True
             session.pop("admin_name", None)
             session.pop("admin_until", None)
             session.permanent = True  # PERMANENT_SESSION_LIFETIME
             return jsonify({"success": True, "message": "Login successful"})
 
-        log_pin_login(False)
         return jsonify({"success": False, "error": "PIN salah"}), 401
 
     except Exception:
@@ -1096,18 +1123,17 @@ def _export_rows(transactions):
     fmt = "%Y-%m-%d %H:%M:%S"
     rows = [_EXPORT_HEADER]
     for t in transactions:
-        rows.append(
-            [
-                t["id"],
-                t["student_name"],
-                t["student_nim"],
-                t["tool_name"],
-                t["tool_category"],
-                t["borrow_time"].strftime(fmt) if t["borrow_time"] else "",
-                t["return_time"].strftime(fmt) if t["return_time"] else "",
-                t["status"],
-            ]
-        )
+        row = [
+            t["id"],
+            t["student_name"],
+            t["student_nim"],
+            t["tool_name"],
+            t["tool_category"],
+            t["borrow_time"].strftime(fmt) if t["borrow_time"] else "",
+            t["return_time"].strftime(fmt) if t["return_time"] else "",
+            t["status"],
+        ]
+        rows.append([csv_safe(v) if isinstance(v, str) else v for v in row])
     return rows
 
 

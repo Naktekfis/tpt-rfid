@@ -136,8 +136,8 @@ Semua di `.env`; daftar lengkap di [`.env.example`](.env.example). Yang paling s
 
 | Variabel | Bawaan | Keterangan |
 |---|---|---|
-| `FLASK_ENV` / `SECRET_KEY` | `development` / – | `production` dan kunci acak di Jetson |
-| `ADMIN_PIN_HASH` | – | Diisi `scripts/set_admin_pin.py`; tanpa ini PIN `133133` berlaku |
+| `FLASK_ENV` / `SECRET_KEY` | – / – | Wajib: `development` atau `production`. Production butuh kunci acak |
+| `ADMIN_PIN_HASH` | – | Diisi `scripts/set_admin_pin.py` (PIN tepat 6 angka); wajib di production. Di development, tanpa ini PIN `133133` berlaku |
 | `RFID_READER_ENABLED`, `NFC_READER_ENABLED`, `CAMERA_ENABLED` | `false` | `true` di Jetson; `false` memakai tiruan |
 | `RFID_READER_MODEL` | `vx6336` | `rmt01` di Jetson |
 | `RFID_READER_PORT` / `RFID_VX6336_PORTS` | `/dev/ttyUSB0` / – | Port RMT01, dan VX6336 yang ikut membaca (mis. `/dev/rfid-reader-2`) |

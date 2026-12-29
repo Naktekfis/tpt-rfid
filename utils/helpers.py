@@ -25,6 +25,12 @@ def is_station_request(request):
     )
 
 
+def end_admin_session(session):
+    """Sign the admin out; the rest of the browser session stays."""
+    for key in ("admin_logged_in", "admin_name", "admin_until"):
+        session.pop(key, None)
+
+
 # Indonesia Timezone - WIB (Western Indonesia Time) = UTC+7
 WIB_OFFSET = timedelta(hours=7)
 

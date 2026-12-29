@@ -2,10 +2,11 @@
 
 On the station itself (loopback without a proxy header,
 utils.helpers.is_station_request) an attempt reads the Jetson's camera. A remote
-browser (through the Cloudflare tunnel) never starts that camera: its attempt
-is fed JPEG frames from the browser's own camera via /api/admin/face/frame.
-The browser that started an attempt is the only one that can feed it, and it
-gets the session when the passed login attempt is polled or fed.
+browser (through the Cloudflare tunnel) never starts that camera and cannot log
+in with a face (PIN only); it can enrol, feeding JPEG frames from its own camera
+via /api/admin/face/frame. The browser that started an attempt is the only one
+that can feed it, and a station browser gets the session when its passed login
+attempt is polled.
 """
 
 from __future__ import annotations
@@ -70,9 +71,9 @@ def create_admin_face_blueprint(
         except FaceLocked:
             return _error(
                 "Terlalu banyak percobaan gagal. Coba lagi dalam "
-                f"{max(1, int(face_auth.locked_for(remote)))} detik.",
+                f"{max(1, int(face_auth.locked_for()))} detik.",
                 429,
-                locked_seconds=int(face_auth.locked_for(remote)),
+                locked_seconds=int(face_auth.locked_for()),
             )
         session["face_attempt"] = attempt.id
         return jsonify({"success": True, **attempt.to_dict()})
@@ -85,7 +86,7 @@ def create_admin_face_blueprint(
                 "available": face_auth.available,
                 "reason": face_auth.unavailable,
                 "local": _is_local(),
-                "locked_seconds": int(face_auth.locked_for(not _is_local())),
+                "locked_seconds": int(face_auth.locked_for()),
             }
         )
 
