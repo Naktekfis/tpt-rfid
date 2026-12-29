@@ -3,7 +3,8 @@
 Station token: the station shows it as a QR (/p/<token>) while the station is
 in qr_login. It is valid 30 s for fetching options and is used once: the first
 successful verify consumes it. A rotated or used token is remembered a few
-minutes so a late scan reads "expired" instead of "unknown".
+minutes so a late scan reads "expired" instead of "unknown". It belongs to one
+opening of the QR screen (Station.qr_flow) and is worthless once that is left.
 
 Link token: an admin links a student's phone (/t/<token>), valid 120 s and
 bound to the admin browser (capture_owner) for status polling. During
@@ -51,6 +52,7 @@ def qr_png(text: str, scale: int = 10, border: int = 4) -> bytes:
 @dataclass
 class _Station:
     expires: float
+    flow: int = 0
     used: bool = False
 
 
@@ -76,17 +78,25 @@ class PhoneLogin:
 
     # ---- station QR ----
 
-    def station_token(self) -> Tuple[str, float]:
-        """The token the station shows now and its seconds left; a new one
-        once the current token expired or was used."""
+    def station_token(self, flow: int = 0) -> Tuple[str, float]:
+        """The token the station shows now and its seconds left; a new one once
+        the current token expired, was used or is of an earlier QR screen."""
         with self._lock:
             now = self._clock()
             self._prune(now)
             cur = self._station.get(self._current or "")
-            if cur is None or cur.used or now >= cur.expires:
+            if cur is None or cur.used or now >= cur.expires or cur.flow != flow:
                 self._current = secrets.token_urlsafe(18)
-                cur = self._station[self._current] = _Station(now + STATION_SECONDS)
+                cur = self._station[self._current] = _Station(
+                    now + STATION_SECONDS, flow
+                )
             return self._current, cur.expires - now
+
+    def station_flow(self, token: str) -> Optional[int]:
+        """The QR screen (Station.qr_flow) this token was shown on."""
+        with self._lock:
+            entry = self._station.get(token)
+            return entry.flow if entry is not None else None
 
     def station_status(self, token: str) -> str:
         """'valid' (unused, in time), 'expired' (known but rotated or used) or

@@ -295,6 +295,29 @@ def test_unknown_and_revoked_credentials_are_unlinked(client, phone, student):
     assert app_module.station.state_dict()["state"] == "phone_unlinked"
 
 
+def test_account_deleted_right_before_the_session_is_refused(
+    client, phone, student, monkeypatch
+):
+    fake = FakePhone()
+    _link_phone(client, student, fake)
+    token = _station_token(client)
+    opts = client.post("/p/%s/options" % token).get_json()
+    station, deleted = app_module.station, []
+
+    def settle():  # after the verification, before start_session has the lock
+        if not deleted:
+            deleted.append(
+                app_module.database.delete_student(int(student["student_id"]))
+            )
+        return True
+
+    monkeypatch.setattr(station, "settle", settle)
+    res = client.post("/p/%s/verify" % token, json=fake.get(opts))
+    assert deleted == ["ok"]
+    assert res.status_code == 404 and res.get_json()["error"] == "unlinked"
+    assert station.state_dict()["state"] == "phone_unlinked"
+
+
 def test_relink_revokes_the_old_passkey(client, phone, student):
     _link_phone(client, student, FakePhone())
     _link_phone(client, student, FakePhone())
@@ -326,6 +349,37 @@ def test_late_verify_within_challenge_window_still_works(client, phone, clock, s
     token = _station_token(client)
     opts = client.post("/p/%s/options" % token).get_json()
     clock.t += 45
+    res = client.post("/p/%s/verify" % token, json=fake.get(opts))
+    assert res.get_json()["ok"] is True
+
+
+@pytest.mark.parametrize("reopen", [False, True])
+def test_verify_after_cancel_never_opens_a_session(client, phone, student, reopen):
+    """The user left the QR screen: the phone finishing later is too late, also
+    when the next user already has a new QR up."""
+    fake = FakePhone()
+    _link_phone(client, student, fake)
+    token = _station_token(client)
+    opts = client.post("/p/%s/options" % token).get_json()
+    assert client.post("/api/station/qr/cancel").status_code == 200
+    if reopen:
+        assert _station_token(client) != token
+    res = client.post("/p/%s/verify" % token, json=fake.get(opts))
+    assert res.status_code == 410 and res.get_json()["error"] == "expired"
+    state = app_module.station.state_dict()["state"]
+    assert state == ("qr_login" if reopen else "idle")
+    assert client.post("/p/%s/options" % token).status_code == 410
+
+
+def test_scan_near_the_screen_timeout_can_still_finish(client, phone, clock, student):
+    """Asking for options is activity: the QR screen stays for the phone."""
+    fake = FakePhone()
+    _link_phone(client, student, fake)
+    _station_token(client)
+    clock.t += 55
+    token = client.get("/api/station/qr").get_json()["url"].rsplit("/", 1)[1]
+    opts = client.post("/p/%s/options" % token).get_json()
+    clock.t += 20
     res = client.post("/p/%s/verify" % token, json=fake.get(opts))
     assert res.get_json()["ok"] is True
 

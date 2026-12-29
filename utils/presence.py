@@ -170,6 +170,10 @@ class PresenceMonitor:
                     lost.append(PresenceEvent("lost", epc, now))
         return lost
 
+    def is_present(self, epc: str) -> bool:
+        with self._lock:
+            return self._state.get(epc) == PRESENT
+
     def reset(self) -> None:
         """Forget every EPC, as on start (after the reader stopped reading).
         Learned miss bursts are kept: they describe the tag, not the run."""

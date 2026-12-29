@@ -770,8 +770,19 @@ class DatabaseHandler:
     def open_alarm_for_tool(self, tool_id: int) -> Optional[AlarmEvent]:
         return AlarmEvent.query.filter_by(tool_id=tool_id, ended_at=None).first()
 
-    def create_alarm(self, tool_id: int) -> Dict:
+    def create_alarm(self, tool_id: int) -> Optional[Dict]:
+        """Open an alarm; None if the unit was deleted or borrowed meanwhile."""
         try:
+            # Takes the write lock, so the check still holds at the commit.
+            available = db.session.execute(
+                db.update(Tool)
+                .where(Tool.id == tool_id, Tool.status == "available")
+                .values(status="available")
+                .execution_options(synchronize_session=False)
+            ).rowcount
+            if available != 1:
+                db.session.rollback()
+                return None
             alarm = AlarmEvent(tool_id=tool_id)
             db.session.add(alarm)
             db.session.commit()
@@ -783,16 +794,21 @@ class DatabaseHandler:
     def close_alarms_for_tool(self, tool_id: int, ended_by: str) -> int:
         """Close every open alarm of a tool; returns how many were closed."""
         try:
-            closed = db.session.execute(
-                db.update(AlarmEvent)
-                .where(AlarmEvent.tool_id == tool_id, AlarmEvent.ended_at.is_(None))
-                .values(ended_at=datetime.utcnow(), ended_by=ended_by)
-            ).rowcount
+            closed = self._close_alarms(tool_id, ended_by)
             db.session.commit()
             return closed
         except Exception:
             db.session.rollback()
             raise
+
+    @staticmethod
+    def _close_alarms(tool_id: int, ended_by: str) -> int:
+        """Inside the caller's transaction (caller commits)."""
+        return db.session.execute(
+            db.update(AlarmEvent)
+            .where(AlarmEvent.tool_id == tool_id, AlarmEvent.ended_at.is_(None))
+            .values(ended_at=datetime.utcnow(), ended_by=ended_by)
+        ).rowcount
 
     def get_open_alarms(self) -> List[Dict]:
         alarms = (
@@ -882,25 +898,43 @@ class DatabaseHandler:
         """Soft delete: 'ok', 'missing' (unknown or already deleted) or 'active'
         (open borrow). Frees the tag; transactions keep tool_id and tool_name."""
         try:
-            tool = db.session.get(Tool, int(tool_id))
-            if tool is None or tool.status == "deleted":
+            tool_id = int(tool_id)
+            epc = (
+                db.session.query(Tool.rfid_uid)
+                .filter(Tool.id == tool_id, Tool.status != "deleted")
+                .scalar()
+            )
+            if epc is None:
                 return "missing"
-            if (
-                tool.status == "borrowed"
-                or Transaction.query.filter_by(
-                    tool_id=tool.id, status="borrowed"
-                ).first()
-            ):
+            # One conditional UPDATE: a borrow since the read above wins.
+            claimed = db.session.execute(
+                db.update(Tool)
+                .where(
+                    Tool.id == tool_id,
+                    Tool.status.notin_(("borrowed", "deleted")),
+                    ~db.select(Transaction.id)
+                    .where(
+                        Transaction.tool_id == tool_id,
+                        Transaction.status == "borrowed",
+                    )
+                    .exists(),
+                )
+                .values(
+                    rfid_uid=f"DELETED-{tool_id}-{epc}"[:100],
+                    status="deleted",
+                    unit_no=None,
+                    presence="unknown",
+                )
+                .execution_options(synchronize_session=False)
+            ).rowcount
+            if claimed != 1:
+                db.session.rollback()
                 return "active"
-            tool.rfid_uid = f"DELETED-{tool.id}-{tool.rfid_uid}"[:100]
-            tool.status = "deleted"
-            tool.unit_no = None
-            tool.presence = "unknown"
+            self._close_alarms(tool_id, "deleted")
             db.session.commit()
         except Exception:
             db.session.rollback()
             raise
-        self.close_alarms_for_tool(tool.id, ended_by="deleted")
         logger.info(f"Deleted tool unit {tool_id}")
         return "ok"
 
@@ -1073,7 +1107,9 @@ class DatabaseHandler:
 
     # ==================== Atomic Borrow/Return Operations ====================
 
-    def borrow_tool_atomic(self, student_id: str, tool_id: str) -> Dict:
+    def borrow_tool_atomic(
+        self, student_id: str, tool_id: str, alarm_id: Optional[int] = None
+    ) -> Dict:
         """
         Atomically borrow a tool using a database transaction.
         Reads tool status and student data, validates, creates transaction,
@@ -1082,6 +1118,8 @@ class DatabaseHandler:
         Args:
             student_id (str): Student ID
             tool_id (str): Tool ID
+            alarm_id (int): Late identification: only while this alarm is open
+                and the tool is off the rack; the same transaction closes it
 
         Returns:
             dict: Created transaction data with ID
@@ -1113,17 +1151,30 @@ class DatabaseHandler:
 
             # Claim the tool with a conditional UPDATE. SQLite ignores FOR UPDATE,
             # so this WHERE clause is what stops two concurrent borrows.
+            claim = db.update(Tool).where(Tool.id == tool.id, Tool.status == "available")
+            if alarm_id is not None:
+                claim = claim.where(Tool.presence != "present")
             claimed = db.session.execute(
-                db.update(Tool)
-                .where(Tool.id == tool.id, Tool.status == "available")
-                .values(status="borrowed")
-                .execution_options(synchronize_session=False)
+                claim.values(status="borrowed").execution_options(
+                    synchronize_session=False
+                )
             ).rowcount
             if claimed != 1:
                 raise ValueError("Tool sedang dipinjam")
 
-            # All checks passed -- create transaction
             now = datetime.utcnow()
+            if alarm_id is not None:
+                ended = db.session.execute(
+                    db.update(AlarmEvent)
+                    .where(AlarmEvent.id == alarm_id, AlarmEvent.ended_at.is_(None))
+                    .values(
+                        ended_at=now, ended_by="late_identify", student_id=student.id
+                    )
+                ).rowcount
+                if ended != 1:
+                    raise ValueError("Alarm sudah selesai")
+
+            # All checks passed -- create transaction
             transaction = Transaction(
                 student_id=student.id,
                 student_name=student.name,
@@ -1211,23 +1262,34 @@ class DatabaseHandler:
     # ==================== Station session operations ====================
 
     def close_borrow(self, tool_id: int) -> Optional[Dict]:
-        """Close the open borrow of a tool: it is back on the rack, whoever put
-        it there (no session needed). None if the tool has no open borrow."""
+        """A tool is back on the rack, whoever put it there (no session needed):
+        in one transaction it becomes present, its open borrow is closed and its
+        alarms end. Returns the borrow, None if there was none."""
         try:
-            tool = db.session.execute(
-                db.select(Tool).filter_by(id=int(tool_id)).with_for_update()
-            ).scalar_one_or_none()
+            now = datetime.utcnow()
+            # The UPDATE comes first: it takes SQLite's write lock, so no late
+            # identification can slip in between the lookup and the commit.
+            db.session.execute(
+                db.update(Tool)
+                .where(Tool.id == int(tool_id), Tool.status != "deleted")
+                .values(presence="present", last_seen_at=now)
+            )
+            self._close_alarms(int(tool_id), "returned")
             txn = Transaction.query.filter_by(
                 tool_id=int(tool_id), status="borrowed"
             ).first()
-            if tool is None or txn is None:
-                db.session.rollback()
+            if txn is None:
+                db.session.commit()
                 return None
-            txn.return_time = datetime.utcnow()
+            txn.return_time = now
             txn.status = "returned"
             txn.returned_by_id = txn.student_id
             txn.return_verified = True
-            tool.status = "available"
+            db.session.execute(
+                db.update(Tool)
+                .where(Tool.id == int(tool_id), Tool.status == "borrowed")
+                .values(status="available")
+            )
             db.session.commit()
             logger.info(f"Close borrow: tool {tool_id} back on the rack")
             return txn.to_dict()
@@ -1251,24 +1313,11 @@ class DatabaseHandler:
         converted = []
         for alarm_id, tool_id in [(a.id, a.tool_id) for a in alarms]:
             try:
-                txn = self.borrow_tool_atomic(str(student_id), str(tool_id))
-            except ValueError:
-                continue  # tool no longer available: leave the alarm alone
-            try:
-                db.session.execute(
-                    db.update(AlarmEvent)
-                    .where(AlarmEvent.id == alarm_id, AlarmEvent.ended_at.is_(None))
-                    .values(
-                        ended_at=datetime.utcnow(),
-                        ended_by="late_identify",
-                        student_id=int(student_id),
-                    )
+                converted.append(
+                    self.borrow_tool_atomic(str(student_id), str(tool_id), alarm_id)
                 )
-                db.session.commit()
-            except Exception:
-                db.session.rollback()
-                raise
-            converted.append(txn)
+            except ValueError:
+                continue  # tool back or no longer available: leave the alarm alone
         return converted
 
     def get_board(self) -> List[Dict]:

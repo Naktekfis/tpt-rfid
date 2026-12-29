@@ -239,6 +239,8 @@ station = Station(
     experiment=experiment_mode,
 )
 presence_service.station = station
+station.settle = presence_service.settle
+station.departure_pending = presence_service.departure_pending
 security_service = SecurityService(
     camera,
     rfid_reader,
@@ -510,6 +512,7 @@ app.register_blueprint(create_pwa_blueprint())
 app.register_blueprint(
     create_admin_blueprint(
         database,
+        station,
         presence_service,
         camera,
         admin_required,
