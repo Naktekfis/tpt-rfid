@@ -716,3 +716,30 @@ def test_vx6336_beep_queue_is_bounded():
     for _ in range(20):
         reader.beep()
     assert reader._commands.qsize() == 8
+
+
+def test_claim_is_released_while_its_alias_is_gone(tmp_path, monkeypatch):
+    """B-06: on unplug the udev alias vanishes before the port is released."""
+    from utils import rfid_reader as rr
+
+    monkeypatch.setattr(rr, "_configured_ports", set())
+    monkeypatch.setattr(rr, "_claimed_ports", set())
+    a, b = tmp_path / "ttyUSB0", tmp_path / "ttyUSB1"
+    a.write_text("")
+    b.write_text("")
+    alias = tmp_path / "rfid-reader-1"
+    alias.symlink_to(a)
+
+    assert rr.claim_reader_port(str(alias), False) == str(alias)
+    alias.unlink()
+    rr.release_reader_port(str(alias))
+    alias.symlink_to(a)
+    assert rr.claim_reader_port(str(alias), False) == str(alias)
+
+    # The alias moved: releasing it leaves another reader's claim alone.
+    alias.unlink()
+    alias.symlink_to(b)
+    assert rr.claim_reader_port(str(b), False) == str(b)
+    rr.release_reader_port(str(alias))
+    assert rr.claim_reader_port(str(a), False) == str(a)
+    assert rr.claim_reader_port(str(b), False) is None

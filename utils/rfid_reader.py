@@ -39,6 +39,7 @@ READER_USB_IDS = {("1a86", "7523")}
 _port_lock = threading.Lock()
 _configured_ports: Set[str] = set()  # port paths readers were configured with
 _claimed_ports: Set[str] = set()  # real device paths a reader has open
+_claim_keys: Dict[str, str] = {}  # opened path -> its entry in _claimed_ports
 
 
 def reader_serial_devices(sys_root: str = "/sys/class/tty") -> List[str]:
@@ -86,6 +87,7 @@ def claim_reader_port(
         if real in _claimed_ports:
             return None
         _claimed_ports.add(real)
+        _claim_keys[chosen] = real
         return chosen
 
 
@@ -93,7 +95,8 @@ def release_reader_port(port: Optional[str]) -> None:
     if port is None:
         return
     with _port_lock:
-        _claimed_ports.discard(os.path.realpath(port))
+        # Not realpath(port) now: on unplug the udev alias is already gone.
+        _claimed_ports.discard(_claim_keys.pop(port, None))
 
 
 class ScanDebouncer:
