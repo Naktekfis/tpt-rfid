@@ -61,6 +61,7 @@
                 {% for label, path in items %}
                 <a href="{{ path }}"{% if request.path == path %} aria-current="page"{% endif %}>{{ label }}</a>
                 {% endfor %}
+                {% if on_station and loop.last %}<button type="button" id="exit-desktop">Keluar ke desktop</button>{% endif %}
             </div>
         </details>
         {% endfor %}
@@ -68,6 +69,19 @@
     <span class="topbar__clock num" data-clock>--.--</span>
     <a class="btn btn--danger topbar__exit" href="{{ url_for('admin_logout') }}">Keluar</a>
 </header>
+{% if on_station %}
+<dialog class="dialog" id="exit-dialog" aria-labelledby="exit-title">
+    <form method="dialog">
+        <h2 id="exit-title">Keluar ke desktop?</h2>
+        <p>Layar station ditutup dan mode Admin berakhir. Buka lagi dengan ikon Lab Fabrikasi di desktop atau dengan memulai ulang perangkat.</p>
+        <p class="form-error" id="exit-error" role="alert"></p>
+        <div class="dialog__actions">
+            <button type="submit" class="btn btn--secondary">Batal</button>
+            <button type="button" class="btn btn--primary" id="exit-ok">Keluar ke desktop</button>
+        </div>
+    </form>
+</dialog>
+{% endif %}
 <header class="topbar topbar--admin ptop">
     <span class="ptop__left">
         {% if pushed %}<a class="topbar__back" href="/admin/students{% if request.path == '/admin/register/non' %}?tab=non{% endif %}">Batal</a>
@@ -157,6 +171,27 @@ UI.startClock();
 })();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function () {});
 {% if on_station and admin_area %}
+(function () {
+    const dialog = document.getElementById('exit-dialog');
+    const ok = document.getElementById('exit-ok');
+    const error = document.getElementById('exit-error');
+    document.getElementById('exit-desktop').addEventListener('click', function () {
+        error.textContent = '';
+        dialog.showModal();
+    });
+    ok.addEventListener('click', async function () {
+        ok.disabled = true;
+        error.textContent = '';
+        try {
+            const res = await UI.postJSON('{{ url_for('station.api_station_exit_desktop') }}', {});
+            if (res.success) { location.href = '{{ url_for('station_page') }}'; return; }
+            error.textContent = res.error || 'Station tidak bisa ditutup dari sini.';
+        } catch (e) {
+            error.textContent = 'Server tidak menjawab. Coba lagi.';
+        }
+        ok.disabled = false;
+    });
+})();
 // Station: admin mode untouched for 10 min goes back to the station; a red bar warns 1 min before (shown 8 s).
 // Off during experiment mode (window.ADMIN_IDLE_OFF; the Perekaman UHF page keeps it current).
 window.ADMIN_IDLE_OFF = {{ 'true' if experiment_active else 'false' }};

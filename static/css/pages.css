@@ -944,8 +944,9 @@ input[type="date"].input {
   min-width: 16rem; padding: var(--sp-1) 0;
   background: var(--c-surface); border: 1px solid var(--c-ink);
 }
-.knav__panel a { display: flex; align-items: center; min-height: 56px; padding: 0 var(--sp-5); color: var(--c-ink); font-size: var(--fs-lg); font-weight: 600; white-space: nowrap; }
-.knav__panel a:hover { background: var(--c-fill); text-decoration: none; }
+.knav__panel a, .knav__panel button { display: flex; align-items: center; min-height: 56px; padding: 0 var(--sp-5); color: var(--c-ink); font-size: var(--fs-lg); font-weight: 600; white-space: nowrap; }
+.knav__panel button { width: 100%; border: 0; background: none; font-family: inherit; cursor: pointer; }
+.knav__panel a:hover, .knav__panel button:hover { background: var(--c-fill); text-decoration: none; }
 .knav__panel a[aria-current="page"] { color: var(--c-brand); box-shadow: inset 4px 0 0 var(--c-brand); }
 .topbar--station .topbar__exit { min-height: 48px; padding: 0 var(--sp-5); }
 .knav__scrim { position: fixed; inset: 0; z-index: 20; }

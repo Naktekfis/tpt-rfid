@@ -44,6 +44,19 @@ The container runs as uid 1000, so `instance/` and `uploads/` must be owned by 1
   mini PC needs `docker login ghcr.io` with a read:packages token.
 - Without a registry: `docker save tpt-rfid:local | ssh minipc docker load`.
 
+Keluar ke desktop (Admin > Lainnya, station screen only): the container cannot reach
+the browser on the host, so the app writes `instance/exit-desktop.request` and
+`station.sh` on the host removes it and closes the browser it started. For this:
+
+- `station.sh` is a copy outside the image and `deploy_minipc.sh` does not update it: copy
+  `deploy/jetson/station.sh` over it whenever it changes, then log out and in (or reboot).
+- It must know the mounted folder. In `~/.config/autostart/tpt-rfid-station.desktop`:
+  `Exec=env TPT_RFID_INSTANCE=/home/server/tpt-rfid/instance <path to>/station.sh`
+- The desktop user must be able to delete files in `instance/` (owned by uid 1000).
+
+If Admin says "Station tidak bisa ditutup dari sini", nothing took the request within
+4 s: one of these is missing.
+
 Host setup done on 2026-12-20 (outside Docker): Docker CE + compose plugin, log
 rotation in /etc/docker/daemon.json, GDM autologin for `server` with Wayland off
 (station.sh uses xset), sleep targets masked, chromium/unclutter/onboard,

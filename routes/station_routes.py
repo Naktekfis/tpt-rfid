@@ -1,8 +1,8 @@
 """
 Station API: one polled state (session state + tool board + alarms), tool
 type photos for the board, end/cancel a session, the station QR screen
-(open/cancel; the QR itself is routes/phone_routes.py), and a hidden exit to
-the desktop.
+(open/cancel; the QR itself is routes/phone_routes.py), and the admin's exit
+to the desktop.
 
 Station, database and the admin decorator are passed in by app.py so this
 module does not import app. Not CSRF-exempt: the UI must send the token.
@@ -10,15 +10,49 @@ module does not import app. Not CSRF-exempt: the UI must send the token.
 
 from __future__ import annotations
 
-import subprocess
+import logging
+import os
+import time
 
-from flask import Blueprint, Response, jsonify, request, session
+from flask import Blueprint, Response, current_app, jsonify, request, session
 
-from utils.helpers import is_station_request
+from utils.helpers import end_admin_session, is_station_request
+
+logger = logging.getLogger(__name__)
+
+# The app may run in a container and cannot reach the browser on the host: it
+# leaves this file in instance/, and deploy/jetson/station.sh, which started the
+# browser, removes the file and closes it.
+EXIT_REQUEST = "exit-desktop.request"
+EXIT_WAIT_SECONDS = 4.0  # station.sh looks every second
+
+
+def _browser_closing() -> bool:
+    """Ask station.sh to close the browser; False if nothing took the request."""
+    path = os.path.join(current_app.instance_path, EXIT_REQUEST)
+    try:
+        with open(path, "w"):
+            pass
+    except OSError:
+        logger.exception("Exit to desktop: cannot write %s", path)
+        return False
+    give_up = time.monotonic() + EXIT_WAIT_SECONDS
+    while time.monotonic() < give_up:
+        time.sleep(0.1)
+        if not os.path.exists(path):
+            return True
+    try:
+        os.remove(path)  # never closes a browser that is started later
+    except FileNotFoundError:
+        return True
+    return False
 
 
 def create_station_blueprint(
-    database, station, admin_required, alarm_overlay_seconds: int = 30
+    database,
+    station,
+    admin_required,
+    alarm_overlay_seconds: int = 30,
 ) -> Blueprint:
     bp = Blueprint("station", __name__)
 
@@ -66,15 +100,17 @@ def create_station_blueprint(
         return jsonify({"success": False, "error": "Tidak ada sesi aktif"}), 409
 
     @bp.route("/api/station/exit-desktop", methods=["POST"])
+    @admin_required
     def api_station_exit_desktop():
-        """Close the station browser (secret corner taps); the desktop icon reopens it.
-
-        Open to anyone at the station screen by the owner's choice; never remotely.
-        """
+        """Close the station browser and sign the admin out (Admin menu, station
+        screen only); the desktop icon or a reboot opens it again."""
         if not is_station_request(request):
             return jsonify({"success": False, "error": "Hanya dari layar station"}), 403
-        # Only the browser started with --kiosk (station.sh); a dev browser is left alone.
-        subprocess.Popen(["pkill", "-f", "chromium.*--kiosk"])
+        if not _browser_closing():
+            return jsonify(
+                {"success": False, "error": "Station tidak bisa ditutup dari sini."}
+            ), 503
+        end_admin_session(session)
         return jsonify({"success": True})
 
     @bp.route("/api/station/cancel", methods=["POST"])

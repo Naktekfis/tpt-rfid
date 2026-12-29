@@ -696,7 +696,7 @@ def admin_login():
     """Admin login page"""
     if session.get("admin_logged_in"):
         return redirect(url_for("admin_menu"))
-    return render_template("admin_login.html", on_station=is_station_request(request))
+    return render_template("admin_login.html")
 
 
 @app.route("/admin/logout")

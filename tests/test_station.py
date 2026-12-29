@@ -456,19 +456,6 @@ def test_state_keeps_borrowers_from_other_clients(client, app_station, alice, da
     assert data["board"][0]["units"][0]["borrower_nim"] == alice["nim"]
 
 
-def test_exit_desktop_only_from_station_screen(client, monkeypatch):
-    import routes.station_routes as kr
-
-    calls = []
-    monkeypatch.setattr(kr.subprocess, "Popen", lambda args: calls.append(args))
-    remote = client.post(
-        "/api/station/exit-desktop", environ_base={"REMOTE_ADDR": "10.42.0.1"}
-    )
-    assert remote.status_code == 403 and calls == []
-    assert client.post("/api/station/exit-desktop").status_code == 200
-    assert calls == [["pkill", "-f", "chromium.*--kiosk"]]
-
-
 # ---- returns in and after a session ----
 
 

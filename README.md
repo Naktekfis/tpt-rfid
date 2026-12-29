@@ -198,6 +198,8 @@ kill -HUP $(systemctl show -p MainPID --value tpt-rfid)
 
 **Kirim email uji.** Di Jetson: `MAIL_LIVE_TO=alamat@contoh.com .venv/bin/python -m pytest -q tests/test_mail_live.py`.
 
+**Keluar ke desktop.** Di layar station: Admin → Lainnya → Keluar ke desktop. Mode Admin ikut berakhir.
+
 **Layar station tertutup.** Klik dua kali ikon **Lab Fabrikasi** di desktop Jetson.
 
 ## Troubleshooting
