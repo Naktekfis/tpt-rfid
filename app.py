@@ -792,7 +792,18 @@ def api_register():
                 raise NFCCaptureError("Kartu sudah terdaftar")
             if link is None or link.nim != nim:
                 raise PhoneMissing
-            return database.create_student(dict(student_data, nfc_uid=uid))
+            # One commit (in submit) for account, card, passkey and photo: a
+            # failure leaves nothing behind and the same form can be sent again.
+            student = database.create_student(
+                dict(student_data, nfc_uid=uid), commit=False
+            )
+            # A restored (deleted) account may still hold an old passkey: replaced.
+            save_phone(student["student_id"], link.credential)
+            if photo_jpeg:
+                database.update_student_photo(
+                    student["student_id"], photo_jpeg, "image/jpeg", commit=False
+                )
+            return student
 
         try:
             student = nfc_service.submit(
@@ -803,16 +814,9 @@ def api_register():
         except (NFCCaptureError, ValueError) as exc:
             return jsonify(success=False, error=str(exc)), 409
 
-        # A restored (deleted) account may still hold an old passkey: replaced.
-        save_phone(student["student_id"], link.credential)
-        db.session.commit()
         phone_login.take_credential(phone_token)
-
         if photo_jpeg:
             photo_capture.take(capture_owner(), photo_token)
-            database.update_student_photo(
-                student["student_id"], photo_jpeg, "image/jpeg"
-            )
 
         return jsonify(
             {

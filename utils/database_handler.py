@@ -113,12 +113,13 @@ class DatabaseHandler:
             db.session.rollback()
             raise
 
-    def create_student(self, data: Dict) -> Dict:
+    def create_student(self, data: Dict, commit: bool = True) -> Dict:
         """
         Create a new student in the database
 
         Args:
             data (dict): Student data including name, nim, email, phone, rfid_uid
+            commit (bool): False leaves the commit to the caller
 
         Returns:
             dict: Created student data with ID
@@ -151,7 +152,10 @@ class DatabaseHandler:
                 db.session.add(
                     BorrowerProfile(student_id=student.id, **data["profile"])
                 )
-            db.session.commit()
+            if commit:
+                db.session.commit()
+            else:
+                db.session.flush()
 
             result = student.to_dict()
             logger.info(
@@ -219,7 +223,7 @@ class DatabaseHandler:
             "chip": (row.atqa, row.sak, row.ats),
         }
 
-    def save_nfc_profile(self, uid, chip=None, source=None):
+    def save_nfc_profile(self, uid, chip=None, source=None, commit=True):
         """Store a card's (atqa, sak, ats) as complete, or pending if chip is
         None. A new row gets `source` ("legacy" if none); a row keeps its own."""
         row = NFCCardProfile.query.filter_by(uid=uid).first()
@@ -230,7 +234,8 @@ class DatabaseHandler:
             row.source = source
         row.atqa, row.sak, row.ats = chip or (None, None, None)
         row.completed_at = datetime.utcnow() if chip else None
-        db.session.commit()
+        if commit:
+            db.session.commit()
 
     def reset_nfc_profile(self, student_id):
         """Back to pending so the next station tap re-learns the chip; False if
@@ -321,7 +326,9 @@ class DatabaseHandler:
             logger.exception("Error getting student by ID")
             raise
 
-    def update_student_photo(self, student_id: str, photo_data: bytes, mimetype: str):
+    def update_student_photo(
+        self, student_id: str, photo_data: bytes, mimetype: str, commit: bool = True
+    ):
         """
         Update a student's photo (stored as binary in database)
 
@@ -335,7 +342,8 @@ class DatabaseHandler:
             if student:
                 student.photo_data = photo_data
                 student.photo_mimetype = mimetype
-                db.session.commit()
+                if commit:
+                    db.session.commit()
                 logger.info(f"Updated photo for student {student_id}")
             else:
                 raise ValueError(f"Student {student_id} not found")
