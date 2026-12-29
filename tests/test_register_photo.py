@@ -229,3 +229,15 @@ def test_register_page_picks_the_camera_by_where_the_admin_is(admin_client):
     assert "remotePhoto: true" in remote and "device_camera.js" in remote
     local = client.get("/admin/register").get_data(as_text=True)
     assert "remotePhoto: false" in local and "device_camera.js" not in local
+
+
+def test_station_capture_routes_need_an_admin_session(client, photo):
+    json_only = {"Accept": "application/json"}
+    for method, url in [
+        ("post", "/api/register/photo/start"),
+        ("get", "/api/register/photo?token=x"),
+        ("get", "/api/register/photo/preview?token=x"),
+        ("post", "/api/register/photo/cancel"),
+    ]:
+        assert getattr(client, method)(url, headers=json_only).status_code == 401, url
+    assert not photo._captures  # nothing was photographed

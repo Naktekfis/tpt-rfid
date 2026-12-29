@@ -78,7 +78,7 @@
             <p class="form-error" id="pin-error" role="alert"></p>
             <span class="field__hint" id="pin-hint">PIN terkirim otomatis setelah angka ke-6.</span>
             {% else %}
-            {# shortcut: six cells show the usual 6-digit PIN; a longer PIN (set_admin_pin allows it) still types, only the cells stop at 6. #}
+            {# shortcut: six cells show the usual 6-digit PIN; a longer PIN from before set_admin_pin required 6 digits still types, only the cells stop at 6. #}
             <div class="pin" id="pin-cells">
                 <input class="pin__input" id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12"
                     autocomplete="current-password" autofocus required aria-describedby="pin-error">

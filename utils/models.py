@@ -285,7 +285,8 @@ class LoanReminder(db.Model):
         db.Integer, db.ForeignKey("transactions.id"), nullable=False, index=True
     )
     kind = db.Column(db.String(20), nullable=False)  # due | overdue
-    # Set once the mail went out; a row without it is a claimed, unsent reminder.
+    # Time the mail went out. Before that: loan_reminders.UNSENT while claimed,
+    # NULL from the moment it is handed to the mail server.
     sent_at = db.Column(db.DateTime, nullable=True)
 
     __table_args__ = (db.UniqueConstraint("transaction_id", "kind"),)

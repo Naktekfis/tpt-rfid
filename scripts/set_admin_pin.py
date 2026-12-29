@@ -1,5 +1,5 @@
 """
-Set the admin PIN: asks for it twice, stores only its hash as
+Set the admin PIN (6 digits): asks for it twice, stores only its hash as
 ADMIN_PIN_HASH in .env (created if missing). Restart the app afterwards.
 
   .venv/bin/python scripts/set_admin_pin.py [path/to/.env]
@@ -9,12 +9,12 @@ from __future__ import annotations
 
 import getpass
 import os
+import re
 import sys
 from pathlib import Path
 
 from werkzeug.security import generate_password_hash
 
-MIN_LENGTH = 6
 KEY = "ADMIN_PIN_HASH"
 
 
@@ -38,8 +38,8 @@ def set_env_value(text: str, key: str, value: str) -> str:
 def main() -> int:
     env_path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / ".env"
     pin = getpass.getpass("New admin PIN: ")
-    if len(pin) < MIN_LENGTH:
-        print(f"PIN must be at least {MIN_LENGTH} characters.", file=sys.stderr)
+    if not re.fullmatch("[0-9]{6}", pin):  # all the station keypad can type
+        print("PIN must be exactly 6 digits.", file=sys.stderr)
         return 1
     if getpass.getpass("Repeat PIN: ") != pin:
         print("PINs do not match.", file=sys.stderr)

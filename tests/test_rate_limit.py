@@ -1,4 +1,5 @@
 import pytest
+from werkzeug.security import generate_password_hash
 
 import app as app_module
 
@@ -78,3 +79,41 @@ def test_unknown_url_404(client):
     assert client.get("/static/nope.js").status_code == 404
     res = client.get("/halaman-nope", headers={"Accept": "text/html"})
     assert res.status_code == 302
+
+
+def test_wrong_pins_have_a_total_limit_outside_the_station(limited_client, monkeypatch):
+    monkeypatch.setattr(app_module, "ADMIN_PIN_HASH", generate_password_hash("424242"))
+
+    def post(ip, pin):
+        return limited_client.post(
+            "/api/admin/login", json={"pin": pin}, headers={"CF-Connecting-IP": ip},
+            environ_base={"REMOTE_ADDR": "10.42.0.1"} if ip is None else {},
+        ).status_code
+
+    def remote(i, pin="000000"):
+        return limited_client.post(
+            "/api/admin/login", json={"pin": pin}, headers={"X-Forwarded-For": "x"},
+            environ_base={"REMOTE_ADDR": "10.42.%d.%d" % (i // 200, i % 200 + 1)},
+        ).status_code
+
+    assert [remote(i, "424242") for i in range(35)] == [200] * 35  # successes are free
+    codes = [remote(100 + i) for i in range(40)]
+    assert codes == [401] * 30 + [429] * 10
+    assert remote(500, "424242") == 429
+    # The station screen is never locked out from outside.
+    assert limited_client.post("/api/admin/login", json={"pin": "424242"}).status_code == 200
+
+
+def test_remote_logins_through_a_local_proxy_leave_the_station_its_tries(
+    limited_client, monkeypatch
+):
+    monkeypatch.setattr(app_module, "ADMIN_PIN_HASH", generate_password_hash("424242"))
+
+    def post(pin, headers=None):
+        return limited_client.post(
+            "/api/admin/login", json={"pin": pin}, headers=headers or {}
+        ).status_code
+
+    proxied = {"X-Forwarded-For": "100.64.0.7"}
+    assert [post("000000", proxied) for _ in range(6)] == [401] * 5 + [429]
+    assert post("424242") == 200

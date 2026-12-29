@@ -7,9 +7,18 @@ import time
 
 import pytest
 
-from utils import rmt01, vx6336
-from utils.rfid_reader import MultiReader, RFIDReaderMock, create_rfid_reader
+from utils import Tool, Transaction, db, rmt01, vx6336
+from utils.presence import PresenceMonitor
+from utils.presence_v2 import AdaptivePresence
+from utils.rfid_reader import (
+    MultiReader,
+    RFIDReaderMock,
+    VX6336Reader,
+    create_rfid_reader,
+)
 from utils.rmt01_reader import RMT01Reader, VX6336Beeper
+from utils.station import Station
+from utils.tool_presence import ToolPresenceService
 
 NEAR = "E28068940000401A2C14108B"
 FAR = "E2806894000040156B22A597"
@@ -305,3 +314,83 @@ def test_bad_pc_notice_is_skipped_without_reconnect():
     reader.stop()
     assert d["bad_tag_notice_total"] > 0 and d["rounds_total"] > 0
     assert d["reconnects_total"] == 0
+
+
+# ---- B-03: a silent stream is no evidence that tools left ----
+
+
+class Clock:
+    def __init__(self):
+        self.t = 0.0
+
+    def monotonic(self):
+        return self.t
+
+    __call__ = monotonic
+
+
+@pytest.mark.parametrize("in_session", [False, True])
+@pytest.mark.parametrize("answers", [False, True])
+def test_only_answered_windows_count_as_rounds(
+    app, database, monkeypatch, answers, in_session
+):
+    """answers: the module keeps replying FF 15 (rack really empty) after the
+    tool is gone. Otherwise it goes mute while the VX6336 keeps inventorying."""
+    clock = Clock()
+    monkeypatch.setattr("utils.rmt01_reader.time", clock)
+
+    class Port(FakeRMT01):
+        def read(self, n):
+            if clock.t >= 20:
+                rmt._stop.set()
+                return b""
+            clock.t += 0.125
+            vx._emit_round([])  # sees nothing, ever
+            if clock.t <= 2:
+                return notice(NEAR, -49)
+            return frame(1, 0xFF, b"\x15") if answers else b""
+
+    rmt = RMT01Reader()
+    vx = VX6336Reader(port="/dev/none")
+    multi = MultiReader([rmt, vx], primary=1, clock=clock)
+    beeps = []
+    multi.beep = lambda *a: beeps.append(a)
+    station = Station(app, database, clock=clock)
+    ToolPresenceService(
+        app,
+        database,
+        multi,
+        PresenceMonitor(1.5, clock=clock, max_missing_after=4.5),
+        True,
+        clock=clock,
+        station=station,
+        shadow=AdaptivePresence(1.5, 4.5, clock=clock),
+        shadow_acts=True,
+    )
+    tool = database.create_tool({"name": "T", "rfid_uid": NEAR, "category": "x"})
+    if in_session:
+        student = database.create_student(
+            {
+                "name": "Budi",
+                "nim": "12345678",
+                "email": "budi@example.com",
+                "phone": "08123456789",
+                "rfid_uid": "01020301",
+                "nfc_uid": "01020301",
+            }
+        )
+        assert station.on_card(student["rfid_uid"]) == "session"
+    try:
+        rmt._stream(Port())
+    except OSError:  # silent stream: the driver reconnects
+        while clock.t < 20:
+            clock.t += 0.125
+            vx._emit_round([])
+    status = db.session.get(Tool, int(tool["tool_id"])).status
+    borrowed = Transaction.query.count()
+    if not answers:
+        assert (status, borrowed, beeps) == ("available", 0, [])
+    elif in_session:
+        assert (status, borrowed, beeps) == ("borrowed", 1, [])
+    else:
+        assert borrowed == 0 and len(beeps) == 1

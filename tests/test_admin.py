@@ -1,3 +1,8 @@
+import io
+
+import openpyxl
+import pytest
+
 from tests.conftest import TEST_PIN
 
 
@@ -76,3 +81,34 @@ def test_set_env_value_replaces_and_quotes(tmp_path):
     assert values["SECRET_KEY"] == "x"
     assert check_password_hash(values["ADMIN_PIN_HASH"], "424242")
     assert env.read_text().count("ADMIN_PIN_HASH") == 1
+
+
+@pytest.mark.parametrize(
+    "pin, ok", [("424242", True), ("42424", False), ("42424242", False), ("42424a", False), ("４２４２４２", False)]
+)
+def test_set_admin_pin_takes_what_the_station_keypad_can_type(tmp_path, monkeypatch, pin, ok):
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    import set_admin_pin
+
+    env = tmp_path / ".env"
+    monkeypatch.setattr(sys, "argv", ["set_admin_pin.py", str(env)])
+    monkeypatch.setattr(set_admin_pin.getpass, "getpass", lambda prompt: pin)
+    assert (set_admin_pin.main() == 0) is ok and env.exists() is ok
+
+
+def test_history_export_cells_cannot_be_read_as_formulas(admin_client, database, tool):
+    student = database.create_student(
+        {"name": "=1+1", "nim": "13300009", "email": "x@example.com", "phone": "", "rfid_uid": None}
+    )
+    database.borrow_tool_atomic(student["student_id"], tool["tool_id"])
+    assert admin_client.post("/api/admin/login", json={"pin": "424242"}).status_code == 200
+    text = admin_client.get("/api/admin/export?format=csv").get_data(as_text=True)
+    assert "'=1+1" in text and ",=1+1" not in text
+    book = openpyxl.load_workbook(
+        io.BytesIO(admin_client.get("/api/admin/export?format=xlsx").data)
+    )
+    cell = book.active["B2"]
+    assert cell.value == "'=1+1" and cell.data_type == "s"

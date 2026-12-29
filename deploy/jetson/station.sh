@@ -4,6 +4,10 @@
 set -u
 
 URL="${TPT_RFID_URL:-http://127.0.0.1:5000/station}"
+# The app's instance/ folder as this host sees it. On the mini PC, where only
+# this script is copied, set TPT_RFID_INSTANCE (deploy/minipc/README.md).
+INSTANCE="${TPT_RFID_INSTANCE:-$(dirname "$0")/../../instance}"
+EXIT_REQUEST="$INSTANCE/exit-desktop.request" # routes/station_routes.py
 
 # Wait up to ~2 minutes for gunicorn (first boot on microSD is slow).
 for _ in $(seq 1 120); do
@@ -53,6 +57,19 @@ if command -v onboard >/dev/null; then
     gsettings set org.onboard show-status-icon false || true
     pgrep -u "$(id -u)" -f /usr/bin/onboard >/dev/null || onboard &
 fi
+
+# "Keluar ke desktop" in Admin: the app, maybe in a container, leaves a file and
+# this closes the browser. Removing the file tells the app it was heard. `exec`
+# below keeps the process id, so $$ is the browser.
+rm -f "$EXIT_REQUEST" # from before this start: must not close the new browser
+(
+    while sleep 1 && kill -0 "$$" 2>/dev/null; do
+        if [ -e "$EXIT_REQUEST" ] && rm -f "$EXIT_REQUEST"; then
+            sleep 1 # let the answer that signs the admin out arrive
+            kill "$$"
+        fi
+    done
+) &
 
 for browser in chromium-browser chromium; do
     if command -v "$browser" >/dev/null; then

@@ -23,6 +23,8 @@ import time
 from datetime import datetime
 from typing import Callable, Dict, Iterable, List, Optional, Set
 
+from sqlalchemy.exc import SQLAlchemyError
+
 from .presence import READER_STALL_AFTER, PresenceEvent, PresenceMonitor
 from .rack_activity import WINDOW_BEFORE
 from .rfid_diagnostics import LossDiagnostics
@@ -44,6 +46,8 @@ PRUNE_INTERVAL = 3600.0
 PRUNE_AGE = 24 * 3600.0  # unregistered, absent tags older than this are forgotten
 # Rounds waiting this long (s) with no item handled: the worker is stuck.
 WORKER_STUCK_AFTER = 5.0
+ALARM_RETRY_SECONDS = 1.0  # a departure whose DB write failed is tried again
+SETTLE_SECONDS = 2.0  # longest a tap or button waits for the worker's backlog
 
 
 class ToolPresenceService:
@@ -89,12 +93,19 @@ class ToolPresenceService:
         self._save_lock = threading.Lock()
         self._unknown: Set[str] = set()
         self._known: Dict[str, int] = {}  # epc -> tool id
+        # epc -> clock time its unit was registered in this run: a "left"
+        # decided before that belongs to the unit that had the tag earlier.
+        self._registered: Dict[str, float] = {}
         self._last_write: Dict[str, float] = {}
         self._diagnostics = LossDiagnostics()
         # A missing unborrowed tool waits here (epc -> (due, event)) so a short
         # read gap at the edge of the field does not become a false alarm.
         self.alarm_confirm_seconds = alarm_confirm_seconds
-        self._pending: Dict[str, tuple] = {}
+        # The tool id tells a unit re-registered on the same tag apart.
+        self._pending: Dict[str, tuple] = {}  # epc -> (due, event, tool id)
+        # Returns whose DB write failed (epc -> (due, event)): tried again, and
+        # stored before anything else happens to that tool.
+        self._returns: Dict[str, tuple] = {}
         # Optional RackGate (utils/rack_activity.py): the camera's verdict on
         # an unborrowed tool's "left". Quiet records wait here (epc -> (event,
         # record)) for the tool back, activity, or the hold deadline.
@@ -117,6 +128,8 @@ class ToolPresenceService:
         self._boot_sweep_done = False
         self._last_round_at: Optional[float] = None
         self._queue: Optional[queue.Queue] = None
+        self._unhandled = 0  # queued items with events, guarded by _settled
+        self._settled = threading.Condition()
         self._progress_at = (
             clock()
         )  # worker: last item handled (progress, not liveness)
@@ -264,6 +277,8 @@ class ToolPresenceService:
             if work is None:
                 self._process(*item)
                 return
+            if events:
+                self._track(1)
             try:
                 work.put(item, timeout=INGRESS_PUT_TIMEOUT)
             except queue.Full:
@@ -278,9 +293,29 @@ class ToolPresenceService:
                 while self._queue is work:  # stop() swaps it: then give up
                     try:
                         work.put(item, timeout=INGRESS_PUT_TIMEOUT)
-                        break
+                        return
                     except queue.Full:
                         continue
+                self._track(-1)
+
+    def _track(self, change: int) -> None:
+        with self._settled:
+            self._unhandled += change
+            self._settled.notify_all()
+
+    def settle(self, timeout: Optional[float] = None) -> bool:
+        """Wait until the worker handled every event decided so far; False on
+        timeout. Call it without the station lock: the worker takes that."""
+        with self._settled:
+            return self._settled.wait_for(
+                lambda: self._unhandled == 0,
+                SETTLE_SECONDS if timeout is None else timeout,
+            )
+
+    def departure_pending(self) -> bool:
+        """A tool left, or may have, and nobody was charged for it yet. Never
+        waits, so the station may ask while it holds its lock."""
+        return not self.settle(0) or bool(self._pending)
 
     def stop(self) -> None:
         """End the worker; later rounds are handled inline on the caller."""
@@ -294,7 +329,8 @@ class ToolPresenceService:
         while True:
             # Wake for the next pending alarm, not only every idle check.
             due = min(
-                [at for at, _ in list(self._pending.values())]
+                [pending[0] for pending in list(self._pending.values())]
+                + [entry[0] for entry in list(self._returns.values())]
                 + [
                     r["due"] for _, r in list(self._held.values()) if not r.get("faded")
                 ],
@@ -315,6 +351,9 @@ class ToolPresenceService:
                 self._process(*item)
             except Exception:  # worker boundary: keep monitoring after a bad round
                 logger.exception("Tool presence handling failed")
+            finally:
+                if item[0]:
+                    self._track(-1)
             self._progress_at = self._clock()
 
     def _process(
@@ -327,6 +366,7 @@ class ToolPresenceService:
     ) -> None:
         if self._experiment_active():
             self._pending.clear()
+            self._returns.clear()
             self._drop_holds(now)
             return
         with self.app.app_context():
@@ -376,7 +416,9 @@ class ToolPresenceService:
             self.shadow.prune(keep, PRUNE_AGE)
 
     def _handle_guarded(self, event: PresenceEvent, now: float) -> None:
-        """Events are never re-emitted: retry once, then count and move on."""
+        """Events are never re-emitted: retry once, then count. A departure or
+        a return stays queued: losing it would lose the alarm, or keep the loan
+        open."""
         from .models import db
 
         try:
@@ -389,9 +431,21 @@ class ToolPresenceService:
         try:
             self._handle(event, now)
         except Exception:
-            logger.exception("Presence event %s failed twice; skipped", event.kind)
+            logger.exception("Presence event %s failed twice", event.kind)
             db.session.rollback()
             self._diagnostics.increment("event_handler_errors_total")
+            if event.kind == "left":
+                if event.epc in self._known or event.epc in self._returns:
+                    self._retry_later(
+                        event, self._known.get(event.epc), self._clock()
+                    )
+            elif event.kind in ("new", "back"):
+                self._returns[event.epc] = (self._clock() + ALARM_RETRY_SECONDS, event)
+
+    def _retry_later(
+        self, event: PresenceEvent, tool_id: Optional[int], now: float
+    ) -> None:
+        self._pending[event.epc] = (now + ALARM_RETRY_SECONDS, event, tool_id)
 
     def _check_stall(self, now: float) -> None:
         if (
@@ -466,28 +520,12 @@ class ToolPresenceService:
             if held is not None:
                 self._set_quiet(epc, False)
                 self.gate.finish(held[1], "back", now)
-            info = self.database.get_tool_presence_info(epc)
-            if info is None:
-                with self._lock:
-                    self._unknown.add(epc)
-                return
-            if held is None and event.kind == "back" and self._in_session():
-                self._gate_self_test(epc, now)  # a return in a session: a real hand
-            with self._lock:
-                self._unknown.discard(epc)
-                self._known[epc] = info["id"]
-                self._last_write[epc] = now
-            self.database.set_tool_presence(info["id"], "present", datetime.utcnow())
-            # "new" counts too: a borrowed tool already in the field at boot
-            # came back while the app was down. Returns need no session and
-            # close at once, also a tool put back while still choosing.
-            if info["status"] == "borrowed":
-                self.database.close_borrow(info["id"])
-                self._station_handled("on_tool_returned", info)
-            self.database.close_alarms_for_tool(info["id"], "returned")
+            self._arrived(event, now, self_test=held is None)
             return
 
         # "left"
+        if epc in self._returns:  # the earlier loan ends first
+            self._arrived(self._returns[epc][1], now)
         with self._lock:
             self._unknown.discard(epc)
             self._last_write.pop(epc, None)
@@ -497,15 +535,21 @@ class ToolPresenceService:
         info = self.database.get_tool_presence_info(epc)
         if info is None:
             return
+        if info["id"] != tool_id or self._before_registration(event):
+            # The unit that left is gone; nobody read the tag for the new one.
+            self.database.set_tool_presence(info["id"], "unknown")
+            return
         # Borrowed tools are meant to leave; in a session the station borrows it.
         available = info["status"] == "available"
+        info["left_at"] = event.at
         alarm = available and not self._station_handled("on_tool_left", info)
         if available and not alarm:
             self._gate_self_test(epc, now)  # a borrow in a session: a real take
         if alarm and self.alarm_confirm_seconds > 0:
             # Stay "present" on the board until the alarm is confirmed, so the
             # tile turns red together with the alarm, not before it.
-            self._pending[epc] = (event.at + self.alarm_confirm_seconds, event)
+            due = event.at + self.alarm_confirm_seconds
+            self._pending[epc] = (due, event, info["id"])
             return
         if alarm and self._gate_holds(epc, info, event, now):
             return
@@ -513,24 +557,91 @@ class ToolPresenceService:
         if alarm:
             self._raise_alarm(info, event)
 
+    def _arrived(
+        self, event: PresenceEvent, now: float, self_test: bool = False
+    ) -> None:
+        """Store that the tool is on the rack. Safe to repeat after a failed
+        write."""
+        epc = event.epc
+        info = self.database.get_tool_presence_info(epc)
+        if info is None:
+            with self._lock:
+                self._unknown.add(epc)
+        else:
+            if self_test and event.kind == "back" and self._in_session():
+                self._gate_self_test(epc, now)  # a return in a session: a real hand
+            with self._lock:
+                self._unknown.discard(epc)
+                self._known[epc] = info["id"]
+                self._last_write[epc] = now
+            # "new" counts too: a borrowed tool already in the field at boot
+            # came back while the app was down. Returns need no session and
+            # close at once, also a tool put back while still choosing. The
+            # loan is looked up in there: a tap may have made one since `info`.
+            if self.database.close_borrow(info["id"]) is not None:
+                self._station_handled("on_tool_returned", info)
+        self._returns.pop(epc, None)
+
     def _fire_due_alarms(self, now: float) -> None:
-        due = [epc for epc, (at, _) in self._pending.items() if now >= at]
-        for epc in due:
-            _, event = self._pending.pop(epc)
-            info = self.database.get_tool_presence_info(epc)
-            if info is None:
+        from .models import db
+
+        for epc, (due, event) in list(self._returns.items()):
+            if now < due:
                 continue
-            if info["status"] != "available":
-                self.database.set_tool_presence(info["id"], "missing")
+            try:
+                self._arrived(event, now)
+            except Exception as exc:  # e.g. sqlite "database is locked"
+                logger.warning("Presence: return not stored, will retry: %s", exc)
+                db.session.rollback()
+                self._returns[epc] = (now + ALARM_RETRY_SECONDS, event)
+        for due, event, tool_id in list(self._pending.values()):
+            if now < due:
                 continue
-            # A session may have started while we waited: it borrows the tool.
-            if self._station_handled("on_tool_left", info):
-                self.database.set_tool_presence(info["id"], "missing")
+            if event.epc in self._returns:  # not before the return is stored
+                self._retry_later(event, tool_id, now)
                 continue
-            if self._gate_holds(epc, info, event, now):
-                continue
-            self.database.set_tool_presence(info["id"], "missing")
+            try:
+                self._confirm_departure(event, tool_id, now)
+            except Exception as exc:  # e.g. sqlite "database is locked"
+                self._departure_failed(event, tool_id, now, exc)
+            else:
+                del self._pending[event.epc]
+
+    def _departure_failed(
+        self, event: PresenceEvent, tool_id: int, now: float, exc: Exception
+    ) -> None:
+        from .models import db
+
+        logger.warning("Presence: departure not stored, will retry: %s", exc)
+        db.session.rollback()
+        self._diagnostics.increment("departure_retries_total")
+        self._retry_later(event, tool_id, now)
+
+    def _confirm_departure(
+        self, event: PresenceEvent, tool_id: int, now: float
+    ) -> None:
+        """The tool stayed away. Safe to repeat after a failed write."""
+        info = self.database.get_tool_presence_info(event.epc)
+        if (
+            info is None
+            or (tool_id is not None and info["id"] != tool_id)
+            or self._before_registration(event)
+        ):
+            return  # unit deleted; a new unit on this tag never left
+        info["left_at"] = event.at
+        # A session may have started while we waited: it borrows the tool.
+        alarm = info["status"] == "available" and not self._station_handled(
+            "on_tool_left", info
+        )
+        if alarm and self._gate_holds(event.epc, info, event, now):
+            return
+        self.database.set_tool_presence(info["id"], "missing")
+        if alarm:
             self._raise_alarm(info, event)
+
+    def _before_registration(self, event: PresenceEvent) -> bool:
+        with self._lock:
+            return event.at <= self._registered.get(event.epc, -math.inf)
 
     def _gate_holds(
         self, epc: str, info: Dict, event: PresenceEvent, now: float
@@ -585,19 +696,26 @@ class ToolPresenceService:
                 continue
             del self._held[epc]
             self._set_quiet(epc, False)
-            info = self.database.get_tool_presence_info(epc)
-            if info is None:
-                continue
-            self.database.set_tool_presence(info["id"], "missing")
-            if info["status"] != "available":
-                self.gate.finish(record, "not_available", now)
-            elif self._station_handled("on_tool_left", info):
-                self.gate.finish(record, "session_borrow", now)
-            else:
-                self.gate.finish(
-                    record, "timeout" if verdict == "quiet" else verdict, now
-                )
-                self._raise_alarm(info, event)
+            try:
+                self._end_hold(event, record, verdict, now)
+            except Exception as exc:  # e.g. sqlite "database is locked"
+                self._departure_failed(event, record["tool_id"], now, exc)
+
+    def _end_hold(
+        self, event: PresenceEvent, record: Dict, verdict: str, now: float
+    ) -> None:
+        info = self.database.get_tool_presence_info(event.epc)
+        if info is None or info["id"] != record["tool_id"]:
+            return  # unit deleted; a new unit on this tag never left
+        info["left_at"] = event.at
+        self.database.set_tool_presence(info["id"], "missing")
+        if info["status"] != "available":
+            self.gate.finish(record, "not_available", now)
+        elif self._station_handled("on_tool_left", info):
+            self.gate.finish(record, "session_borrow", now)
+        else:
+            self.gate.finish(record, "timeout" if verdict == "quiet" else verdict, now)
+            self._raise_alarm(info, event)
 
     def _fade(self, epc: str, record: Dict, now: float) -> None:
         """Quiet past the hold: most likely an RF fade with the unit on the
@@ -653,6 +771,8 @@ class ToolPresenceService:
         if self.database.open_alarm_for_tool(info["id"]) is not None:
             return
         alarm = self.database.create_alarm(info["id"])
+        if alarm is None:
+            return  # deleted or borrowed since `info`
         alarm_committed_at = self._clock()
         self._diagnostics.record(
             "missing_to_alarm_commit", max(0.0, alarm_committed_at - event.at)
@@ -681,6 +801,8 @@ class ToolPresenceService:
             return False
         try:
             return bool(getattr(self.station, method)(info))
+        except SQLAlchemyError:
+            raise  # not an answer: the worker rolls back and tries again
         except Exception:  # reader-thread boundary: fall back to the no-session path
             logger.exception("Station %s failed", method)
             return False
@@ -705,15 +827,23 @@ class ToolPresenceService:
     def tool_registered(self, epc: str, tool_id: int) -> None:
         """A unit was just created for this EPC (admin, in a request). If the
         tag is in the field as "unknown", the monitor will not report it again,
-        so take it over here: known, present now, not listed as unknown."""
+        so take it over here: known, present now, not listed as unknown. A tag
+        that already left keeps the new unit unread until its next read."""
+        engine = self.shadow if self.shadow_acts else self.monitor
+        with self._ingest_lock:  # no round decides between these two lines
+            in_field = engine.is_present(epc)
+            registered = self._clock()
         with self._lock:
+            self._registered[epc] = registered
             # Also a freed tag re-registered as a new unit while in the field.
             if epc not in self._unknown and self._known.get(epc, tool_id) == tool_id:
                 return
             self._unknown.discard(epc)
             self._known[epc] = tool_id
-            self._last_write[epc] = self._clock()
-        self.database.set_tool_presence(tool_id, "present", datetime.utcnow())
+            if in_field:
+                self._last_write[epc] = self._clock()
+        if in_field:
+            self.database.set_tool_presence(tool_id, "present", datetime.utcnow())
 
     def unknown_epcs(self) -> List[str]:
         with self._lock:

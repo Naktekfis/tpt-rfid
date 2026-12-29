@@ -77,9 +77,10 @@ def create_phone_blueprint(
     def station_qr():
         if not is_station_request(request):
             return jsonify({"success": False, "error": "Hanya dari layar station"}), 403
-        if not station.qr_showing():
+        flow = station.qr_flow()
+        if flow is None:
             return jsonify({"success": False, "error": "QR login tidak aktif"}), 409
-        token, left = phone.station_token()
+        token, left = phone.station_token(flow)
         url = base_url + "/p/" + token
         return jsonify({"url": url, "qr": _qr(url), "expires_in": round(left, 1)})
 
@@ -88,16 +89,23 @@ def create_phone_blueprint(
         # Consumes nothing (link previews fetch it) and names no one.
         return render_template("phone_login.html", token=token)
 
+    def _notice(token, notice):
+        # Only on the QR screen the token came from, not on the next user's.
+        if station.qr_scanned(phone.station_flow(token)):
+            station.qr_notice(notice)
+
     def _station_expired(token):
         if phone.station_status(token) == "expired":
-            station.qr_notice("qr_expired")
+            _notice(token, "qr_expired")
         return _fail("expired", 410)
 
     @bp.route("/p/<token>/options", methods=["POST"])
     @csrf.exempt
     @limit
     def login_options(token):
-        if phone.station_status(token) != "valid":
+        if phone.station_status(token) != "valid" or not station.qr_scanned(
+            phone.station_flow(token)
+        ):
             return _station_expired(token)
         options = generate_authentication_options(
             rp_id=rp_id,
@@ -119,7 +127,7 @@ def create_phone_blueprint(
             return _fail("invalid", 400)
         cred = PhoneCredential.query.filter_by(credential_id=body["id"]).first()
         if cred is None or cred.revoked_at is not None:
-            station.qr_notice("phone_unlinked")
+            _notice(token, "phone_unlinked")
             return _fail("unlinked", 404)
         try:
             handle = (body.get("response") or {}).get("userHandle")
@@ -139,14 +147,21 @@ def create_phone_blueprint(
             return _fail("invalid", 400)
         student = database.get_student_by_id(cred.student_id)
         if student is None:  # soft-deleted since the link
-            station.qr_notice("phone_unlinked")
+            _notice(token, "phone_unlinked")
             return _fail("unlinked", 404)
         if not phone.consume_station(token):
             return _station_expired(token)
         cred.sign_count = verified.new_sign_count
         db.session.commit()
-        if not station.start_session(student, via="passkey"):  # session running or station left the QR screen
-            return _fail("busy", 409)
+        if not station.start_session(
+            student, via="passkey", flow=phone.station_flow(token)
+        ):
+            if station.in_session():
+                return _fail("busy", 409)
+            if database.get_student_by_id(cred.student_id) is None:
+                _notice(token, "phone_unlinked")
+                return _fail("unlinked", 404)
+            return _fail("expired", 410)  # the station left that QR screen
         logger.info("Phone login: student %s", cred.student_id)
         return jsonify({"ok": True, "name": first_name(student)})
 

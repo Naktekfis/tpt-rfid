@@ -669,6 +669,11 @@ class AdaptivePresence:
 
     # ---- lifecycle ----
 
+    def is_present(self, epc: str) -> bool:
+        with self._lock:
+            tag = self._tags.get(epc)
+            return tag is not None and tag.state in (PRESENT, SUSPECT)
+
     def reset(self) -> None:
         """Forget runtime state (boot, stall, experiment); keep what was learned."""
         with self._lock:

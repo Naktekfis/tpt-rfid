@@ -42,6 +42,11 @@ render() { # render <template> <dest>: fill @USER@ @APP_DIR@ @BIND@
     fi
 }
 
+has_admin_pin() { # config.py refuses an empty value, so the name alone is not enough
+    grep -s '^ADMIN_PIN_HASH=' "$APP_DIR/.env" | tail -n 1 \
+        | grep -Eq "=['\"]?[^'\"[:space:]]"
+}
+
 if [ "$(id -u)" = 0 ]; then
     echo "Run as the station user, not root (sudo is used where needed)." >&2
     exit 1
@@ -53,9 +58,9 @@ fi
 case "${BIND%:*}" in
     127.*|localhost|\[::1\]|::1) ;;
     *)
-        if ! grep -qs '^ADMIN_PIN_HASH=' "$APP_DIR/.env"; then
+        if ! has_admin_pin; then
             echo "Refusing TPT_RFID_BIND=$BIND: it is not loopback and .env has no ADMIN_PIN_HASH" >&2
-            echo "(the default PIN 133133 would be open to the LAN). Run scripts/set_admin_pin.py first." >&2
+            echo "Run scripts/set_admin_pin.py first." >&2
             exit 1
         fi ;;
 esac
@@ -104,10 +109,11 @@ EOF
 fi
 
 step "Admin PIN"
-if [ -f "$APP_DIR/.env" ] && grep -q '^ADMIN_PIN_HASH=' "$APP_DIR/.env"; then
+if has_admin_pin; then
     echo "ADMIN_PIN_HASH already set (change it with scripts/set_admin_pin.py)."
 else
-    echo "Using the default admin PIN 133133 (change it with scripts/set_admin_pin.py)."
+    echo "The app does not start in production without an admin PIN."
+    run "$APP_DIR/.venv/bin/python" "$APP_DIR/scripts/set_admin_pin.py" "$APP_DIR/.env"
 fi
 
 step "Reader and camera access (dialout/video groups, udev rule -> /dev/rfid-reader-1, -2)"

@@ -142,10 +142,10 @@ def test_last_seen_write_is_throttled(env, database, monkeypatch):
     for t in (1, 2, 5, 9):
         clock.t = t
         service.on_round(["T1"])
-    assert len(writes) == 1
+    assert len(writes) == 0  # the first read is written by close_borrow
     clock.t = 11
     service.on_round(["T1"])
-    assert len(writes) == 2
+    assert len(writes) == 1
 
 
 def test_presence_api(client, database):

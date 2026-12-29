@@ -6,6 +6,18 @@ Layout on the host, `/home/server/tpt-rfid/`:
     .env           (secrets; see .env.example)
     instance/  uploads/  models/   (models/ is mounted read-only)
 
+`.env` needs a private `SECRET_KEY`, or the app refuses to start (`compose.yaml` sets
+`FLASK_ENV=production`). Generate one with `python3 -c 'import secrets; print(secrets.token_hex(32))'`.
+Changing the key signs everyone out.
+
+`.env` also needs `ADMIN_PIN_HASH`, or the app refuses to start. Set it from the image:
+
+    docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/work" \
+        ghcr.io/naktekfis/tpt-rfid:<tag> python scripts/set_admin_pin.py /work/.env
+
+The PIN is exactly 6 digits (the station keypad sends it after the sixth). A longer
+PIN set earlier cannot be typed on the station: set a new one.
+
 Run:
 
     cd /home/server/tpt-rfid
@@ -31,6 +43,19 @@ The container runs as uid 1000, so `instance/` and `uploads/` must be owned by 1
 - The GHCR package must be public (GitHub > Packages > tpt-rfid > settings) or the
   mini PC needs `docker login ghcr.io` with a read:packages token.
 - Without a registry: `docker save tpt-rfid:local | ssh minipc docker load`.
+
+Keluar ke desktop (Admin > Lainnya, station screen only): the container cannot reach
+the browser on the host, so the app writes `instance/exit-desktop.request` and
+`station.sh` on the host removes it and closes the browser it started. For this:
+
+- `station.sh` is a copy outside the image and `deploy_minipc.sh` does not update it: copy
+  `deploy/jetson/station.sh` over it whenever it changes, then log out and in (or reboot).
+- It must know the mounted folder. In `~/.config/autostart/tpt-rfid-station.desktop`:
+  `Exec=env TPT_RFID_INSTANCE=/home/server/tpt-rfid/instance <path to>/station.sh`
+- The desktop user must be able to delete files in `instance/` (owned by uid 1000).
+
+If Admin says "Station tidak bisa ditutup dari sini", nothing took the request within
+4 s: one of these is missing.
 
 Host setup done on 2026-12-20 (outside Docker): Docker CE + compose plugin, log
 rotation in /etc/docker/daemon.json, GDM autologin for `server` with Wayland off

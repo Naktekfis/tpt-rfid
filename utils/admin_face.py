@@ -14,18 +14,18 @@ Enrolment is guided: a moment to read "Lihat ke kamera", then a 3-2-1
 countdown with a short beep from the reader's buzzer on each count and a
 longer one ("cekrek") when the capture starts.
 
-A remote admin (phone or PC behind the Cloudflare tunnel) uses its own camera:
-the browser posts frames to the attempt (feed) instead of a thread reading the
-station camera. Same checks and lockout, no buzzer, and it never cancels a station
-attempt. Those frames come from the client, so a virtual camera can replay a
-video: remote face login is weaker than at the station and sits behind the
-tunnel's email OTP. Phone cameras move and get backlit, which the liveness
-model reads as a spoof, so a remote frame that is blurred, dark or lit from
-behind is skipped with a hint instead (not at the station: its fixed camera
-passes with lower values, measured on the stored login photos). Remote frames
-are judged by their own liveness models (FACE_LIVENESS_MODELS_REMOTE) and
-need min_live passes. At the station liveness is only logged: mn3 rejected half
-of the real logins there. With several faces only the largest one counts.
+A remote admin (phone or PC behind the Cloudflare tunnel) can only enrol, with
+its own camera: the browser posts frames to the attempt (feed) instead of a
+thread reading the station camera. No buzzer, and it never cancels a station
+attempt. Remote face login is refused (PIN only): those frames come from the
+client, so a saved photo of the admin would pass. Phone cameras move and get
+backlit, which the liveness model reads as a spoof, so a remote frame that is
+blurred, dark or lit from behind is skipped with a hint instead (not at the
+station: its fixed camera passes with lower values, measured on the stored login
+photos). Remote frames are judged by their own liveness models
+(FACE_LIVENESS_MODELS_REMOTE) and need min_live passes. At the station liveness
+is only logged: mn3 rejected half of the real logins there. With several faces
+only the largest one counts.
 
 Failures are logged with a face photo (AdminLoginEvent); repeated login
 failures lock face login for a while, so the PIN is the way in. The engine,
@@ -199,9 +199,6 @@ class FaceAuth:
         self._running: Optional[Attempt] = None
         self._failures: deque = deque()
         self._locked_until = 0.0
-        # A remote client must not be able to keep the station locked.
-        self._remote_failures: deque = deque()
-        self._remote_locked_until = 0.0
 
     @property
     def available(self) -> bool:
@@ -212,10 +209,9 @@ class FaceAuth:
         t = self.settings.match_threshold
         return t if t is not None else self.engine.threshold
 
-    def locked_for(self, remote: bool = False) -> float:
-        """Seconds face login stays locked (0 = open), separately for remote."""
-        until = self._remote_locked_until if remote else self._locked_until
-        return max(0.0, until - self._clock())
+    def locked_for(self) -> float:
+        """Seconds face login stays locked (0 = open)."""
+        return max(0.0, self._locked_until - self._clock())
 
     # ---------- Attempts ----------
 
@@ -224,7 +220,13 @@ class FaceAuth:
     ) -> Attempt:
         if not self.available:
             raise FaceUnavailable(self.unavailable)
-        if mode == LOGIN and self.locked_for(remote) > 0:
+        # A remote browser sends whatever image it likes (a saved photo passes),
+        # so a face is no proof of who is there: PIN only.
+        if mode == LOGIN and remote:
+            raise FaceUnavailable(
+                "Masuk dengan wajah hanya di layar stasiun. Pakai PIN."
+            )
+        if mode == LOGIN and self.locked_for() > 0:
             raise FaceLocked()
         now = self._clock()
         s = self.settings
@@ -500,7 +502,7 @@ class FaceAuth:
                 and not ok
                 and reason != "cancelled"
             ):
-                self._note_failure(attempt.remote)
+                self._note_failure()
         with self.app.app_context():
             if store:
                 engine = self.engine.name
@@ -538,18 +540,15 @@ class FaceAuth:
             )
             db.session.commit()
 
-    def _note_failure(self, remote: bool = False) -> None:
+    def _note_failure(self) -> None:
         s = self.settings
         now = self._clock()
-        failures = self._remote_failures if remote else self._failures
+        failures = self._failures
         failures.append(now)
         while failures and now - failures[0] > s.lockout_window:
             failures.popleft()
         if len(failures) >= s.lockout_failures:
-            if remote:
-                self._remote_locked_until = now + s.lockout_seconds
-            else:
-                self._locked_until = now + s.lockout_seconds
+            self._locked_until = now + s.lockout_seconds
             failures.clear()
             logger.warning(
                 "Face login locked for %.0f s after repeated failures",

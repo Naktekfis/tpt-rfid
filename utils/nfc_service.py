@@ -7,6 +7,7 @@ import secrets
 import threading
 import time
 
+from .models import db
 from .nfc_policy import CardPolicy
 
 logger = logging.getLogger(__name__)
@@ -174,7 +175,8 @@ class NFCService:
         return None
 
     def submit(self, owner, token, operation, bind=False):
-        """Run operation(uid) once; bind=True also stores the card's profile."""
+        """Run operation(uid) once; bind=True also stores the card's profile
+        and commits it together with whatever the operation left uncommitted."""
         with self.lock:
             self._expire()
             matches = [
@@ -191,9 +193,16 @@ class NFCService:
                 )
             if not cap["uid"]:
                 raise NFCCaptureError("Tempelkan KTM terlebih dahulu")
-            result = operation(cap["uid"])
             if bind:
-                self._save_bound_profile(cap)
+                try:
+                    result = operation(cap["uid"])
+                    self._save_bound_profile(cap)
+                    db.session.commit()
+                except Exception:
+                    db.session.rollback()
+                    raise
+            else:
+                result = operation(cap["uid"])
             if cap is self.capture:
                 self.capture = None
             else:
@@ -203,7 +212,9 @@ class NFCService:
     def _save_bound_profile(self, cap):
         database = self.station.database
         if cap is not self.capture:  # phone: no chip data, learnt on the first tap
-            database.save_nfc_profile(cap["uid"], None, "admin_phone")
+            database.save_nfc_profile(cap["uid"], None, "admin_phone", commit=False)
         elif cap["card"]:
             source = "admin_reader" if cap["any_card"] else "station"
-            database.save_nfc_profile(cap["uid"], chip_profile(cap["card"]), source)
+            database.save_nfc_profile(
+                cap["uid"], chip_profile(cap["card"]), source, commit=False
+            )

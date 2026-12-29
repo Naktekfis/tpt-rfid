@@ -293,28 +293,35 @@ class RMT01Reader(_ScanState):
         ser.write(rmt01.multi_inventory_command())
         window_start = last_frame = last_arm = time.monotonic()
         seen: Dict[str, int] = {}
+        answered = False  # a tag notice or FF 15: the module really looked
         while not self._stop.is_set():
             chunk = ser.read(ser.in_waiting or 1)
             now = time.monotonic()
             for frame in splitter.feed(chunk):
                 last_frame = now
                 if frame.type != rmt01.TYPE_NOTICE:
-                    continue  # FF 15 = a poll without tags
+                    # FF 15 = a poll without tags
+                    answered |= rmt01.error_code(frame) == rmt01.ERROR_NO_TAG
+                    continue
                 try:
                     tag = rmt01.parse_tag(frame)
                 except rmt01.ProtocolError:
                     self._counts["bad_tag_notice_total"] += 1
                     continue
+                answered = True
                 self._counts["tag_reads_total"] += 1
                 if self.rssi_min is not None and tag.rssi < self.rssi_min:
                     self._counts["below_rssi_total"] += 1
                     continue
                 seen[tag.epc] = max(tag.rssi, seen.get(tag.epc, -128))
             if now - window_start >= self.WINDOW:
-                self._finish_round(window_start, now, seen)
-                seen = {}
+                # A mute window is no inventory: presence must not see it.
+                epc = None
+                if answered:
+                    self._finish_round(window_start, now, seen)
+                    epc = self._next_confirm(now)
+                seen, answered = {}, False
                 window_start = now
-                epc = self._next_confirm(now)
                 if epc:
                     self._confirm(ser, epc)
                     splitter.reset()

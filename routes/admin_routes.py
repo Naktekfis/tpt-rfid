@@ -3,9 +3,9 @@ Admin API for tool registration and the student list: tool types (list,
 create, photo upload or webcam capture), physical units from an EPC, and
 students with their NFC binding state.
 
-Database, presence service, camera and the admin decorator are passed in by
-app.py so this module does not import app. Every route is admin-only and not
-CSRF-exempt (the UI sends the token).
+Database, station, presence service, camera and the admin decorator are passed
+in by app.py so this module does not import app. Every route is admin-only and
+not CSRF-exempt (the UI sends the token).
 """
 
 from __future__ import annotations
@@ -46,6 +46,7 @@ def _image_mimetype(data: bytes):
 
 def create_admin_blueprint(
     database,
+    station,
     presence_service,
     camera,
     admin_required,
@@ -225,6 +226,10 @@ def create_admin_blueprint(
     def _delete_result(result, what):
         if result == "missing":
             return _error(f"{what} tidak ditemukan", 404)
+        if result == "in_session":
+            return _error(
+                f"{what} sedang memakai station; tunggu sesinya selesai.", 409
+            )
         if result == "active":
             return _error("Masih ada pinjaman aktif; kembalikan dulu.", 409)
         return jsonify({"success": True})
@@ -232,7 +237,7 @@ def create_admin_blueprint(
     @bp.route("/api/admin/students/<int:student_id>/delete", methods=["POST"])
     @admin_required
     def api_delete_student(student_id):
-        result = database.delete_student(student_id)
+        result = station.delete_student(student_id)
         if result == "ok":
             logger.info("Admin deleted student id=%s", student_id)
         return _delete_result(result, "Mahasiswa")

@@ -471,6 +471,11 @@ def csv_header(include_legacy: bool = False) -> List[str]:
     return head
 
 
+def csv_safe(value: str) -> str:
+    """Quote a cell that a spreadsheet would run as a formula."""
+    return "'" + value if value.startswith(("=", "+", "-", "@", "\t", "\r")) else value
+
+
 def csv_row(
     created_wib, nama: str, nip: str, raw: Optional[str], include_legacy: bool = False
 ) -> List[str]:
@@ -489,4 +494,4 @@ def csv_row(
         ]
     if include_legacy:
         row += [data.get(str(qid), "") if legacy else "" for qid in range(3, 36)]
-    return row
+    return [csv_safe(cell) for cell in row]

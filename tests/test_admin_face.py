@@ -77,8 +77,6 @@ def face(app, monkeypatch):
         "_running": None,
         "_failures": deque(),
         "_locked_until": 0.0,
-        "_remote_failures": deque(),
-        "_remote_locked_until": 0.0,
     }.items():
         monkeypatch.setattr(fa, key, value)
     return fa
@@ -170,44 +168,57 @@ def post_frame(client, frame, **kw):
     )
 
 
-def test_remote_login_uses_the_browsers_frames_not_the_station_camera(
-    client, face, frames_as_json
-):
+def test_remote_face_login_is_refused(client, face, frames_as_json):
     enrol("Ahmad", "A")
     face.camera.frames.extend(good())  # must stay unread
     for env in ({"environ_base": REMOTE}, {"headers": PROXIED}):
-        started = client.post("/api/admin/face/login/start", **env).get_json()
-        assert started["remote"] is True and started["state"] == "running"
-        status = client.get("/api/admin/face/status", **env).get_json()
-        assert status["local"] is False
-        for frame in good():
-            result = post_frame(client, frame, **env).get_json()
-        assert result["state"] == "passed" and result["name"] == "Ahmad"
-        assert is_admin(client)
-        client.get("/admin/logout", **env)
+        resp = client.post("/api/admin/face/login/start", **env)
+        assert resp.status_code == 503 and "PIN" in resp.get_json()["error"]
+        assert post_frame(client, front(), **env).status_code == 404
     assert len(face.camera.frames) == 6
-    assert AdminLoginEvent.query.count() == 2
+    assert not is_admin(client)
 
 
-def test_remote_spoof_fails_and_bad_frames_are_refused(client, face, frames_as_json):
-    enrol("Ahmad", "A")
-    client.post("/api/admin/face/login/start", headers=PROXIED)
-    bad = client.post(
+def remote_enrol(admin_client, name="Ahmad"):
+    """Remote frames are still used for enrolment by a signed-in admin."""
+    admin_client.post("/api/admin/login", json={"pin": TEST_PIN})
+    return admin_client.post(
+        "/api/admin/faces/enroll/start", json={"name": name}, headers=PROXIED
+    )
+
+
+def test_remote_enrolment_uses_the_browsers_frames(admin_client, face, frames_as_json):
+    face.camera.frames.extend(good())  # must stay unread
+    started = remote_enrol(admin_client).get_json()
+    assert started["remote"] is True and started["state"] == "running"
+    for frame in good():
+        result = post_frame(admin_client, frame).get_json()
+    assert result["state"] == "passed"
+    assert len(face.camera.frames) == 6
+    assert AdminFace.query.count() == 6
+
+
+def test_remote_spoof_fails_and_bad_frames_are_refused(
+    admin_client, face, frames_as_json
+):
+    remote_enrol(admin_client)
+    bad = admin_client.post(
         "/api/admin/face/frame", data=b"not a jpeg", content_type="image/jpeg"
     )
     assert bad.status_code == 400
     for frame in good(live=0.3):
-        result = post_frame(client, frame).get_json()
+        result = post_frame(admin_client, frame).get_json()
     assert (result["state"], result["reason"]) == ("failed", "spoof")
-    assert not is_admin(client)
+    assert AdminFace.query.count() == 0
 
 
 BLURRED = {"faces": [("A", 0.0)], "live": 0.95, "q": (20.0, 100.0, 1.0)}
 
 
-def test_poor_remote_frames_are_skipped_with_a_hint(client, face, frames_as_json):
-    enrol("Ahmad", "A")
-    client.post("/api/admin/face/login/start", headers=PROXIED)
+def test_poor_remote_frames_are_skipped_with_a_hint(
+    admin_client, face, frames_as_json
+):
+    remote_enrol(admin_client)
     for q, hint in [
         ((20.0, 100.0, 1.0), "Tahan kamera tetap diam"),
         ((300.0, 40.0, 1.0), "Wajah terlalu gelap, cari tempat yang lebih terang"),
@@ -216,28 +227,30 @@ def test_poor_remote_frames_are_skipped_with_a_hint(client, face, frames_as_json
             "Cahaya di belakangmu terlalu terang, cari cahaya dari depan",
         ),
     ]:
-        result = post_frame(client, {**front(), "q": q}).get_json()
+        result = post_frame(admin_client, {**front(), "q": q}).get_json()
         assert (result["state"], result["hint"]) == ("running", hint)
     for frame in good():
-        result = post_frame(client, frame).get_json()
+        result = post_frame(admin_client, frame).get_json()
     assert result["state"] == "passed"
 
 
-def test_only_poor_remote_frames_end_as_poor_image(client, face, frames_as_json):
-    enrol("Ahmad", "A")
-    client.post("/api/admin/face/login/start", headers=PROXIED)
-    post_frame(client, BLURRED)
+def test_only_poor_remote_frames_end_as_poor_image(
+    admin_client, face, frames_as_json
+):
+    remote_enrol(admin_client)
+    post_frame(admin_client, BLURRED)
     face.settings.timeout = -1.0
-    result = post_frame(client, BLURRED).get_json()
+    result = post_frame(admin_client, BLURRED).get_json()
     assert (result["state"], result["reason"]) == ("failed", "poor_image")
 
 
-def test_remote_frames_use_the_remote_liveness_models(client, face, frames_as_json):
-    enrol("Ahmad", "A")
+def test_remote_frames_use_the_remote_liveness_models(
+    admin_client, face, frames_as_json
+):
     phone = {**front(live=0.1), "live_remote": 0.9}  # mn3-like low, remote model high
-    client.post("/api/admin/face/login/start", headers=PROXIED)
+    remote_enrol(admin_client)
     for _ in range(6):
-        result = post_frame(client, phone).get_json()
+        result = post_frame(admin_client, phone).get_json()
     assert result["state"] == "passed"
 
 
@@ -265,18 +278,19 @@ def test_image_quality_sees_blur_darkness_and_backlight():
 
 
 def test_only_the_starting_browser_can_feed_a_remote_attempt(
-    app, client, face, frames_as_json
+    app, admin_client, face, frames_as_json
 ):
-    enrol("Ahmad", "A")
-    client.post("/api/admin/face/login/start", headers=PROXIED)
+    remote_enrol(admin_client)
     other = app.test_client()
     assert post_frame(other, front()).status_code == 404
 
 
-def test_remote_attempt_leaves_the_station_attempt_running(client, face, frames_as_json):
+def test_remote_attempt_leaves_the_station_attempt_running(
+    admin_client, face, frames_as_json
+):
     station = Attempt(id="station", mode="login", started=0.0)
     face._running = station
-    client.post("/api/admin/face/login/start", headers=PROXIED)
+    remote_enrol(admin_client)
     assert face._running is station and station.state == "running"
 
 
@@ -480,14 +494,6 @@ def test_passed_login_cannot_be_consumed_after_15_seconds(face, monkeypatch):
     face._finish(attempt2, True, None)
     now[0] = 20.0
     assert face.consume("y") == "Ahmad"
-
-
-def test_remote_failures_do_not_lock_the_station(client, face, monkeypatch):
-    for _ in range(face.settings.lockout_failures):
-        face._note_failure(remote=True)
-    assert face.locked_for(remote=True) > 0 and face.locked_for() == 0
-    resp, _ = login(client, face, good())
-    assert resp.status_code == 200
 
 
 def test_old_login_photos_are_dropped_but_rows_stay(face, monkeypatch):
